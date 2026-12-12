@@ -212,6 +212,75 @@ def apply_channels_to_radio(radio, specs) -> tuple[int, list[str]]:
     return written, warnings
 
 
+def _write_spec(radio, rf, slot: int, spec) -> tuple[bool, str | None]:
+    """Zapíše jednu předlohu kanálu do paměti `slot`. (ok, varování)."""
+    name_len = getattr(rf, "valid_name_length", 8) or 8
+    valid_modes = set(getattr(rf, "valid_modes", []) or [])
+    try:
+        mem = chirp_common.Memory()
+        mem.number = slot
+        mem.freq = int(spec.freq)
+        mem.name = (getattr(spec, "name", "") or "")[:name_len]
+        mode = getattr(spec, "mode", "") or "FM"
+        if valid_modes and mode not in valid_modes:
+            mode = "FM" if "FM" in valid_modes else next(iter(valid_modes))
+        mem.mode = mode
+        mem.duplex = getattr(spec, "duplex", "") or ""
+        mem.offset = int(getattr(spec, "offset", 0) or 0)
+        tmode = getattr(spec, "tmode", "") or ""
+        if tmode:
+            mem.tmode = tmode
+            mem.rtone = getattr(spec, "rtone", 88.5) or 88.5
+            mem.ctone = getattr(spec, "ctone", 88.5) or 88.5
+        msgs = radio.validate_memory(mem)
+        hard = [str(m) for m in msgs
+                if isinstance(m, chirp_common.ValidationError)
+                or not isinstance(m, chirp_common.ValidationWarning)]
+        if hard:
+            return False, f"{getattr(spec, 'name', '?')}: {'; '.join(hard)}"
+        radio.set_memory(mem)
+        return True, None
+    except Exception as exc:
+        return False, f"{getattr(spec, 'name', '?')}: {exc}"
+
+
+def place_channels_at(radio, specs, start: int) -> tuple[int, list[str]]:
+    """Vloží (přepíše) kanály do pamětí počínaje pozicí `start`."""
+    rf = radio.get_features()
+    lo, hi = rf.memory_bounds
+    warnings: list[str] = []
+    written = 0
+    slot = start
+    for spec in specs:
+        if slot > hi:
+            warnings.append(f"Pozice {slot} je za koncem paměti ({hi}).")
+            break
+        ok, warn = _write_spec(radio, rf, slot, spec)
+        if ok:
+            written += 1
+        elif warn:
+            warnings.append(warn)
+        slot += 1
+    return written, warnings
+
+
+def set_channel(radio, number: int, spec) -> tuple[bool, str | None]:
+    """Upraví jeden konkrétní kanál (číslo paměti)."""
+    rf = radio.get_features()
+    return _write_spec(radio, rf, number, spec)
+
+
+def delete_channel(radio, number: int) -> None:
+    """Smaže (vyprázdní) paměť `number`."""
+    try:
+        radio.erase_memory(number)
+    except Exception:
+        mem = chirp_common.Memory()
+        mem.number = number
+        mem.empty = True
+        radio.set_memory(mem)
+
+
 def save_radio(radio, path: str) -> None:
     """Uloží obraz radia na disk; z existujícího souboru udělá .bak zálohu."""
     if os.path.exists(path):

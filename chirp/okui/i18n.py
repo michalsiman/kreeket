@@ -49,6 +49,67 @@ STRINGS: dict[str, dict[str, str]] = {
     "nav.repeaters": {"cs": "Repeatery", "sk": "Prevádzače",
                       "en": "Repeaters"},
     "nav.about": {"cs": "O programu", "sk": "O programe", "en": "About"},
+    "nav.temp": {"cs": "Dočasný seznam", "sk": "Dočasný zoznam",
+                 "en": "Scratch list"},
+
+    # ---- dočasný seznam ----
+    "temp.title": {"cs": "Dočasný seznam kanálů", "sk": "Dočasný zoznam kanálov",
+                   "en": "Scratch channel list"},
+    "temp.intro": {
+        "cs": "Připravte si seznam (načtěte, upravte, přeuspořádejte) a pak "
+              "ho vložte do hlavního seznamu od zvolené pozice. Vkládat lze "
+              "i pravým klikem na řádek v Kanálech.",
+        "sk": "Pripravte si zoznam (načítajte, upravte, preusporiadajte) a "
+              "potom ho vložte do hlavného zoznamu od zvolenej pozície.",
+        "en": "Build a list (load, edit, reorder) and insert it into the main "
+              "list at a chosen position. You can also insert via right-click "
+              "on a row in Channels."},
+    "temp.load_vhf": {"cs": "Načíst VKV/UKV", "sk": "Načítať VKV/UKV",
+                      "en": "Load VHF/UHF"},
+    "temp.load_pmr": {"cs": "Načíst PMR446", "sk": "Načítať PMR446",
+                      "en": "Load PMR446"},
+    "temp.load_rep": {"cs": "Načíst repeatery (ČR)",
+                      "sk": "Načítať prevádzače (ČR)",
+                      "en": "Load repeaters (CZ)"},
+    "temp.clear": {"cs": "Vyčistit", "sk": "Vyčistiť", "en": "Clear"},
+    "temp.count": {"cs": "Položek: {n}", "sk": "Položiek: {n}",
+                   "en": "Items: {n}"},
+    "temp.empty": {"cs": "Dočasný seznam je prázdný – něco načtěte.",
+                   "sk": "Dočasný zoznam je prázdny – niečo načítajte.",
+                   "en": "The scratch list is empty – load something."},
+    "temp.insert": {"cs": "Vložit do hlavního seznamu od pozice:",
+                    "sk": "Vložiť do hlavného zoznamu od pozície:",
+                    "en": "Insert into main list from position:"},
+    "temp.insert_btn": {"cs": "Vložit", "sk": "Vložiť", "en": "Insert"},
+    "temp.need_main": {
+        "cs": "Nejdřív otevřete obraz nebo vytvořte nový seznam (Kanály).",
+        "sk": "Najprv otvorte obraz alebo vytvorte nový zoznam (Kanály).",
+        "en": "First open an image or create a new list (Channels)."},
+    "temp.inserted": {
+        "cs": "Vloženo {n} kanálů od pozice {pos} a uloženo.",
+        "sk": "Vložených {n} kanálov od pozície {pos} a uložené.",
+        "en": "Inserted {n} channels from position {pos} and saved."},
+
+    # ---- editace / kontextové menu ----
+    "edit.title": {"cs": "Úprava kanálu {n}", "sk": "Úprava kanála {n}",
+                   "en": "Edit channel {n}"},
+    "edit.save": {"cs": "Uložit", "sk": "Uložiť", "en": "Save"},
+    "edit.cancel": {"cs": "Zrušit", "sk": "Zrušiť", "en": "Cancel"},
+    "edit.name": {"cs": "Název", "sk": "Názov", "en": "Name"},
+    "edit.freq": {"cs": "RX frekvence [MHz]", "sk": "RX frekvencia [MHz]",
+                  "en": "RX frequency [MHz]"},
+    "edit.offset": {"cs": "Offset [MHz]", "sk": "Offset [MHz]",
+                    "en": "Offset [MHz]"},
+    "ctx.edit": {"cs": "Upravit kanál", "sk": "Upraviť kanál",
+                 "en": "Edit channel"},
+    "ctx.insert_here": {"cs": "Vložit dočasný seznam od této pozice",
+                        "sk": "Vložiť dočasný zoznam od tejto pozície",
+                        "en": "Insert scratch list from this position"},
+    "ctx.delete": {"cs": "Smazat kanál", "sk": "Zmazať kanál",
+                   "en": "Delete channel"},
+    "ctx.remove_temp": {"cs": "Odebrat z dočasného seznamu",
+                        "sk": "Odobrať z dočasného zoznamu",
+                        "en": "Remove from scratch list"},
 
     # ---- kanály ----
     "ch.none_loaded": {

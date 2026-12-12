@@ -52,6 +52,8 @@ CH_COLS = [
     ("ch.col.ctcss", 11, "right", True),
 ]
 
+ROW_H = 30  # výška řádku tabulky (px) - nutná pro virtualizaci ListView
+
 _ALIGN = {
     "left": ft.Alignment.CENTER_LEFT,
     "right": ft.Alignment.CENTER_RIGHT,
@@ -79,6 +81,9 @@ class ChirpOKApp:
         self._show_empty = True
         self._is_new = False
         self._nav = NAV_KANALY
+        self._selected: set[int] = set()     # vybraná čísla pamětí
+        self._editing_num: int | None = None  # právě editovaný řádek (inline)
+        self._edit_ctrls: dict = {}          # ovládací prvky editace
 
         i18n.load_saved_lang()
         T.load_saved()
@@ -90,7 +95,8 @@ class ChirpOKApp:
     def _build_shell(self):
         page = self.page
         page.title = f"{APP_NAME} – {t('app.subtitle')}"
-        page.theme_mode = ft.ThemeMode.DARK
+        page.theme_mode = (ft.ThemeMode.LIGHT if T.mode == "light"
+                           else ft.ThemeMode.DARK)
         page.theme = ft.Theme(color_scheme_seed=T.ACCENT, use_material3=True,
                              visual_density=ft.VisualDensity.COMPACT)
         page.bgcolor = T.BG
@@ -363,51 +369,119 @@ class ChirpOKApp:
         self._safe_update()
 
     # ================= tabulka kanálů (celá šířka, mřížka) ===========
-    def _cell(self, value, weight, align, mono, color=None, dim=False):
+    def _spinner(self, label):
         return ft.Container(
-            ft.Text(value, size=13, color=(color or (T.FAINT if dim else T.TEXT)),
-                    font_family=(T.MONO if mono else None),
-                    text_align=_TALIGN[align], no_wrap=True),
-            expand=weight, alignment=_ALIGN[align],
-            padding=ft.Padding(10, 0, 10, 0))
+            ft.Column([
+                ft.ProgressRing(width=30, height=30, stroke_width=3,
+                                color=T.ACCENT),
+                ft.Text(label, size=12, color=T.DIM, font_family=T.MONO),
+            ], horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=12),
+            alignment=ft.Alignment.CENTER, expand=True)
 
     def _table_header(self):
-        cells = [ft.Container(
-            ft.Text(t(k), size=11, color=T.DIM, weight=ft.FontWeight.W_600,
-                    text_align=_TALIGN[al], no_wrap=True),
-            expand=w, alignment=_ALIGN[al], padding=ft.Padding(10, 0, 10, 0))
-            for k, w, al, _m in CH_COLS]
+        cells = [ft.Text(t(k), size=11, color=T.DIM, weight=ft.FontWeight.W_600,
+                         text_align=_TALIGN[al], no_wrap=True, expand=w)
+                 for k, w, al, _m in CH_COLS]
         return ft.Container(
-            ft.Row(cells, spacing=0), height=32, bgcolor=T.HEADER,
+            ft.Row(cells, spacing=14), height=32, bgcolor=T.HEADER,
+            padding=ft.Padding(14, 0, 14, 0),
             border=ft.Border(bottom=ft.BorderSide(1, T.LINE)))
 
-    def _table_row(self, c: backend.Channel, zebra: bool):
-        bg = T.LINE_SOFT if zebra else None
+    def _row_texts(self, c):
         if c.empty:
-            cells = [self._cell(str(c.number), CH_COLS[0][1], "right", True,
-                                dim=True),
-                     self._cell("—", CH_COLS[1][1], "left", False, dim=True)]
-            cells += [self._cell("", w, al, m) for (_k, w, al, m) in CH_COLS[2:]]
+            vals = [str(c.number), "—", "", "", "", "", "", ""]
         else:
             tx = "—" if c.duplex == "off" else (c.duplex or "")
             ctcss = f"{c.rtone:g}" if c.tmode in ("Tone", "TSQL") else ""
             vals = [str(c.number), c.name or "", c.freq_mhz, tx, c.offset_mhz,
                     c.mode or "", c.tmode or "", ctcss]
-            cells = [self._cell(vals[i], w, al, m)
-                     for i, (_k, w, al, m) in enumerate(CH_COLS)]
-        return ft.Container(
-            ft.Row(cells, spacing=0), height=30, bgcolor=bg,
-            border=ft.Border(bottom=ft.BorderSide(1, T.LINE_SOFT)))
+        out = []
+        for i, (_k, w, al, mono) in enumerate(CH_COLS):
+            out.append(ft.Text(
+                vals[i], size=13, expand=w, no_wrap=True,
+                text_align=_TALIGN[al],
+                color=(T.FAINT if c.empty else T.TEXT),
+                font_family=(T.MONO if mono else None)))
+        return out
 
-    def _channel_table(self, chans, show_empty=True):
+    def _display_row(self, c, zebra, interactive):
+        selected = interactive and c.number in self._selected
+        bg = T.ACCENT_BG if selected else (T.LINE_SOFT if zebra else None)
+        row = ft.Container(
+            ft.Row(self._row_texts(c), spacing=14),
+            height=ROW_H, bgcolor=bg, padding=ft.Padding(14, 0, 14, 0),
+            border=ft.Border(
+                left=ft.BorderSide(2, T.ACCENT if selected else "#00000000"),
+                bottom=ft.BorderSide(1, T.LINE_SOFT)))
+        if not interactive:
+            return row
+        return ft.GestureDetector(
+            content=row,
+            on_tap=lambda e, n=c.number: self._toggle_select(n),
+            on_double_tap=lambda e, n=c.number: self._start_edit(n))
+
+    def _edit_row(self, c):
+        modes = list(getattr(self.features, "valid_modes", None)
+                     or ["FM", "NFM", "AM"])
+
+        def dd(options, value, w):
+            return ft.Dropdown(
+                value=(value or ""), expand=w, text_size=12,
+                options=[ft.DropdownOption(key=o, text=(o or "—"))
+                         for o in options],
+                content_padding=ft.Padding(6, 2, 2, 2))
+
+        def tf(value, w, align="left"):
+            return ft.TextField(
+                value=value, expand=w, text_size=12,
+                content_padding=ft.Padding(6, 4, 6, 4),
+                text_align=_TALIGN[align], border_color=T.LINE)
+
+        name = tf(c.name or "", CH_COLS[1][1])
+        rx = tf(c.freq_mhz, CH_COLS[2][1], "right")
+        dup = dd(["", "+", "-", "off"], c.duplex, CH_COLS[3][1])
+        off = tf(c.offset_mhz, CH_COLS[4][1], "right")
+        mode = dd(modes, c.mode, CH_COLS[5][1])
+        tone = dd(["", "Tone", "TSQL"], c.tmode, CH_COLS[6][1])
+        ctc = tf(f"{c.rtone:g}" if c.tmode in ("Tone", "TSQL") else "",
+                 CH_COLS[7][1], "right")
+        self._edit_ctrls = {"name": name, "rx": rx, "dup": dup, "off": off,
+                            "mode": mode, "tone": tone, "ctc": ctc}
+        num = ft.Text(str(c.number), size=13, expand=CH_COLS[0][1], no_wrap=True,
+                      text_align=_TALIGN["right"], font_family=T.MONO,
+                      color=T.ACCENT)
+        editors = ft.Row([num, name, rx, dup, off, mode, tone, ctc], spacing=14)
+        actions = ft.Row([
+            ft.IconButton(ft.Icons.CHECK, icon_size=18, icon_color=T.OK,
+                          tooltip=t("edit.save"),
+                          on_click=lambda e: self._save_edit()),
+            ft.IconButton(ft.Icons.CLOSE, icon_size=18, icon_color=T.DIM,
+                          tooltip=t("edit.cancel"),
+                          on_click=lambda e: self._cancel_edit()),
+        ], spacing=0)
+        return ft.Container(
+            ft.Row([ft.Container(editors, expand=True), actions], spacing=6),
+            bgcolor=T.ELEV, padding=ft.Padding(14, 2, 4, 2),
+            border=ft.Border(left=ft.BorderSide(2, T.ACCENT),
+                             bottom=ft.BorderSide(1, T.LINE)))
+
+    def _channel_table(self, chans, show_empty=True, interactive=False):
         shown = chans if show_empty else [c for c in chans if not c.empty]
         if not shown:
             return ft.Container(
                 ft.Text(t("ch.none_used"), color=T.DIM, font_family=T.MONO),
                 padding=12)
-        lv = ft.ListView(expand=True, spacing=0)
+        editing = interactive and self._editing_num is not None
+        lv = ft.ListView(expand=True, spacing=0,
+                         build_controls_on_demand=True,
+                         cache_extent=900,
+                         item_extent=(None if editing else ROW_H))
         for i, c in enumerate(shown):
-            lv.controls.append(self._table_row(c, zebra=bool(i % 2)))
+            if interactive and c.number == self._editing_num:
+                lv.controls.append(self._edit_row(c))
+            else:
+                lv.controls.append(
+                    self._display_row(c, bool(i % 2), interactive))
         return ft.Container(
             ft.Column([self._table_header(), lv], spacing=0, expand=True),
             expand=True, bgcolor=T.PANEL,
@@ -428,6 +502,14 @@ class ChirpOKApp:
                 ], spacing=10),
             ])
             return
+        # Okamžitě přepnout a ukázat kolečko; tabulku dopočítat na pozadí.
+        self.body.content = self._spinner(t("ed.loading"))
+        self._safe_update()
+        self.page.run_thread(self._render_channels)
+
+    def _render_channels(self):
+        if not self._radio_loaded():
+            return
         used = [c for c in self.channels if not c.empty]
         if self._is_new:
             self.title_label.value = t("ch.new_title", n=len(self.channels))
@@ -439,16 +521,159 @@ class ChirpOKApp:
                              check_color=T.BG, fill_color=T.ACCENT,
                              label_style=ft.TextStyle(size=12, color=T.DIM),
                              on_change=self._on_toggle_empty)
+
+        def tb(icon, key, cb):
+            return ft.TextButton(
+                content=ft.Row([ft.Icon(icon, size=16, color=T.TEXT),
+                                ft.Text(t(key), size=12, color=T.TEXT)],
+                               spacing=5, tight=True),
+                on_click=lambda e: cb(),
+                style=ft.ButtonStyle(
+                    shape=_shape(), padding=ft.Padding(10, 6, 10, 6),
+                    bgcolor=T.ELEV))
+
+        toolbar = ft.Row([
+            tb(ft.Icons.EDIT_OUTLINED, "ed.edit", self._edit_selected),
+            tb(ft.Icons.ARROW_UPWARD, "ed.move_up", lambda: self._move_sel(-1)),
+            tb(ft.Icons.ARROW_DOWNWARD, "ed.move_down",
+               lambda: self._move_sel(1)),
+            tb(ft.Icons.ADD, "ed.insert", self._insert_sel),
+            tb(ft.Icons.DELETE_OUTLINE, "ed.delete", self._delete_sel),
+            tb(ft.Icons.BACKSPACE_OUTLINED, "ed.erase", self._erase_sel),
+            ft.Container(expand=True),
+            ft.Text(t("ed.selected", n=len(self._selected)), size=12,
+                    color=T.DIM, font_family=T.MONO),
+            tb(ft.Icons.CLOSE, "ed.clear_sel", self._clear_sel),
+        ], spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER)
+
+        top = ft.Row([toggle, ft.Container(expand=True),
+                      ft.Text(t("ed.hint"), size=11, color=T.FAINT)],
+                     vertical_alignment=ft.CrossAxisAlignment.CENTER)
+
         self.body.content = ft.Column([
-            ft.Row([toggle]),
-            ft.Container(height=4),
-            self._channel_table(self.channels, self._show_empty),
+            top,
+            ft.Container(toolbar, padding=ft.Padding(0, 6, 0, 8)),
+            self._channel_table(self.channels, self._show_empty,
+                                 interactive=True),
         ], expand=True, spacing=0)
+        self._safe_update()
 
     def _on_toggle_empty(self, e):
         self._show_empty = bool(e.control.value)
-        self._show_channels()
-        self._safe_update()
+        self._render_channels()
+
+    # ---- výběr řádků ----
+    def _toggle_select(self, num):
+        if num in self._selected:
+            self._selected.discard(num)
+        else:
+            self._selected.add(num)
+        self._render_channels()
+
+    def _clear_sel(self):
+        self._selected = set()
+        self._render_channels()
+
+    # ---- inline editace ----
+    def _edit_selected(self):
+        if not self._require_sel():
+            return
+        self._start_edit(min(self._selected))
+
+    def _start_edit(self, num):
+        self._editing_num = num
+        self._render_channels()
+
+    def _cancel_edit(self):
+        self._editing_num = None
+        self._edit_ctrls = {}
+        self._render_channels()
+
+    @staticmethod
+    def _parse_mhz(s):
+        s = (s or "").strip().replace(",", ".")
+        if not s:
+            return None
+        return int(round(float(s) * 1_000_000))
+
+    def _save_edit(self):
+        num = self._editing_num
+        if num is None:
+            return
+        c = self._edit_ctrls
+        try:
+            freq = self._parse_mhz(c["rx"].value)
+        except ValueError:
+            self._notify(t("ed.bad_freq"))
+            return
+        if freq is None:
+            backend.delete_channel(self.radio, num)
+        else:
+            try:
+                off = self._parse_mhz(c["off"].value) or 0
+            except ValueError:
+                off = 0
+            try:
+                tone = float((c["ctc"].value or "88.5").replace(",", "."))
+            except ValueError:
+                tone = 88.5
+            chan = backend.Channel(
+                number=num, name=c["name"].value or "", freq=freq,
+                duplex=c["dup"].value or "", offset=off,
+                mode=c["mode"].value or "FM", tmode=c["tone"].value or "",
+                rtone=tone, ctone=tone)
+            ok, warn = backend.set_channel(self.radio, num, chan)
+            if not ok:
+                self._notify(warn or t("ed.bad_freq"))
+                return
+        self._persist_reload(notify=t("ed.saved", n=num), clear_edit=True)
+
+    # ---- blokové operace ----
+    def _persist_reload(self, notify=None, clear_edit=False):
+        backend.save_radio(self.radio, self.loaded_path)
+        self.channels, self.features = backend.read_channels(self.radio)
+        if clear_edit:
+            self._editing_num = None
+            self._edit_ctrls = {}
+        if notify:
+            self._notify(notify)
+        self._render_channels()
+
+    def _require_sel(self):
+        if not self._selected:
+            self._notify(t("ed.need_sel"))
+            return False
+        return True
+
+    def _move_sel(self, delta):
+        if not self._require_sel():
+            return
+        new_sel, moved = backend.move_block(self.radio, self._selected, delta)
+        if moved:
+            self._selected = new_sel
+            self._persist_reload()
+
+    def _insert_sel(self):
+        if not self._require_sel():
+            return
+        at = min(self._selected)
+        count = len(self._selected)
+        backend.insert_blanks(self.radio, at, count)
+        self._selected = set(range(at, at + count))
+        self._persist_reload()
+
+    def _delete_sel(self):
+        if not self._require_sel():
+            return
+        backend.delete_shift_up(self.radio, self._selected)
+        self._selected = set()
+        self._persist_reload()
+
+    def _erase_sel(self):
+        if not self._require_sel():
+            return
+        backend.erase_in_place(self.radio, self._selected)
+        self._persist_reload()
 
     def _new_list(self):
         try:

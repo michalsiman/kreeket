@@ -111,6 +111,32 @@ STRINGS: dict[str, dict[str, str]] = {
                         "sk": "Odobrať z dočasného zoznamu",
                         "en": "Remove from scratch list"},
 
+    # ---- editor tabulky ----
+    "ed.loading": {"cs": "Načítám tabulku…", "sk": "Načítavam tabuľku…",
+                   "en": "Loading table…"},
+    "ed.edit": {"cs": "Upravit", "sk": "Upraviť", "en": "Edit"},
+    "ed.move_up": {"cs": "Nahoru", "sk": "Hore", "en": "Up"},
+    "ed.move_down": {"cs": "Dolů", "sk": "Dole", "en": "Down"},
+    "ed.insert": {"cs": "Vložit řádek", "sk": "Vložiť riadok",
+                  "en": "Insert row"},
+    "ed.delete": {"cs": "Smazat řádek", "sk": "Zmazať riadok",
+                  "en": "Delete row"},
+    "ed.erase": {"cs": "Vyprázdnit", "sk": "Vyprázdniť", "en": "Clear"},
+    "ed.clear_sel": {"cs": "Zrušit výběr", "sk": "Zrušiť výber",
+                     "en": "Clear selection"},
+    "ed.selected": {"cs": "Vybráno: {n}", "sk": "Vybrané: {n}",
+                    "en": "Selected: {n}"},
+    "ed.hint": {"cs": "Klik = výběr řádku · dvojklik = úprava",
+                "sk": "Klik = výber riadku · dvojklik = úprava",
+                "en": "Click = select row · double-click = edit"},
+    "ed.need_sel": {"cs": "Nejdřív vyberte řádek(y) kliknutím.",
+                    "sk": "Najprv vyberte riadok(y) kliknutím.",
+                    "en": "First select row(s) by clicking."},
+    "ed.saved": {"cs": "Kanál {n} uložen.", "sk": "Kanál {n} uložený.",
+                 "en": "Channel {n} saved."},
+    "ed.bad_freq": {"cs": "Neplatná frekvence.", "sk": "Neplatná frekvencia.",
+                    "en": "Invalid frequency."},
+
     # ---- kanály ----
     "ch.none_loaded": {
         "cs": "Zatím není načtený žádný obraz radia.",

@@ -281,6 +281,87 @@ def delete_channel(radio, number: int) -> None:
         radio.set_memory(mem)
 
 
+def _blank_mem(number: int = 0):
+    mem = chirp_common.Memory()
+    mem.number = number
+    mem.empty = True
+    return mem
+
+
+def _read_all_raw(radio) -> list:
+    rf = radio.get_features()
+    lo, hi = rf.memory_bounds
+    return [radio.get_memory(i) for i in range(lo, hi + 1)]
+
+
+def _rewrite(radio, mems) -> None:
+    """Zapíše `mems` do pamětí od spodní hranice; zbytek vyprázdní."""
+    rf = radio.get_features()
+    lo, hi = rf.memory_bounds
+    cap = hi - lo + 1
+    mems = mems[:cap]
+    for i, slot in enumerate(range(lo, lo + len(mems))):
+        m = mems[i]
+        m.number = slot
+        radio.set_memory(m)
+    for slot in range(lo + len(mems), hi + 1):
+        delete_channel(radio, slot)
+
+
+def _swap_raw(radio, a: int, b: int) -> None:
+    ma = radio.get_memory(a)
+    mb = radio.get_memory(b)
+    ma.number, mb.number = b, a
+    radio.set_memory(ma)
+    radio.set_memory(mb)
+
+
+def move_block(radio, numbers, delta: int) -> tuple[set, bool]:
+    """Posune vybrané paměti o `delta` (-1 nahoru, +1 dolů).
+
+    Vrací (nová množina čísel vybraných pamětí, zda se něco posunulo).
+    Vybraný blok drží tvar – nepřesune se přes jinou vybranou paměť.
+    """
+    rf = radio.get_features()
+    lo, hi = rf.memory_bounds
+    numbers = set(numbers)
+    if not numbers:
+        return numbers, False
+    # Celý blok se posune jen tehdy, vejde-li se v daném směru.
+    if delta < 0 and min(numbers) <= lo:
+        return numbers, False
+    if delta > 0 and max(numbers) >= hi:
+        return numbers, False
+    for n in sorted(numbers, reverse=(delta > 0)):
+        _swap_raw(radio, n, n + delta)
+    return {n + delta for n in numbers}, True
+
+
+def insert_blanks(radio, at: int, count: int = 1) -> None:
+    """Vloží `count` prázdných řádků od pozice `at`; konec přeteče pryč."""
+    mems = _read_all_raw(radio)
+    rf = radio.get_features()
+    lo, _ = rf.memory_bounds
+    idx = max(0, at - lo)
+    blanks = [_blank_mem() for _ in range(count)]
+    new = mems[:idx] + blanks + mems[idx:]
+    _rewrite(radio, new)
+
+
+def delete_shift_up(radio, numbers) -> None:
+    """Smaže vybrané paměti a posune zbytek nahoru (uzavře mezery)."""
+    numbers = set(numbers)
+    mems = _read_all_raw(radio)
+    keep = [m for m in mems if m.number not in numbers]
+    _rewrite(radio, keep)
+
+
+def erase_in_place(radio, numbers) -> None:
+    """Vyprázdní vybrané paměti bez posunu zbytku."""
+    for n in numbers:
+        delete_channel(radio, n)
+
+
 def save_radio(radio, path: str) -> None:
     """Uloží obraz radia na disk; z existujícího souboru udělá .bak zálohu."""
     if os.path.exists(path):

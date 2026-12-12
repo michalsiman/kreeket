@@ -52,7 +52,9 @@ CH_COLS = [
     ("ch.col.ctcss", 11, "right", True),
 ]
 
-ROW_H = 30  # výška řádku tabulky (px) - nutná pro virtualizaci ListView
+ROW_H = 34       # výška řádku tabulky (px) - nutná pro virtualizaci ListView
+ACT_W = 74       # šířka koncového sloupce pro akce (✓/✕)
+EDIT_CTRL_H = 28  # výška editačních polí v řádku
 
 _ALIGN = {
     "left": ft.Alignment.CENTER_LEFT,
@@ -378,10 +380,12 @@ class ChirpOKApp:
             ], horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=12),
             alignment=ft.Alignment.CENTER, expand=True)
 
-    def _table_header(self):
+    def _table_header(self, interactive=False):
         cells = [ft.Text(t(k), size=11, color=T.DIM, weight=ft.FontWeight.W_600,
                          text_align=_TALIGN[al], no_wrap=True, expand=w)
                  for k, w, al, _m in CH_COLS]
+        if interactive:
+            cells.append(ft.Container(width=ACT_W))
         return ft.Container(
             ft.Row(cells, spacing=14), height=32, bgcolor=T.HEADER,
             padding=ft.Padding(14, 0, 14, 0),
@@ -407,16 +411,30 @@ class ChirpOKApp:
     def _display_row(self, c, zebra, interactive):
         selected = interactive and c.number in self._selected
         bg = T.ACCENT_BG if selected else (T.LINE_SOFT if zebra else None)
+        cells = self._row_texts(c)
+        if interactive:
+            cells = cells + [ft.Container(width=ACT_W)]
         row = ft.Container(
-            ft.Row(self._row_texts(c), spacing=14),
+            ft.Row(cells, spacing=14),
             height=ROW_H, bgcolor=bg, padding=ft.Padding(14, 0, 14, 0),
             border=ft.Border(
                 left=ft.BorderSide(2, T.ACCENT if selected else "#00000000"),
                 bottom=ft.BorderSide(1, T.LINE_SOFT)))
         if not interactive:
             return row
+
+        def on_enter(e, r=row, sel=selected):
+            if not sel:
+                r.bgcolor = T.HOVER
+                r.update()
+
+        def on_exit(e, r=row, base=bg, sel=selected):
+            if not sel:
+                r.bgcolor = base
+                r.update()
+
         return ft.GestureDetector(
-            content=row,
+            content=row, on_enter=on_enter, on_exit=on_exit,
             on_tap=lambda e, n=c.number: self._toggle_select(n),
             on_double_tap=lambda e, n=c.number: self._start_edit(n))
 
@@ -426,15 +444,16 @@ class ChirpOKApp:
 
         def dd(options, value, w):
             return ft.Dropdown(
-                value=(value or ""), expand=w, text_size=12,
+                value=(value or ""), expand=w, text_size=12, height=EDIT_CTRL_H,
                 options=[ft.DropdownOption(key=o, text=(o or "—"))
                          for o in options],
-                content_padding=ft.Padding(6, 2, 2, 2))
+                content_padding=ft.Padding(6, 0, 2, 0))
 
         def tf(value, w, align="left"):
             return ft.TextField(
-                value=value, expand=w, text_size=12,
-                content_padding=ft.Padding(6, 4, 6, 4),
+                value=value, expand=w, text_size=12, height=EDIT_CTRL_H,
+                content_padding=ft.Padding(6, 0, 6, 0),
+                text_vertical_align=ft.VerticalAlignment.CENTER,
                 text_align=_TALIGN[align], border_color=T.LINE)
 
         name = tf(c.name or "", CH_COLS[1][1])
@@ -450,18 +469,20 @@ class ChirpOKApp:
         num = ft.Text(str(c.number), size=13, expand=CH_COLS[0][1], no_wrap=True,
                       text_align=_TALIGN["right"], font_family=T.MONO,
                       color=T.ACCENT)
-        editors = ft.Row([num, name, rx, dup, off, mode, tone, ctc], spacing=14)
-        actions = ft.Row([
-            ft.IconButton(ft.Icons.CHECK, icon_size=18, icon_color=T.OK,
-                          tooltip=t("edit.save"),
-                          on_click=lambda e: self._save_edit()),
-            ft.IconButton(ft.Icons.CLOSE, icon_size=18, icon_color=T.DIM,
-                          tooltip=t("edit.cancel"),
-                          on_click=lambda e: self._cancel_edit()),
-        ], spacing=0)
+        actions = ft.Container(
+            ft.Row([
+                ft.IconButton(ft.Icons.CHECK, icon_size=18, icon_color=T.OK,
+                              padding=0, tooltip=t("edit.save"),
+                              on_click=lambda e: self._save_edit()),
+                ft.IconButton(ft.Icons.CLOSE, icon_size=18, icon_color=T.DIM,
+                              padding=0, tooltip=t("edit.cancel"),
+                              on_click=lambda e: self._cancel_edit()),
+            ], spacing=0, alignment=ft.MainAxisAlignment.END),
+            width=ACT_W)
+        row = ft.Row([num, name, rx, dup, off, mode, tone, ctc, actions],
+                     spacing=14, vertical_alignment=ft.CrossAxisAlignment.CENTER)
         return ft.Container(
-            ft.Row([ft.Container(editors, expand=True), actions], spacing=6),
-            bgcolor=T.ELEV, padding=ft.Padding(14, 2, 4, 2),
+            row, height=ROW_H, bgcolor=T.ELEV, padding=ft.Padding(14, 0, 14, 0),
             border=ft.Border(left=ft.BorderSide(2, T.ACCENT),
                              bottom=ft.BorderSide(1, T.LINE)))
 
@@ -471,11 +492,9 @@ class ChirpOKApp:
             return ft.Container(
                 ft.Text(t("ch.none_used"), color=T.DIM, font_family=T.MONO),
                 padding=12)
-        editing = interactive and self._editing_num is not None
         lv = ft.ListView(expand=True, spacing=0,
                          build_controls_on_demand=True,
-                         cache_extent=900,
-                         item_extent=(None if editing else ROW_H))
+                         cache_extent=900, item_extent=ROW_H)
         for i, c in enumerate(shown):
             if interactive and c.number == self._editing_num:
                 lv.controls.append(self._edit_row(c))
@@ -483,7 +502,8 @@ class ChirpOKApp:
                 lv.controls.append(
                     self._display_row(c, bool(i % 2), interactive))
         return ft.Container(
-            ft.Column([self._table_header(), lv], spacing=0, expand=True),
+            ft.Column([self._table_header(interactive), lv], spacing=0,
+                      expand=True),
             expand=True, bgcolor=T.PANEL,
             border=ft.Border.all(1, T.LINE), border_radius=T.RADIUS)
 

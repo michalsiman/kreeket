@@ -6,11 +6,27 @@
 
 from __future__ import annotations
 
+import base64
 import os
 import threading
 import traceback
 
 import flet as ft
+
+_ICON_B64: str | None = None
+
+
+def icon_b64() -> str | None:
+    """Vrátí ikonu aplikace jako base64 (pro zobrazení v liště)."""
+    global _ICON_B64
+    if _ICON_B64 is None:
+        p = os.path.join(os.path.dirname(__file__), "assets", "icon_128.png")
+        try:
+            with open(p, "rb") as f:
+                _ICON_B64 = base64.b64encode(f.read()).decode()
+        except Exception:
+            _ICON_B64 = ""
+    return _ICON_B64 or None
 
 from chirp.okui import (APP_NAME, APP_VERSION, backend, presets, repeaters,
                         updater, i18n)
@@ -65,6 +81,7 @@ class ChirpOKApp:
         self._nav = NAV_KANALY
 
         i18n.load_saved_lang()
+        T.load_saved()
         self._build_shell()
         self._select_nav(NAV_KANALY)
         self._start_update_check()
@@ -147,9 +164,14 @@ class ChirpOKApp:
                              style=ft.ButtonStyle(shape=_shape(), padding=6))
 
     def _toolbar(self):
+        b64 = icon_b64()
+        logo = (ft.Image(src=f"data:image/png;base64,{b64}",
+                         width=20, height=20)
+                if b64 else
+                ft.Container(width=4, height=18, bgcolor=T.ACCENT,
+                             border_radius=T.RADIUS))
         mark = ft.Row([
-            ft.Container(width=4, height=18, bgcolor=T.ACCENT,
-                         border_radius=T.RADIUS),
+            logo,
             ft.Text(APP_NAME, size=14, weight=ft.FontWeight.W_700,
                     color=T.TEXT, font_family=T.MONO),
             ft.Text(f"v{APP_VERSION}", size=10, color=T.FAINT,
@@ -161,6 +183,10 @@ class ChirpOKApp:
                             lambda e: self._new_list()),
             self._tool_icon(ft.Icons.FOLDER_OPEN_OUTLINED, t("app.open_image"),
                             lambda e: self._pick_file()),
+            self._tool_icon(
+                (ft.Icons.LIGHT_MODE if T.mode == "dark"
+                 else ft.Icons.DARK_MODE),
+                t("app.toggle_theme"), lambda e: self._toggle_theme()),
             self._lang_menu(),
         ], spacing=0)
 
@@ -243,13 +269,33 @@ class ChirpOKApp:
                 ink=True))
         self.sidebar.content = ft.Column(rows, spacing=2)
 
-    # ---- jazyk ----
+    # ---- jazyk / téma ----
     def _set_language(self, code):
         i18n.set_lang(code)
-        self.page.title = f"{APP_NAME} – {t('app.subtitle')}"
-        self._render_sidebar()
-        self.status.value = t("status.ready")
+        self._rebuild()
+
+    def _toggle_theme(self):
+        T.apply("light" if T.mode == "dark" else "dark")
+        T.save()
+        self._rebuild()
+
+    def _rebuild(self):
+        """Překreslí celé okno (po změně tématu/jazyka)."""
+        page = self.page
+        try:
+            page.controls.clear()
+        except Exception:
+            pass
+        for holder in ("services", "overlay"):
+            c = getattr(page, holder, None)
+            if c is not None:
+                try:
+                    c.clear()
+                except Exception:
+                    pass
+        self._build_shell()
         self._select_nav(self._nav)
+        self._safe_update()
 
     # ================= pomocné =================
     def _notify(self, msg):
@@ -389,10 +435,10 @@ class ChirpOKApp:
             self.title_label.value = t(
                 "ch.title", radio=f"{self.radio.VENDOR} {self.radio.MODEL}",
                 n=len(used))
-        toggle = ft.Switch(label=t("ch.show_empty"), value=self._show_empty,
-                           active_color=T.ACCENT,
-                           label_text_style=ft.TextStyle(size=12, color=T.DIM),
-                           on_change=self._on_toggle_empty, scale=0.9)
+        toggle = ft.Checkbox(label=t("ch.show_empty"), value=self._show_empty,
+                             check_color=T.BG, fill_color=T.ACCENT,
+                             label_style=ft.TextStyle(size=12, color=T.DIM),
+                             on_change=self._on_toggle_empty)
         self.body.content = ft.Column([
             ft.Row([toggle]),
             ft.Container(height=4),
@@ -460,8 +506,7 @@ class ChirpOKApp:
                 ft.Row([
                     # místo pro budoucí fotku radia (jako instalátor meshcore.io)
                     ft.Icon(ft.Icons.RADIO, size=16, color=T.FAINT),
-                    ft.Text(m.label, size=13, color=T.TEXT,
-                            font_family=T.MONO),
+                    ft.Text(m.label, size=13, color=T.TEXT),
                 ], spacing=10),
                 padding=ft.Padding(12, 7, 12, 7),
                 bgcolor=(T.LINE_SOFT if i % 2 else None)))

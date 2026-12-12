@@ -25,6 +25,8 @@ APP_VERSION = "0.1.0-dev"
 
 def run():
     """Vstupní bod konzolového příkazu ``chirpok``."""
+    from chirp.okui import compat
+    compat.ensure()
     from chirp.okui.app import main
     import flet as ft
     ft.run(main)

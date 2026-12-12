@@ -14,7 +14,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Optional
 
+import os
+import shutil
+
 from chirp import directory, chirp_common
+from chirp.okui import compat
 
 
 @dataclass
@@ -63,6 +67,7 @@ class Channel:
 
 def list_radio_models() -> list[RadioModel]:
     """Seznam všech podporovaných modelů radií (seřazený)."""
+    compat.ensure()
     directory.import_drivers()
     seen: set[tuple] = set()
     out: list[RadioModel] = []
@@ -88,6 +93,8 @@ def list_vendors() -> list[str]:
 
 def open_image(path: str):
     """Otevře uložený obraz radia (.img) a vrátí objekt radia CHIRP."""
+    compat.ensure()
+    directory.import_drivers()
     return directory.get_radio_by_image(path)
 
 
@@ -126,3 +133,79 @@ def read_channels(radio) -> tuple[list[Channel], object]:
             comment=(getattr(mem, "comment", "") or "").strip(),
         ))
     return channels, rf
+
+
+# ---- zápis kanálů do radia a uložení ---------------------------------
+
+def _find_empty_slots(radio, count: int) -> list[int]:
+    rf = radio.get_features()
+    lo, hi = rf.memory_bounds
+    slots: list[int] = []
+    for i in range(lo, hi + 1):
+        try:
+            mem = radio.get_memory(i)
+        except Exception:
+            continue
+        if getattr(mem, "empty", False):
+            slots.append(i)
+            if len(slots) >= count:
+                break
+    return slots
+
+
+def apply_channels_to_radio(radio, specs) -> tuple[int, list[str]]:
+    """Zapíše kanály (PresetChannel nebo Channel) do volných pamětí radia.
+
+    Vrací (počet zapsaných, seznam varování). Nevalidní kanály přeskočí.
+    ``duplex == "off"`` znamená příjem bez vysílání (RX only).
+    """
+    rf = radio.get_features()
+    warnings: list[str] = []
+    slots = _find_empty_slots(radio, len(specs))
+    if len(slots) < len(specs):
+        warnings.append(
+            f"Volných pamětí jen {len(slots)} z potřebných {len(specs)} – "
+            f"zapíše se jen část.")
+
+    name_len = getattr(rf, "valid_name_length", 8) or 8
+    valid_modes = set(getattr(rf, "valid_modes", []) or [])
+    written = 0
+    for slot, spec in zip(slots, specs):
+        try:
+            mem = chirp_common.Memory()
+            mem.number = slot
+            mem.freq = int(spec.freq)
+            mem.name = (spec.name or "")[:name_len]
+            mode = spec.mode or "FM"
+            if valid_modes and mode not in valid_modes:
+                mode = "FM" if "FM" in valid_modes else next(iter(valid_modes))
+            mem.mode = mode
+            mem.duplex = getattr(spec, "duplex", "") or ""
+            mem.offset = int(getattr(spec, "offset", 0) or 0)
+            tmode = getattr(spec, "tmode", "") or ""
+            if tmode:
+                mem.tmode = tmode
+                mem.rtone = getattr(spec, "rtone", 88.5) or 88.5
+                mem.ctone = getattr(spec, "ctone", 88.5) or 88.5
+            msgs = radio.validate_memory(mem)
+            hard = [str(m) for m in msgs
+                    if isinstance(m, chirp_common.ValidationError)
+                    or not isinstance(m, chirp_common.ValidationWarning)]
+            if hard:
+                warnings.append(f"{spec.name}: {'; '.join(hard)}")
+                continue
+            radio.set_memory(mem)
+            written += 1
+        except Exception as exc:
+            warnings.append(f"{getattr(spec, 'name', '?')}: {exc}")
+    return written, warnings
+
+
+def save_radio(radio, path: str) -> None:
+    """Uloží obraz radia na disk; z existujícího souboru udělá .bak zálohu."""
+    if os.path.exists(path):
+        try:
+            shutil.copy2(path, path + ".bak")
+        except Exception:
+            pass
+    radio.save(path)

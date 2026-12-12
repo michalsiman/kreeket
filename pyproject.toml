@@ -20,6 +20,9 @@ dependencies = [
     'pywin32; platform_system=="Windows"',
 ]
 [project.optional-dependencies]
+ok = [
+    'flet>=1.0',
+]
 wx = [
     'wxPython==4.2.0 ; platform_system!="Linux" and python_version < "3.14"',
     'wxPython<=4.4; platform_system!="Linux" and python_version >= "3.14"',
@@ -36,6 +39,7 @@ test = [
 [project.scripts]
 chirpc = 'chirp.cli.main:main'
 chirp = 'chirp.wxui:chirpmain'
+chirpok = 'chirp.okui:run'
 experttune = 'chirp.cli.experttune:main'
 
 [tool.setuptools.packages.find]

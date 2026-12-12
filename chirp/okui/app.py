@@ -105,6 +105,7 @@ class ChirpOKApp:
             label_type=ft.NavigationRailLabelType.ALL,
             min_width=76,
             group_alignment=-0.95,
+            indicator_shape=_shape(),
             destinations=self._nav_destinations(),
             on_change=lambda e: self._select_nav(e.control.selected_index),
         )

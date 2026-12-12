@@ -25,8 +25,10 @@ APP_VERSION = "0.1.0-dev"
 
 def run():
     """Vstupní bod konzolového příkazu ``chirpok``."""
+    import os
     from chirp.okui import compat
     compat.ensure()
     from chirp.okui.app import main
     import flet as ft
-    ft.run(main)
+    assets = os.path.join(os.path.dirname(__file__), "assets")
+    ft.run(main, assets_dir=assets)

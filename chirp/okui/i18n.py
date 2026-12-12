@@ -1,0 +1,285 @@
+# ChirpOK - vícejazyčnost (i18n)
+# Copyright (C) 2026 OK1SIM
+# Licence: GPLv3 (viz COPYING). Fork projektu CHIRP (KK7DS a přispěvatelé).
+
+"""Jednoduchý překladový systém pro ChirpOK (čeština, slovenština, angličtina).
+
+Použití::
+
+    from chirp.okui import i18n
+    i18n.t("nav.channels")          # dle aktuálního jazyka
+    i18n.set_lang("sk")
+
+Volba jazyka se ukládá do konfigurace CHIRP a přežívá restart.
+"""
+
+from __future__ import annotations
+
+import os
+
+LANGS: dict[str, str] = {
+    "cs": "Čeština",
+    "sk": "Slovenčina",
+    "en": "English",
+}
+
+DEFAULT_LANG = "cs"
+
+STRINGS: dict[str, dict[str, str]] = {
+    # ---- obecné / app bar ----
+    "app.subtitle": {
+        "cs": "programování radiostanic",
+        "sk": "programovanie rádiostaníc",
+        "en": "radio programming"},
+    "app.open_image": {
+        "cs": "Otevřít obraz (.img)", "sk": "Otvoriť obraz (.img)",
+        "en": "Open image (.img)"},
+    "app.toggle_theme": {
+        "cs": "Světlý/tmavý režim", "sk": "Svetlý/tmavý režim",
+        "en": "Light/dark mode"},
+    "app.language": {"cs": "Jazyk", "sk": "Jazyk", "en": "Language"},
+    "app.new": {"cs": "Nový prázdný seznam", "sk": "Nový prázdny zoznam",
+                "en": "New empty list"},
+    "status.ready": {"cs": "Připraveno", "sk": "Pripravené", "en": "Ready"},
+
+    # ---- navigace ----
+    "nav.channels": {"cs": "Kanály", "sk": "Kanály", "en": "Channels"},
+    "nav.radios": {"cs": "Radia", "sk": "Rádiá", "en": "Radios"},
+    "nav.presets": {"cs": "Předvolby", "sk": "Predvoľby", "en": "Presets"},
+    "nav.repeaters": {"cs": "Repeatery", "sk": "Prevádzače",
+                      "en": "Repeaters"},
+    "nav.about": {"cs": "O programu", "sk": "O programe", "en": "About"},
+
+    # ---- kanály ----
+    "ch.none_loaded": {
+        "cs": "Zatím není načtený žádný obraz radia.",
+        "sk": "Zatiaľ nie je načítaný žiadny obraz rádia.",
+        "en": "No radio image loaded yet."},
+    "ch.none_used": {
+        "cs": "Žádné obsazené kanály.", "sk": "Žiadne obsadené kanály.",
+        "en": "No used channels."},
+    "ch.title": {
+        "cs": "Kanály – {radio} ({n} obsazených)",
+        "sk": "Kanály – {radio} ({n} obsadených)",
+        "en": "Channels – {radio} ({n} used)"},
+    "ch.col.num": {"cs": "#", "sk": "#", "en": "#"},
+    "ch.col.name": {"cs": "Název", "sk": "Názov", "en": "Name"},
+    "ch.col.rx": {"cs": "RX [MHz]", "sk": "RX [MHz]", "en": "RX [MHz]"},
+    "ch.col.duptx": {"cs": "Dup/TX", "sk": "Dup/TX", "en": "Dup/TX"},
+    "ch.col.offset": {"cs": "Offset", "sk": "Offset", "en": "Offset"},
+    "ch.col.mode": {"cs": "Mód", "sk": "Mód", "en": "Mode"},
+    "ch.col.tone": {"cs": "Tón", "sk": "Tón", "en": "Tone"},
+    "ch.col.ctcss": {"cs": "CTCSS", "sk": "CTCSS", "en": "CTCSS"},
+    "ch.show_empty": {"cs": "Zobrazit prázdné paměti",
+                      "sk": "Zobraziť prázdne pamäte",
+                      "en": "Show empty memories"},
+    "ch.new_title": {"cs": "Nový seznam ({n} pamětí)",
+                     "sk": "Nový zoznam ({n} pamätí)",
+                     "en": "New list ({n} memories)"},
+    "ch.more": {"cs": "… a dalších {n} (zobrazeno prvních {shown})",
+                "sk": "… a ďalších {n} (zobrazených prvých {shown})",
+                "en": "… and {n} more (showing first {shown})"},
+    "act.new_created": {"cs": "Nový prázdný seznam vytvořen ({file})",
+                        "sk": "Nový prázdny zoznam vytvorený ({file})",
+                        "en": "New empty list created ({file})"},
+
+    # ---- radia ----
+    "radios.title": {"cs": "Podporovaná radia", "sk": "Podporované rádiá",
+                     "en": "Supported radios"},
+    "radios.count": {"cs": "Celkem {n} modelů:", "sk": "Celkom {n} modelov:",
+                     "en": "{n} models in total:"},
+
+    # ---- předvolby ----
+    "presets.title": {"cs": "Předvolby – sdílené kanály",
+                      "sk": "Predvoľby – zdieľané kanály",
+                      "en": "Presets – shared channels"},
+    "presets.intro": {
+        "cs": "Sdílené VKV/UKV kanály a PMR446 k zapsání do radia.",
+        "sk": "Zdieľané VKV/UKV kanály a PMR446 na zápis do rádia.",
+        "en": "Shared VHF/UHF channels and PMR446 to write to the radio."},
+    "presets.pmr_warn": {
+        "cs": "PMR446 jsou jen pro poslech – na amatérské radiostanici se "
+              "na nich nesmí vysílat (zapisují se s vypnutým vysíláním).",
+        "sk": "PMR446 sú len na počúvanie – na amatérskej rádiostanici sa "
+              "na nich nesmie vysielať (zapisujú sa s vypnutým vysielaním).",
+        "en": "PMR446 are receive-only – transmitting on them with an amateur "
+              "radio is not allowed (written with transmit disabled)."},
+    "presets.apply": {
+        "cs": "Přidat do načteného radia a uložit",
+        "sk": "Pridať do načítaného rádia a uložiť",
+        "en": "Add to loaded radio and save"},
+    "presets.need_image": {
+        "cs": "Nejdřív otevřete obraz radia (.img), pak půjde předvolby "
+              "zapsat.",
+        "sk": "Najprv otvorte obraz rádia (.img), potom pôjde predvoľby "
+              "zapísať.",
+        "en": "Open a radio image (.img) first, then presets can be written."},
+    "presets.group.vhf": {
+        "cs": "Sdílené VKV/UKV", "sk": "Zdieľané VKV/UKV",
+        "en": "Shared VHF/UHF"},
+    "presets.group.pmr": {
+        "cs": "PMR446 (jen poslech)", "sk": "PMR446 (len počúvanie)",
+        "en": "PMR446 (receive only)"},
+    "presets.col.name": {"cs": "Název", "sk": "Názov", "en": "Name"},
+    "presets.col.freq": {"cs": "Frekvence [MHz]", "sk": "Frekvencia [MHz]",
+                         "en": "Frequency [MHz]"},
+    "presets.col.mode": {"cs": "Mód", "sk": "Mód", "en": "Mode"},
+    "presets.col.note": {"cs": "Poznámka", "sk": "Poznámka", "en": "Note"},
+    "presets.rx_only": {"cs": "jen příjem", "sk": "len príjem",
+                        "en": "RX only"},
+
+    # ---- repeatery ----
+    "rep.title": {"cs": "České repeatery", "sk": "České prevádzače",
+                  "en": "Czech repeaters"},
+    "rep.intro": {
+        "cs": "Stáhne aktuální seznam českých repeaterů z RepeaterBooku "
+              "(přes zdroj CHIRP). Data se ukládají do mezipaměti.",
+        "sk": "Stiahne aktuálny zoznam českých prevádzačov z RepeaterBooku "
+              "(cez zdroj CHIRP). Dáta sa ukladajú do vyrovnávacej pamäte.",
+        "en": "Downloads the current list of Czech repeaters from RepeaterBook "
+              "(via the CHIRP source). Data is cached."},
+    "rep.download": {
+        "cs": "Stáhnout české repeatery (RepeaterBook)",
+        "sk": "Stiahnuť české prevádzače (RepeaterBook)",
+        "en": "Download Czech repeaters (RepeaterBook)"},
+    "rep.found": {"cs": "Nalezeno {n} repeaterů:",
+                  "sk": "Nájdených {n} prevádzačov:",
+                  "en": "Found {n} repeaters:"},
+    "rep.add": {
+        "cs": "Přidat repeatery do načteného radia a uložit",
+        "sk": "Pridať prevádzače do načítaného rádia a uložiť",
+        "en": "Add repeaters to loaded radio and save"},
+    "rep.downloading": {"cs": "Stahuji české repeatery…",
+                        "sk": "Sťahujem české prevádzače…",
+                        "en": "Downloading Czech repeaters…"},
+    "rep.downloaded": {"cs": "Staženo {n} repeaterů.",
+                       "sk": "Stiahnutých {n} prevádzačov.",
+                       "en": "Downloaded {n} repeaters."},
+    "rep.failed": {"cs": "Repeatery se nepodařilo stáhnout: {err}",
+                   "sk": "Prevádzače sa nepodarilo stiahnuť: {err}",
+                   "en": "Failed to download repeaters: {err}"},
+
+    # ---- o programu ----
+    "about.tagline": {
+        "cs": "Moderní programovací nástroj pro radioamatéry z ČR.",
+        "sk": "Moderný programovací nástroj pre rádioamatérov z ČR.",
+        "en": "A modern radio programming tool for Czech hams."},
+    "about.fork": {
+        "cs": "ChirpOK je fork projektu CHIRP (https://chirpmyradio.com), "
+              "autor Dan Smith (KK7DS) a přispěvatelé CHIRP.",
+        "sk": "ChirpOK je fork projektu CHIRP (https://chirpmyradio.com), "
+              "autor Dan Smith (KK7DS) a prispievatelia CHIRP.",
+        "en": "ChirpOK is a fork of CHIRP (https://chirpmyradio.com) by "
+              "Dan Smith (KK7DS) and CHIRP contributors."},
+    "about.license": {
+        "cs": "Licence: GNU GPL v3 – viz soubor COPYING.",
+        "sk": "Licencia: GNU GPL v3 – pozri súbor COPYING.",
+        "en": "License: GNU GPL v3 – see the COPYING file."},
+    "about.check_update": {"cs": "Zkontrolovat aktualizace",
+                           "sk": "Skontrolovať aktualizácie",
+                           "en": "Check for updates"},
+
+    # ---- akce / hlášení ----
+    "act.loaded": {"cs": "Načteno: {radio} – {n} kanálů ({file})",
+                   "sk": "Načítané: {radio} – {n} kanálov ({file})",
+                   "en": "Loaded: {radio} – {n} channels ({file})"},
+    "act.need_image": {"cs": "Nejdřív otevřete obraz radia (.img).",
+                       "sk": "Najprv otvorte obraz rádia (.img).",
+                       "en": "Open a radio image (.img) first."},
+    "act.file_not_found": {"cs": "Soubor nenalezen: {file}",
+                           "sk": "Súbor sa nenašiel: {file}",
+                           "en": "File not found: {file}"},
+    "act.load_error": {"cs": "Chyba při načítání: {err}",
+                       "sk": "Chyba pri načítaní: {err}",
+                       "en": "Error while loading: {err}"},
+    "act.write_error": {"cs": "Chyba při zápisu: {err}",
+                        "sk": "Chyba pri zápise: {err}",
+                        "en": "Error while writing: {err}"},
+    "act.written": {
+        "cs": "Zapsáno {n} kanálů ({what}) a uloženo. Záloha: {bak}",
+        "sk": "Zapísaných {n} kanálov ({what}) a uložené. Záloha: {bak}",
+        "en": "Wrote {n} channels ({what}) and saved. Backup: {bak}"},
+    "act.skipped": {"cs": "  (přeskočeno {n})", "sk": "  (preskočených {n})",
+                    "en": "  (skipped {n})"},
+    "what.presets": {"cs": "předvolby", "sk": "predvoľby", "en": "presets"},
+    "what.repeaters": {"cs": "repeatery", "sk": "prevádzače",
+                       "en": "repeaters"},
+
+    # ---- aktualizace ----
+    "upd.available": {"cs": "K dispozici je nová verze {v}.",
+                      "sk": "K dispozícii je nová verzia {v}.",
+                      "en": "A new version {v} is available."},
+    "upd.now": {"cs": "Aktualizovat teď", "sk": "Aktualizovať teraz",
+                "en": "Update now"},
+    "upd.checking": {"cs": "Kontroluji aktualizace…",
+                     "sk": "Kontrolujem aktualizácie…",
+                     "en": "Checking for updates…"},
+    "upd.latest": {"cs": "Máte nejnovější verzi.",
+                   "sk": "Máte najnovšiu verziu.",
+                   "en": "You have the latest version."},
+    "upd.downloading": {"cs": "Stahuji aktualizaci {v}…",
+                        "sk": "Sťahujem aktualizáciu {v}…",
+                        "en": "Downloading update {v}…"},
+    "upd.downloaded": {
+        "cs": "Aktualizace stažena: {path}. Zavřete ChirpOK a soubor "
+              "spusťte/nainstalujte.",
+        "sk": "Aktualizácia stiahnutá: {path}. Zatvorte ChirpOK a súbor "
+              "spustite/nainštalujte.",
+        "en": "Update downloaded: {path}. Close ChirpOK and run/install it."},
+    "upd.failed": {"cs": "Aktualizace selhala: {err}",
+                   "sk": "Aktualizácia zlyhala: {err}",
+                   "en": "Update failed: {err}"},
+}
+
+
+_current = {"lang": DEFAULT_LANG}
+
+
+def _config_path() -> str | None:
+    try:
+        from chirp import platform as chirp_platform
+        return chirp_platform.get_platform().config_file("chirpok_lang")
+    except Exception:
+        return None
+
+
+def load_saved_lang() -> None:
+    path = _config_path()
+    if path and os.path.exists(path):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                code = f.read().strip()
+            if code in LANGS:
+                _current["lang"] = code
+        except Exception:
+            pass
+
+
+def get_lang() -> str:
+    return _current["lang"]
+
+
+def set_lang(code: str) -> None:
+    if code not in LANGS:
+        return
+    _current["lang"] = code
+    path = _config_path()
+    if path:
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(code)
+        except Exception:
+            pass
+
+
+def t(key: str, **kwargs) -> str:
+    entry = STRINGS.get(key)
+    if not entry:
+        return key
+    text = entry.get(_current["lang"]) or entry.get(DEFAULT_LANG) or key
+    if kwargs:
+        try:
+            return text.format(**kwargs)
+        except Exception:
+            return text
+    return text

@@ -25,6 +25,9 @@ unit_report.html
 driver_report.html
 model_support.html
 assets
+# ChirpOK: vlastní ikony aplikace nejsou build-assety, verzujeme je
+!chirp/okui/assets/
+!chirp/okui/assets/**
 /*.img
 *.patch
 .opencode

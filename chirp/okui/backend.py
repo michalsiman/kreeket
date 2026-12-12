@@ -98,6 +98,17 @@ def open_image(path: str):
     return directory.get_radio_by_image(path)
 
 
+def new_csv():
+    """Vytvoří nový prázdný univerzální seznam kanálů (generic CSV).
+
+    Stejně jako „New" v CHIRP: radio-agnostický editovatelný seznam, který
+    se dá později zapsat do konkrétního radia. Ukládá se jako .csv.
+    """
+    compat.ensure()
+    from chirp.drivers import generic_csv
+    return generic_csv.CSVRadio(None)
+
+
 def _tmode_to_str(mem: chirp_common.Memory) -> str:
     return mem.tmode or ""
 

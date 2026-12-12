@@ -1,0 +1,55 @@
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1FB8A6"/>
+      <stop offset="1" stop-color="#0E7C7B"/>
+    </linearGradient>
+  </defs>
+
+  <!-- pozadí: jemně zaoblený čtverec (moderní, malé zaoblení) -->
+  <rect x="16" y="16" width="480" height="480" rx="56" fill="url(#bg)"/>
+
+  <!-- vše kresleno "od ruky": kulaté konce, mírně nepravidelné tahy -->
+  <g stroke="#FFFFFF" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none">
+
+    <!-- anténa -->
+    <path d="M214 150 C 210 118, 208 96, 212 74"/>
+    <circle cx="214" cy="64" r="9" fill="#FFFFFF" stroke="none"/>
+
+    <!-- tělo ruční radiostanice -->
+    <path d="M150 158 C 148 154, 152 150, 158 150
+             L286 149 C 294 149, 298 154, 297 162
+             L300 404 C 300 414, 294 420, 284 420
+             L162 422 C 152 422, 147 416, 147 406 Z"/>
+
+    <!-- displej -->
+    <path d="M176 188 L270 186 C 274 186, 276 189, 276 193 L277 236
+             C 277 241, 274 243, 269 243 L178 244
+             C 173 244, 171 241, 171 236 L170 194 C 170 190, 172 188, 176 188 Z"
+          fill="#FFFFFF" fill-opacity="0.18"/>
+
+    <!-- mřížka reproduktoru (tečky) -->
+    <g fill="#FFFFFF" stroke="none">
+      <circle cx="182" cy="286" r="7"/><circle cx="214" cy="284" r="7"/><circle cx="246" cy="286" r="7"/>
+      <circle cx="182" cy="320" r="7"/><circle cx="214" cy="318" r="7"/><circle cx="246" cy="320" r="7"/>
+      <circle cx="182" cy="354" r="7"/><circle cx="214" cy="352" r="7"/><circle cx="246" cy="354" r="7"/>
+    </g>
+
+    <!-- PTT tlačítko na boku -->
+    <path d="M300 226 L326 224 C 332 224, 335 228, 335 234 L336 276
+             C 336 282, 332 285, 326 285 L300 286"/>
+  </g>
+
+  <!-- tužka (editace) přes pravý dolní roh -->
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <!-- tělo tužky -->
+    <path d="M300 430 L420 306 C 430 296, 446 296, 456 306 C 466 316, 466 332, 456 342 L336 466 Z"
+          fill="#FFD36B" stroke="#2B2B2B" stroke-width="10"/>
+    <!-- hrot (dřevo + tuha) -->
+    <path d="M300 430 L336 466 L314 470 C 304 472, 298 466, 300 456 Z"
+          fill="#F3E3C3" stroke="#2B2B2B" stroke-width="10"/>
+    <path d="M300 430 L336 466 L326 468 L302 444 Z" fill="#2B2B2B" stroke="none"/>
+    <!-- kovový proužek u gumy -->
+    <path d="M420 306 L456 342" stroke="#2B2B2B" stroke-width="10"/>
+  </g>
+</svg>

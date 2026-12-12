@@ -222,9 +222,9 @@ STRINGS: dict[str, dict[str, str]] = {
 
     # ---- o programu ----
     "about.tagline": {
-        "cs": "Moderní programovací nástroj pro radioamatéry z ČR.",
-        "sk": "Moderný programovací nástroj pre rádioamatérov z ČR.",
-        "en": "A modern radio programming tool for Czech hams."},
+        "cs": "Moderní nástroj pro programování radiostanic.",
+        "sk": "Moderný nástroj na programovanie rádiostaníc.",
+        "en": "A modern radio programming tool."},
     "about.fork": {
         "cs": "ChirpOK je fork projektu CHIRP (https://chirpmyradio.com), "
               "autor Dan Smith (KK7DS) a přispěvatelé CHIRP.",

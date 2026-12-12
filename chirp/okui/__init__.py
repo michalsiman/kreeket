@@ -17,7 +17,7 @@
 # ChirpOK je fork projektu CHIRP (https://chirpmyradio.com), autor Dan Smith
 # (KK7DS) a přispěvatelé CHIRP. Toto je odvozené dílo pod licencí GPLv3.
 
-"""ChirpOK - moderní programovací nástroj pro radioamatéry z ČR."""
+"""ChirpOK - moderní nástroj pro programování radiostanic."""
 
 APP_NAME = "ChirpOK"
 APP_VERSION = "0.1.0-dev"

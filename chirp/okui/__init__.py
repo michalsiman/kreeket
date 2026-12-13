@@ -19,7 +19,7 @@
 
 """ChirpOK - moderní nástroj pro programování radiostanic."""
 
-APP_NAME = "ChirpOK"
+APP_NAME = "KREEKET"
 APP_VERSION = "0.1.0-dev"
 
 
@@ -28,7 +28,7 @@ def run():
     import os
     from chirp.okui import singleton
     if not singleton.acquire():
-        print("ChirpOK už běží – druhá instance se nespustí "
+        print("KREEKET už běží – druhá instance se nespustí "
               "(zápis do radia přes USB vyžaduje jen jednu instanci).")
         return
     from chirp.okui import compat

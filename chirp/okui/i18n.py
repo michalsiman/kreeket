@@ -332,11 +332,11 @@ STRINGS: dict[str, dict[str, str]] = {
                        "sk": "Novinky vo verzii {v}",
                        "en": "What's new in {v}"},
     "about.fork": {
-        "cs": "ChirpOK je fork projektu CHIRP (https://chirpmyradio.com), "
+        "cs": "KREEKET je fork projektu CHIRP (https://chirpmyradio.com), "
               "autor Dan Smith (KK7DS) a přispěvatelé CHIRP.",
-        "sk": "ChirpOK je fork projektu CHIRP (https://chirpmyradio.com), "
+        "sk": "KREEKET je fork projektu CHIRP (https://chirpmyradio.com), "
               "autor Dan Smith (KK7DS) a prispievatelia CHIRP.",
-        "en": "ChirpOK is a fork of CHIRP (https://chirpmyradio.com) by "
+        "en": "KREEKET is a fork of CHIRP (https://chirpmyradio.com) by "
               "Dan Smith (KK7DS) and CHIRP contributors."},
     "about.license": {
         "cs": "Licence: GNU GPL v3 – viz soubor COPYING.",
@@ -394,11 +394,11 @@ STRINGS: dict[str, dict[str, str]] = {
                         "sk": "Sťahujem aktualizáciu {v}…",
                         "en": "Downloading update {v}…"},
     "upd.downloaded": {
-        "cs": "Aktualizace stažena: {path}. Zavřete ChirpOK a soubor "
+        "cs": "Aktualizace stažena: {path}. Zavřete KREEKET a soubor "
               "spusťte/nainstalujte.",
-        "sk": "Aktualizácia stiahnutá: {path}. Zatvorte ChirpOK a súbor "
+        "sk": "Aktualizácia stiahnutá: {path}. Zatvorte KREEKET a súbor "
               "spustite/nainštalujte.",
-        "en": "Update downloaded: {path}. Close ChirpOK and run/install it."},
+        "en": "Update downloaded: {path}. Close KREEKET and run/install it."},
     "upd.failed": {"cs": "Aktualizace selhala: {err}",
                    "sk": "Aktualizácia zlyhala: {err}",
                    "en": "Update failed: {err}"},

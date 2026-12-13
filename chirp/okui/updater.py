@@ -120,7 +120,7 @@ def check_for_update(current: str = APP_VERSION,
         allow_beta = beta_enabled()
     try:
         r = requests.get(url, timeout=TIMEOUT,
-                         headers={"User-Agent": f"ChirpOK/{current}"})
+                         headers={"User-Agent": f"KREEKET/{current}"})
         r.raise_for_status()
         data = r.json()
     except Exception:
@@ -152,10 +152,10 @@ def download_update(info: UpdateInfo, dest_dir: str) -> str:
         raise RuntimeError("Pro tuto platformu není k dispozici soubor "
                            "ke stažení.")
     os.makedirs(dest_dir, exist_ok=True)
-    fname = os.path.basename(info.download_url.split("?")[0]) or "ChirpOK-update"
+    fname = os.path.basename(info.download_url.split("?")[0]) or "KREEKET-update"
     dest = os.path.join(dest_dir, fname)
     with requests.get(info.download_url, stream=True, timeout=60,
-                      headers={"User-Agent": f"ChirpOK/{APP_VERSION}"}) as r:
+                      headers={"User-Agent": f"KREEKET/{APP_VERSION}"}) as r:
         r.raise_for_status()
         with open(dest, "wb") as f:
             for chunk in r.iter_content(chunk_size=65536):

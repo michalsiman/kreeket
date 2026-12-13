@@ -66,7 +66,11 @@ EXTRA_TR = {
 
 
 def extra_label(en: str) -> str:
-    return EXTRA_TR.get(en, en)
+    # EXTRA_TR jsou české popisky ovladačových (anglických) názvů – používej je
+    # jen v češtině; v jiných jazycích ponech anglický originál z ovladače
+    if i18n.get_lang() == "cs":
+        return EXTRA_TR.get(en, en)
+    return en
 
 
 # Krátké hlavičky extra sloupců v tabulce (plný popisek je v tooltipu).
@@ -77,10 +81,19 @@ EXTRA_COL_SHORT = {
     "aprs_ptt": "APRS PTT", "aprs_tx_channel": "APRS TX",
     "aprs_rx_switch": "APRS RX", "scanlist": "Scan-list",
 }
+# anglické zkratky pro ostatní jazyky (plný popisek je v tooltipu)
+EXTRA_COL_SHORT_EN = {
+    "busy": "Busy", "reverse": "Rev", "pttid": "PTT-ID",
+    "encrypt": "Scramb", "dtmf_decode_flag": "Dec.sig",
+    "signal": "Signal", "step": "Step", "sq": "SQ",
+    "aprs_ptt": "APRS PTT", "aprs_tx_channel": "APRS TX",
+    "aprs_rx_switch": "APRS RX", "scanlist": "Scanlist",
+}
 
 
 def extra_col_short(name: str) -> str:
-    return EXTRA_COL_SHORT.get(name, name)
+    table = EXTRA_COL_SHORT if i18n.get_lang() == "cs" else EXTRA_COL_SHORT_EN
+    return table.get(name, name)
 
 # Pořadí položek levého menu: Paměti, Rádio (nastavení stanice),
 # Dočasný seznam, Nastavení (vč. připojení k rádiu), O programu.
@@ -599,7 +612,12 @@ _RCFG_RE = [
 
 
 def rcfg_tr(s: str) -> str:
-    """Český popisek nastavení rádia; fallback = originál (angličtina)."""
+    """Český popisek nastavení rádia; fallback = originál (angličtina).
+
+    Překlady jsou české (ovladače dávají anglické názvy), proto je používej jen
+    v češtině – v ostatních jazycích ponech anglický originál z ovladače."""
+    if i18n.get_lang() != "cs":
+        return s
     if s in RCFG_TR:
         return RCFG_TR[s]
     for rx, repl in _RCFG_RE:
@@ -4374,6 +4392,7 @@ class ChirpOKWindow(QMainWindow):
         dbg_cb.setChecked(get_flag(CFG_DEBUG_LOG, False))
         dbg_cb.toggled.connect(self._toggle_debug_log)
         logbtns.addWidget(dbg_cb)
+        from chirp.okui import applog
         filelog_cb = QCheckBox(t("about.log_file"))
         filelog_cb.setToolTip(t("about.log_file_hint", path=applog.log_path()))
         filelog_cb.setChecked(get_flag(CFG_FILE_LOG, False))

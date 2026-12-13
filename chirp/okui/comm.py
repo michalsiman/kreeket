@@ -205,3 +205,46 @@ def read_memories(ident: str, device: str, baud: Optional[int] = None,
             "uvk5_firmware", ""),
     }
     return channels, info
+
+
+class ReadOnlyRadio(Exception):
+    """Rádio/firmware je jen pro čtení – zápis není možný."""
+
+
+def write_memories(ident: str, device: str, channels, baud=None,
+                   progress: Optional[Callable[[object], None]] = None) -> int:
+    """Zapíše kanály do stanice (upload).
+
+    Bezpečný postup CHIRPu: nejdřív načte aktuální obraz, vloží do něj
+    kanály a teprve pak ho nahraje zpět – ostatní nastavení zůstanou.
+    Vrací počet zapsaných kanálů. U stanic s nepodporovaným firmwarem
+    (jen pro čtení) vyhodí ReadOnlyRadio.
+    """
+    from chirp.okui import backend
+    cls = directory.get_radio(ident)
+    if getattr(cls, "VARIANT", "") == "unsupported":
+        raise ReadOnlyRadio(
+            "Rádio má nepodporovaný firmware – obraz je jen pro čtení.")
+    pipe = _open_pipe(cls, device, baud)
+    radio = cls(pipe)
+    if progress:
+        radio.status_fn = progress
+    try:
+        radio.sync_in()                       # načti aktuální obraz
+        rf = radio.get_features()
+        lo, _hi = rf.memory_bounds
+        used = [c for c in channels if not getattr(c, "empty", False)]
+        try:
+            written, _warn = backend.place_channels_at(radio, used, lo)
+        except Exception as e:                # read-only set_memory apod.
+            msg = str(e).lower()
+            if "read-only" in msg or "read only" in msg:
+                raise ReadOnlyRadio(str(e))
+            raise
+        radio.sync_out()                      # nahraj zpět do rádia
+    finally:
+        try:
+            pipe.close()
+        except Exception:
+            pass
+    return written

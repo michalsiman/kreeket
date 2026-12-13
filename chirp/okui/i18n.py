@@ -367,6 +367,62 @@ STRINGS: dict[str, dict[str, str]] = {
                        "sk": "Najprv vyber model rádia alebo použi "
                              "automatickú identifikáciu.",
                        "en": "First pick a radio model or use auto-identify."},
+    # ---- čtení/zápis z rádia v sekci Paměti ----
+    "common.yes": {"cs": "Ano", "sk": "Áno", "en": "Yes"},
+    "rw.read": {"cs": "Načíst z rádia", "sk": "Načítať z rádia",
+                "en": "Read from radio"},
+    "rw.write": {"cs": "Zapsat do rádia", "sk": "Zapísať do rádia",
+                 "en": "Write to radio"},
+    "rw.read_title": {"cs": "Načíst z rádia", "sk": "Načítať z rádia",
+                      "en": "Read from radio"},
+    "rw.read_confirm": {"cs": "V seznamu máš {n} pamětí. Přepsat je tím, "
+                              "co je uložené v rádiu?",
+                        "sk": "V zozname máš {n} pamätí. Prepísať ich tým, "
+                              "čo je uložené v rádiu?",
+                        "en": "You have {n} memories in the list. Replace "
+                              "them with what is stored in the radio?"},
+    "rw.no_radio": {"cs": "Nenašlo se žádné připojené rádio. Připoj ho a "
+                          "zkus to znovu (nebo vyber model v sekci Rádio).",
+                    "sk": "Nenašlo sa žiadne pripojené rádio. Pripoj ho a "
+                          "skús znova (alebo vyber model v sekcii Rádio).",
+                    "en": "No connected radio found. Connect it and try "
+                          "again (or pick a model in the Radio section)."},
+    "rw.write_title": {"cs": "Zapsat do rádia", "sk": "Zapísať do rádia",
+                       "en": "Write to radio"},
+    "rw.write_confirm": {"cs": "Opravdu přepsat obsah rádia {n} paměťmi ze "
+                               "seznamu? Co je teď v rádiu, bude přepsáno a "
+                               "nelze to vrátit.",
+                         "sk": "Naozaj prepísať obsah rádia {n} pamäťami zo "
+                               "zoznamu? Čo je teraz v rádiu, bude prepísané "
+                               "a nedá sa to vrátiť.",
+                         "en": "Really overwrite the radio with {n} memories "
+                               "from the list? What is in the radio now will "
+                               "be overwritten and cannot be undone."},
+    "rw.write_yes": {"cs": "Ano, zapsat", "sk": "Áno, zapísať",
+                     "en": "Yes, write"},
+    "rw.write_empty": {"cs": "Seznam je prázdný – není co zapsat.",
+                       "sk": "Zoznam je prázdny – nie je čo zapísať.",
+                       "en": "The list is empty – nothing to write."},
+    "rw.writing": {"cs": "Zapisuji do rádia… ({dev})",
+                   "sk": "Zapisujem do rádia… ({dev})",
+                   "en": "Writing to radio… ({dev})"},
+    "rw.write_progress": {"cs": "Zapisuji do rádia… {cur}/{max} B",
+                          "sk": "Zapisujem do rádia… {cur}/{max} B",
+                          "en": "Writing to radio… {cur}/{max} B"},
+    "rw.write_ok": {"cs": "Zapsáno {n} pamětí do rádia.",
+                    "sk": "Zapísaných {n} pamätí do rádia.",
+                    "en": "Wrote {n} memories to the radio."},
+    "rw.write_err": {"cs": "Zápis selhal: {err}", "sk": "Zápis zlyhal: {err}",
+                     "en": "Write failed: {err}"},
+    "rw.write_readonly": {"cs": "Do tohoto rádia nelze zapisovat – má "
+                                "nepodporovaný (alternativní) firmware, "
+                                "CHIRP ho umí jen číst.",
+                          "sk": "Do tohto rádia nemožno zapisovať – má "
+                                "nepodporovaný (alternatívny) firmvér, "
+                                "CHIRP ho vie len čítať.",
+                          "en": "This radio cannot be written to – it has "
+                                "unsupported (custom) firmware; CHIRP can "
+                                "only read it."},
     "conn.picked": {"cs": "Vybráno: {label}. Klikni na „Načíst paměti "
                           "z rádia“.",
                     "sk": "Vybrané: {label}. Klikni na „Načítať pamäte "

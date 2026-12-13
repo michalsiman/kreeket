@@ -210,6 +210,39 @@ def _save_icon(color, px=18):
     return QIcon(pm)
 
 
+def _arrow_icon(color, px=18, up=False):
+    """Šipka do/ze zařízení: dolů = z rádia, nahoru = do rádia."""
+    pm = QPixmap(px, px)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing, True)
+    pen = QPen(QColor(color), max(1.3, px * 0.09))
+    pen.setJoinStyle(Qt.RoundJoin)
+    pen.setCapStyle(Qt.RoundCap)
+    p.setPen(pen)
+    cx = px * 0.5
+    if up:
+        p.drawLine(QPointF(cx, px * 0.80), QPointF(cx, px * 0.28))
+        p.drawPolyline(QPolygonF([QPointF(px * 0.30, px * 0.46),
+                                  QPointF(cx, px * 0.24),
+                                  QPointF(px * 0.70, px * 0.46)]))
+    else:
+        p.drawLine(QPointF(cx, px * 0.20), QPointF(cx, px * 0.72))
+        p.drawPolyline(QPolygonF([QPointF(px * 0.30, px * 0.54),
+                                  QPointF(cx, px * 0.76),
+                                  QPointF(px * 0.70, px * 0.54)]))
+    p.end()
+    return QIcon(pm)
+
+
+def _down_icon(color, px=18):
+    return _arrow_icon(color, px, up=False)
+
+
+def _up_icon(color, px=18):
+    return _arrow_icon(color, px, up=True)
+
+
 # ikony položek levého menu (pořadí: Paměti, Dočasný, Radia, Nastavení, O programu)
 NAV_GLYPHS = ["▤", "▦", "◉", "⚙", "ⓘ"]
 
@@ -963,6 +996,7 @@ class ChirpOKWindow(QMainWindow):
         self.conn_ident: str | None = None   # ident ovladače vybraného rádia
         self.conn_label: str = ""            # čitelný název vybraného rádia
         self.conn_baud: int | None = None
+        self.conn_device: str | None = None  # naposledy zvolený/nalezený port
         self._show_empty = True
         self._is_new = False
         self._nav = NAV_KANALY
@@ -1325,6 +1359,16 @@ class ChirpOKWindow(QMainWindow):
         top.addWidget(hint)
         lay.addLayout(top)
 
+        # řádek komunikace s rádiem
+        rr = QHBoxLayout()
+        rr.setSpacing(6)
+        rr.addWidget(self._toolbtn(t("rw.read"), self._radio_read_flow,
+                                   _down_icon(T.TEXT), name="topaction"))
+        rr.addWidget(self._toolbtn(t("rw.write"), self._radio_write_flow,
+                                   _up_icon(T.TEXT), name="topaction"))
+        rr.addStretch(1)
+        lay.addLayout(rr)
+
         tb = QHBoxLayout()
         tb.setSpacing(4)
         for text, cb in [
@@ -1547,6 +1591,136 @@ class ChirpOKWindow(QMainWindow):
                       file=os.path.basename(self.loaded_path)))
         self._select_nav(NAV_KANALY)
 
+    # ========== čtení/zápis z rádia (sekce Paměti) ==========
+    def _confirm(self, title, text, yes_label=None, danger=False):
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Warning if danger else QMessageBox.Question)
+        box.setWindowTitle(title)
+        box.setText(text)
+        yes = box.addButton(yes_label or t("common.yes"),
+                            QMessageBox.AcceptRole)
+        cancel = box.addButton(t("temp.cancel"), QMessageBox.RejectRole)
+        self._style_cancel(cancel)
+        box.setEscapeButton(cancel)
+        box.setDefaultButton(cancel)
+        box.exec()
+        return box.clickedButton() is yes
+
+    def _resolve_connection(self, then):
+        """Zajistí (ident, device, baud) a zavolá then(...).
+        Když nic není vybráno, zkusí automatickou identifikaci."""
+        if self.conn_ident and self.conn_device:
+            then(self.conn_ident, self.conn_device, self.conn_baud)
+            return
+        from chirp.okui import comm
+        self._set_status(t("conn.auto_running"))
+
+        def job(sig):
+            return comm.identify()
+
+        worker = _Worker(job)
+
+        def done(found):
+            if not found:
+                self.notify(t("rw.no_radio"))
+                self._set_status(t("rw.no_radio"))
+                return
+            det = found[0]
+            self.conn_ident = det.ident
+            self.conn_label = det.label
+            self.conn_baud = det.baud
+            self.conn_device = det.device
+            self._set_status(
+                t("conn.auto_found", label=det.label, dev=det.device))
+            then(det.ident, det.device, det.baud)
+
+        worker.signals.done.connect(done)
+        worker.signals.error.connect(lambda m: self.notify(t("rw.no_radio")))
+        self._start(worker)
+
+    def _radio_read_flow(self):
+        used = [c for c in self.channels if not c.empty] if self.channels \
+            else []
+        if used:
+            if not self._confirm(t("rw.read_title"),
+                                 t("rw.read_confirm", n=len(used))):
+                return
+        self._resolve_connection(self._do_radio_read)
+
+    def _do_radio_read(self, ident, device, baud):
+        from chirp.okui import comm
+        self._set_status(t("conn.read_running", dev=device))
+
+        def job(sig):
+            def prog(s):
+                try:
+                    sig.progress.emit(t("conn.read_progress",
+                                        cur=s.cur, max=s.max))
+                except Exception:
+                    pass
+            return comm.read_memories(ident, device, baud, progress=prog)
+
+        worker = _Worker(job)
+        worker.signals.progress.connect(self._set_status)
+
+        def done(res):
+            channels, info = res
+            self._conn_load_into_memories(channels, info, self.conn_label)
+
+        worker.signals.done.connect(done)
+        worker.signals.error.connect(
+            lambda m: self.notify(t("conn.read_err", err=m)))
+        self._start(worker)
+
+    def _radio_write_flow(self):
+        used = [c for c in self.channels if not c.empty] if self.channels \
+            else []
+        if not used:
+            self.notify(t("rw.write_empty"))
+            return
+        if not self._confirm(t("rw.write_title"),
+                             t("rw.write_confirm", n=len(used)),
+                             yes_label=t("rw.write_yes"), danger=True):
+            return
+        self._resolve_connection(self._do_radio_write)
+
+    def _do_radio_write(self, ident, device, baud):
+        from chirp.okui import comm
+        channels = list(self.channels)
+        self._set_status(t("rw.writing", dev=device))
+
+        def job(sig):
+            def prog(s):
+                try:
+                    sig.progress.emit(t("rw.write_progress",
+                                        cur=s.cur, max=s.max))
+                except Exception:
+                    pass
+            return comm.write_memories(ident, device, channels, baud,
+                                       progress=prog)
+
+        worker = _Worker(job)
+        worker.signals.progress.connect(self._set_status)
+
+        def done(n):
+            self.notify(t("rw.write_ok", n=n))
+            self._set_status(t("rw.write_ok", n=n))
+
+        def err(m):
+            low = str(m).lower()
+            if ("read-only" in low or "jen pro čtení" in low
+                    or "nepodporovan" in low or "unsupported" in low
+                    or "upload is disabled" in low):
+                self.notify(t("rw.write_readonly"))
+                self._set_status(t("rw.write_readonly"))
+            else:
+                self.notify(t("rw.write_err", err=m))
+                self._set_status(t("rw.write_err", err=m))
+
+        worker.signals.done.connect(done)
+        worker.signals.error.connect(err)
+        self._start(worker)
+
     # ================= připojené rádio =================
     def _conn_panel(self):
         from chirp.okui import comm
@@ -1657,6 +1831,7 @@ class ChirpOKWindow(QMainWindow):
             idx = self.conn_port.findData(det.device)
             if idx >= 0:
                 self.conn_port.setCurrentIndex(idx)
+            self.conn_device = det.device
             self._conn_set_model(det.ident, det.label, det.baud)
             self.conn_status.setText(
                 t("conn.auto_found", label=det.label, dev=det.device))
@@ -1678,6 +1853,7 @@ class ChirpOKWindow(QMainWindow):
         if not dev:
             self.conn_status.setText(t("conn.need_port"))
             return
+        self.conn_device = dev
         ident = self.conn_ident
         label = self.conn_label
         baud = self.conn_baud

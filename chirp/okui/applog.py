@@ -9,11 +9,32 @@ problému s někým dalším.
 from __future__ import annotations
 
 import logging
+import logging.handlers
+import os
+import sys
 from collections import deque
 
 # Kolik posledních řádků si pamatujeme (starší se zahazují).
 _MAX_LINES = 3000
 _buffer: "deque[str]" = deque(maxlen=_MAX_LINES)
+
+# Zápis do souboru (volitelný) – rotace podle velikosti, ať log nikdy nepřeroste.
+_FILE_MAX_BYTES = 1_000_000     # 1 MB na soubor
+_FILE_BACKUPS = 3               # + 3 starší → max ~4 MB celkem
+_file_handler: "logging.handlers.RotatingFileHandler | None" = None
+
+
+def log_path() -> str:
+    """Cesta k souboru logu podle OS (XDG/APPDATA/Library)."""
+    home = os.path.expanduser("~")
+    if sys.platform.startswith("win"):
+        base = os.environ.get("APPDATA") or home
+    elif sys.platform == "darwin":
+        base = os.path.join(home, "Library", "Logs")
+    else:
+        base = os.environ.get("XDG_STATE_HOME") or \
+            os.path.join(home, ".local", "state")
+    return os.path.join(base, "kreeket", "kreeket.log")
 
 
 class _BufferHandler(logging.Handler):
@@ -52,9 +73,54 @@ def set_debug(on: bool) -> None:
     level = logging.DEBUG if on else logging.INFO
     if _handler is not None:
         _handler.setLevel(level)
+    if _file_handler is not None:
+        _file_handler.setLevel(level)
     logging.getLogger().setLevel(level)
     logging.getLogger(__name__).info(
         "KREEKET: podrobné logování %s", "ZAPNUTO" if on else "vypnuto")
+
+
+def set_file_logging(on: bool) -> None:
+    """Zapne/vypne zápis logu do souboru (rotace podle velikosti). Idempotentní.
+
+    Soubor se nikdy nerozroste – ``RotatingFileHandler`` drží 1 MB na soubor a 3
+    starší zálohy (celkem ~4 MB), nejstarší se přepisují.
+    """
+    global _file_handler
+    root = logging.getLogger()
+    if on:
+        if _file_handler is not None:
+            return
+        try:
+            path = log_path()
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            h = logging.handlers.RotatingFileHandler(
+                path, maxBytes=_FILE_MAX_BYTES, backupCount=_FILE_BACKUPS,
+                encoding="utf-8")
+            h.setFormatter(logging.Formatter(
+                "%(asctime)s %(levelname)-7s %(name)s: %(message)s",
+                datefmt="%Y-%m-%d %H:%M:%S"))
+            h.setLevel(_handler.level if _handler is not None else logging.INFO)
+            root.addHandler(h)
+            _file_handler = h
+            logging.getLogger(__name__).info(
+                "KREEKET: zápis logu do souboru %s", path)
+        except Exception as exc:        # selhání logu nikdy neshodí aplikaci
+            logging.getLogger(__name__).warning(
+                "KREEKET: nelze zapisovat log do souboru: %s", exc)
+    else:
+        if _file_handler is not None:
+            logging.getLogger(__name__).info("KREEKET: zápis logu do souboru vypnut")
+            root.removeHandler(_file_handler)
+            try:
+                _file_handler.close()
+            except Exception:
+                pass
+            _file_handler = None
+
+
+def file_logging_on() -> bool:
+    return _file_handler is not None
 
 
 def system_report() -> str:

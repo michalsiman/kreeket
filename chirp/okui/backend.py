@@ -305,7 +305,7 @@ def _write_spec(radio, rf, slot: int, spec) -> tuple[bool, str | None]:
         if valid_modes and mode not in valid_modes:
             mode = "FM" if "FM" in valid_modes else next(iter(valid_modes))
         mem.mode = mode
-        mem.duplex = getattr(spec, "duplex", "") or ""
+        mem.duplex = _coerce_duplex(rf, getattr(spec, "duplex", "") or "")
         mem.offset = int(getattr(spec, "offset", 0) or 0)
         tmode = getattr(spec, "tmode", "") or ""
         if tmode:
@@ -322,6 +322,16 @@ def _write_spec(radio, rf, slot: int, spec) -> tuple[bool, str | None]:
         return True, None
     except Exception as exc:
         return False, f"{getattr(spec, 'name', '?')}: {exc}"
+
+
+def _coerce_duplex(rf, duplex: str) -> str:
+    """Vrátí duplex, který rádio umí. Když kanál „jen poslech" (duplex 'off')
+    rádio nepodporuje (nemá 'off' ve valid_duplexes), zapíše se jako simplex
+    ('') – poslouchat na něm jde, jen rádio neumí zakázat vysílání."""
+    valid = getattr(rf, "valid_duplexes", None)
+    if duplex and valid is not None and duplex not in valid:
+        return ""
+    return duplex
 
 
 def place_channels_at(radio, specs, start: int) -> tuple[int, list[str]]:
@@ -400,7 +410,7 @@ def set_channel(radio, number: int, spec) -> tuple[bool, str | None]:
         if valid_modes and mode not in valid_modes:
             mode = "FM" if "FM" in valid_modes else next(iter(valid_modes))
         mem.mode = mode
-        mem.duplex = getattr(spec, "duplex", "") or ""
+        mem.duplex = _coerce_duplex(rf, getattr(spec, "duplex", "") or "")
         mem.offset = int(getattr(spec, "offset", 0) or 0)
         tmode = getattr(spec, "tmode", "") or ""
         mem.tmode = tmode

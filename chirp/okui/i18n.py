@@ -826,6 +826,16 @@ STRINGS: dict[str, dict[str, str]] = {
     "about.log_debug": {"cs": "Podrobný log (ladění komunikace)",
                         "sk": "Podrobný log (ladenie komunikácie)",
                         "en": "Verbose log (debug communication)"},
+    "about.log_file": {"cs": "Zapisovat log do souboru",
+                       "sk": "Zapisovať log do súboru",
+                       "en": "Write log to file"},
+    "about.log_file_hint": {
+        "cs": "Log se ukládá do {path} s automatickou rotací podle velikosti "
+              "(max ~4 MB), takže nikdy nepřeroste.",
+        "sk": "Log sa ukladá do {path} s automatickou rotáciou podľa veľkosti "
+              "(max ~4 MB), takže nikdy neprerastie.",
+        "en": "The log is saved to {path} with automatic size-based rotation "
+              "(max ~4 MB), so it never grows unbounded."},
     "about.log_copied": {"cs": "Log zkopírován do schránky ({n} řádků)",
                          "sk": "Log skopírovaný do schránky ({n} riadkov)",
                          "en": "Log copied to clipboard ({n} lines)"},

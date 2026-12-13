@@ -140,6 +140,7 @@ def set_cfg(name, value) -> None:
 CFG_CONFIRM_RW = "chirpok_confirm_rw"   # ptát se před přepsáním při čtení/zápisu
 CFG_WARN_DELSHIFT = "chirpok_warn_delshift"  # upozornit na posun čísel při mazání
 CFG_DEBUG_LOG = "chirpok_debug_log"     # podrobné (DEBUG) logování komunikace
+CFG_FILE_LOG = "chirpok_file_log"       # zápis logu do souboru (rotace dle velikosti)
 CFG_RB_TOKEN = "chirpok_rb_token"       # RepeaterBook API token (per-user)
 CFG_RB_CONTACT = "chirpok_rb_contact"   # kontaktní e-mail do User-Agent (volí uživatel)
 # poslední použité spojení s rádiem (pamatuje se přes restart)
@@ -2063,12 +2064,15 @@ class ChirpOKWindow(QMainWindow):
         """Zobrazí/skryje ukazatel komunikace s rádiem (↓ čtení / ↑ zápis).
         Během operace zakáže přepínání sekcí, ať se nerozbíhá/neruší UI uprostřed
         čtení nebo zápisu (jinak může dojít ke smazání widgetů a nedokončení)."""
-        nav = getattr(self, "nav", None)
-        if nav is not None:
-            try:
-                nav.setEnabled(not on)
-            except RuntimeError:
-                pass
+        # během operace zakaž navigaci i celé tělo (tabulka, tlačítka, editace) –
+        # ukazatel průběhu je ve status baru, ten zůstává aktivní; jediné, co
+        # uživatel může, je čekat
+        for widget in (getattr(self, "nav", None), getattr(self, "body", None)):
+            if widget is not None:
+                try:
+                    widget.setEnabled(not on)
+                except RuntimeError:
+                    pass
         bar = getattr(self, "comm_bar", None)
         lbl = getattr(self, "comm_busy_lbl", None)
         if bar is None:
@@ -2339,10 +2343,20 @@ class ChirpOKWindow(QMainWindow):
 
     def _apply_col_widths(self, view):
         hh = view.horizontalHeader()
+        model = view.model()
+        extra_on = (bool(getattr(model, "show_extra", False))
+                    and bool(getattr(model, "extra_cols", [])))
+        # pevné šířky pro jinak roztahovací sloupce, když jsou vidět extra
+        # sloupce (jinak by se Stretch sloupce – Název, Poznámka – smrskly na 0)
+        fallback = {COL_NAME: 180, COL_COMMENT: 160}
         for col, spec in enumerate(CH_COLS):
             width = spec[3]
             if width is None:
-                hh.setSectionResizeMode(col, QHeaderView.Stretch)
+                if extra_on:
+                    hh.setSectionResizeMode(col, QHeaderView.Interactive)
+                    view.setColumnWidth(col, fallback.get(col, 140))
+                else:
+                    hh.setSectionResizeMode(col, QHeaderView.Stretch)
             else:
                 hh.setSectionResizeMode(col, QHeaderView.Interactive)
                 view.setColumnWidth(col, width)
@@ -4345,6 +4359,11 @@ class ChirpOKWindow(QMainWindow):
         dbg_cb.setChecked(get_flag(CFG_DEBUG_LOG, False))
         dbg_cb.toggled.connect(self._toggle_debug_log)
         logbtns.addWidget(dbg_cb)
+        filelog_cb = QCheckBox(t("about.log_file"))
+        filelog_cb.setToolTip(t("about.log_file_hint", path=applog.log_path()))
+        filelog_cb.setChecked(get_flag(CFG_FILE_LOG, False))
+        filelog_cb.toggled.connect(self._toggle_file_log)
+        logbtns.addWidget(filelog_cb)
         logbtns.addStretch(1)
         lay.addLayout(logbtns)
 
@@ -4439,6 +4458,11 @@ class ChirpOKWindow(QMainWindow):
         applog.set_debug(bool(on))
         if getattr(self, "log_view", None) is not None and self.log_view.isVisible():
             self._refresh_log()
+
+    def _toggle_file_log(self, on):
+        from chirp.okui import applog
+        set_flag(CFG_FILE_LOG, bool(on))
+        applog.set_file_logging(bool(on))
 
     # ================= zápis do radia =================
     def _apply_specs(self, specs, what):
@@ -4578,6 +4602,7 @@ def main(argv=None):
     from chirp.okui import applog
     applog.install()                    # záchyt logu pro sekci O programu
     applog.set_debug(get_flag(CFG_DEBUG_LOG, False))   # podrobný log dle volby
+    applog.set_file_logging(get_flag(CFG_FILE_LOG, False))  # zápis do souboru dle volby
     app = QApplication.instance() or QApplication(argv)
     app.setApplicationName(APP_NAME)
     app.setApplicationDisplayName(APP_NAME)

@@ -1327,8 +1327,11 @@ class ChirpOKWindow(QMainWindow):
 
     def _update_sel_label(self):
         if hasattr(self, "sel_label") and self.model is not None:
-            self.sel_label.setText(t("ed.selected",
-                                     n=len(self.model.checked)))
+            try:
+                self.sel_label.setText(t("ed.selected",
+                                         n=len(self.model.checked)))
+            except RuntimeError:
+                pass    # widget už byl nahrazen (jiná obrazovka)
 
     def _clear_sel(self):
         if self.model is not None:
@@ -1420,9 +1423,26 @@ class ChirpOKWindow(QMainWindow):
     def _delete_sel(self):
         if not self._require_sel():
             return
+        first = min(self._selected_numbers())
         backend.delete_shift_up(self.radio, self._selected_numbers())
         backend.save_radio(self.radio, self.loaded_path)
         self._reload_channels()
+        # označ následující řádek (po posunu nahoru je teď na pozici 'first'),
+        # ať lze mazat opakovaně
+        self._select_row_number(self.model, self.table, first)
+
+    def _select_row_number(self, model, view, number):
+        """Označí v tabulce řádek s daným číslem paměti (ořízne do mezí)."""
+        if model is None or not model.visible:
+            return
+        nums = [c.number for c in model.visible]
+        number = min(max(number, nums[0]), nums[-1])
+        model.set_checked({number})
+        for r, c in enumerate(model.visible):
+            if c.number == number:
+                view.setCurrentIndex(model.index(r, COL_NAME))
+                break
+        self._update_sel_label()
 
     def _erase_sel(self):
         if not self._require_sel():
@@ -1800,8 +1820,14 @@ class ChirpOKWindow(QMainWindow):
         if not sel:
             self.notify(t("ed.need_sel"))
             return
+        first_idx = min(sel) - 1    # čísla 1..N -> index 0..N-1
         self.scratch[:] = [c for c in self.scratch if c.number not in sel]
         self._scratch_refresh()
+        if self.scratch:
+            # označ následující řádek (nebo poslední), ať lze mazat opakovaně
+            target = min(first_idx, len(self.scratch) - 1) + 1
+            self._select_row_number(self.scratch_model, self.scratch_table,
+                                    target)
 
     def _scratch_insert_at_pos(self):
         combo = getattr(self, "scratch_pos", None)

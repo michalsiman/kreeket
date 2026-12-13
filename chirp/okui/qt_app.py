@@ -253,7 +253,24 @@ def qss() -> str:
     QComboBox QAbstractItemView {{ background: {T.PANEL}; color: {T.TEXT};
                                    border: 1px solid {T.LINE};
                                    selection-background-color: {T.ACCENT_BG};
-                                   selection-color: {T.TEXT}; }}
+                                   selection-color: {T.TEXT};
+                                   outline: 0; padding: 2px; }}
+    QComboBox::drop-down {{ subcontrol-origin: padding;
+                            subcontrol-position: center right;
+                            width: 20px; border: 0;
+                            border-left: 1px solid {T.LINE}; }}
+    QComboBox::down-arrow {{ width: 0; height: 0;
+                             border-left: 4px solid transparent;
+                             border-right: 4px solid transparent;
+                             border-top: 5px solid {T.DIM};
+                             margin-right: 6px; }}
+    QComboBox::down-arrow:on {{ border-top: 0;
+                               border-bottom: 5px solid {T.ACCENT}; }}
+
+    QFrame#card {{ background: {T.PANEL}; border: 1px solid {T.LINE};
+                   border-radius: {T.RADIUS}px; padding: 4px 8px; }}
+    QFrame#hline {{ border: 0; border-top: 1px solid {T.LINE};
+                    max-height: 1px; }}
 
     QCheckBox {{ color: {T.DIM}; spacing: 6px; }}
     QCheckBox::indicator {{ width: 15px; height: 15px;
@@ -904,6 +921,9 @@ class ChirpOKWindow(QMainWindow):
         self._all_models: list[backend.RadioModel] | None = None
         self._radio_filter = ""
         self._radio_vendor: str | None = None
+        self.conn_ident: str | None = None   # ident ovladače vybraného rádia
+        self.conn_label: str = ""            # čitelný název vybraného rádia
+        self.conn_baud: int | None = None
         self._show_empty = True
         self._is_new = False
         self._nav = NAV_KANALY
@@ -1468,6 +1488,194 @@ class ChirpOKWindow(QMainWindow):
                       file=os.path.basename(self.loaded_path)))
         self._select_nav(NAV_KANALY)
 
+    # ================= připojené rádio =================
+    def _conn_panel(self):
+        from chirp.okui import comm
+        box = QFrame()
+        box.setObjectName("card")
+        v = QVBoxLayout(box)
+        v.setSpacing(6)
+
+        head = QLabel(t("conn.heading"))
+        head.setStyleSheet("font-weight:600;")
+        v.addWidget(head)
+
+        # řádek: port + obnovit + automaticky identifikovat
+        row1 = QHBoxLayout()
+        row1.addWidget(QLabel(t("conn.port")))
+        self.conn_port = QComboBox()
+        self.conn_port.setMinimumWidth(320)
+        row1.addWidget(self.conn_port)
+        row1.addWidget(self._btn(t("conn.detect_ports"), self._conn_refresh))
+        self.conn_auto_btn = self._btn(t("conn.auto"), self._conn_autodetect)
+        row1.addWidget(self.conn_auto_btn)
+        row1.addStretch(1)
+        v.addLayout(row1)
+
+        # řádek: vybraný model
+        row2 = QHBoxLayout()
+        row2.addWidget(QLabel(t("conn.model")))
+        self.conn_model_lbl = QLabel(self.conn_label or t("conn.model_none"))
+        self.conn_model_lbl.setObjectName("dim")
+        self.conn_model_lbl.setWordWrap(True)
+        row2.addWidget(self.conn_model_lbl, 1)
+        v.addLayout(row2)
+
+        # řádek: načíst paměti
+        row3 = QHBoxLayout()
+        self.conn_read_btn = self._btn(t("conn.read"), self._conn_read)
+        row3.addWidget(self.conn_read_btn)
+        row3.addStretch(1)
+        v.addLayout(row3)
+
+        hint = QLabel(t("conn.hint"))
+        hint.setObjectName("dim")
+        hint.setWordWrap(True)
+        v.addWidget(hint)
+
+        self.conn_status = QLabel("")
+        self.conn_status.setWordWrap(True)
+        v.addWidget(self.conn_status)
+
+        self._conn_refresh()
+        return box
+
+    def _conn_refresh(self):
+        from chirp.okui import comm
+        try:
+            ports = comm.list_ports(usb_only=True)
+        except Exception as exc:
+            ports = []
+            self.conn_status.setText(str(exc))
+        self.conn_port.clear()
+        if not ports:
+            self.conn_port.addItem(t("conn.no_ports"), None)
+            self.conn_port.setEnabled(False)
+        else:
+            self.conn_port.setEnabled(True)
+            for p in ports:
+                self.conn_port.addItem(p.label, p.device)
+
+    def _conn_sel_port(self):
+        if not hasattr(self, "conn_port") or self.conn_port.count() == 0:
+            return None
+        return self.conn_port.currentData()
+
+    def _conn_set_model(self, ident, label, baud=None):
+        self.conn_ident = ident
+        self.conn_label = label
+        self.conn_baud = baud
+        if hasattr(self, "conn_model_lbl"):
+            self.conn_model_lbl.setText(label or t("conn.model_none"))
+            self.conn_model_lbl.setObjectName("" if ident else "dim")
+            self.conn_model_lbl.setStyleSheet(
+                "" if ident else "")
+
+    def _conn_pick_model(self, m):
+        """Uživatel klikl na model v seznamu – nastav ho jako aktivní."""
+        self._conn_set_model(m.ident, m.label)
+        self.conn_status.setText(t("conn.picked", label=m.label))
+
+    def _conn_autodetect(self):
+        from chirp.okui import comm
+        dev = self._conn_sel_port()
+        devices = [dev] if dev else None
+        self.conn_status.setText(t("conn.auto_running"))
+        self.conn_auto_btn.setEnabled(False)
+
+        def job(sig):
+            return comm.identify(devices=devices)
+
+        worker = _Worker(job)
+
+        def done(found):
+            self.conn_auto_btn.setEnabled(True)
+            if not found:
+                self.conn_status.setText(t("conn.auto_none"))
+                return
+            det = found[0]
+            # nastav port, pokud je mezi nabízenými
+            idx = self.conn_port.findData(det.device)
+            if idx >= 0:
+                self.conn_port.setCurrentIndex(idx)
+            self._conn_set_model(det.ident, det.label, det.baud)
+            self.conn_status.setText(
+                t("conn.auto_found", label=det.label, dev=det.device))
+
+        def err(msg):
+            self.conn_auto_btn.setEnabled(True)
+            self.conn_status.setText(t("conn.auto_none"))
+
+        worker.signals.done.connect(done)
+        worker.signals.error.connect(err)
+        self._start(worker)
+
+    def _conn_read(self):
+        from chirp.okui import comm
+        if not self.conn_ident:
+            self.conn_status.setText(t("conn.need_model"))
+            return
+        dev = self._conn_sel_port()
+        if not dev:
+            self.conn_status.setText(t("conn.need_port"))
+            return
+        ident = self.conn_ident
+        label = self.conn_label
+        baud = self.conn_baud
+        self.conn_status.setText(t("conn.read_running", dev=dev))
+        self.conn_read_btn.setEnabled(False)
+
+        def job(sig):
+            def prog(status):
+                try:
+                    sig.progress.emit(t("conn.read_progress",
+                                        cur=status.cur, max=status.max))
+                except Exception:
+                    pass
+            return comm.read_memories(ident, dev, baud, progress=prog)
+
+        worker = _Worker(job)
+
+        def on_prog(text):
+            self.conn_status.setText(text)
+
+        def done(result):
+            self.conn_read_btn.setEnabled(True)
+            channels, info = result
+            self._conn_load_into_memories(channels, info, label)
+
+        def err(msg):
+            self.conn_read_btn.setEnabled(True)
+            self.conn_status.setText(t("conn.read_err", err=msg))
+
+        worker.signals.progress.connect(on_prog)
+        worker.signals.done.connect(done)
+        worker.signals.error.connect(err)
+        self._start(worker)
+
+    def _conn_load_into_memories(self, channels, info, label):
+        """Načtená data z rádia vloží do editovatelného seznamu Pamětí."""
+        used = [c for c in channels if not c.empty]
+        if not used:
+            self.conn_status.setText(t("conn.read_empty", label=label))
+            return
+        try:
+            self.radio = backend.new_csv()
+            backend.place_channels_at(self.radio, used, 1)
+            self.channels, self.features = backend.read_channels(self.radio)
+            self._is_new = True
+            d = os.path.expanduser("~/ChirpOK")
+            os.makedirs(d, exist_ok=True)
+            self.loaded_path = os.path.join(d, "Untitled.csv")
+        except Exception as exc:
+            traceback.print_exc()
+            self.conn_status.setText(t("conn.read_err", err=exc))
+            return
+        self.conn_status.setText(
+            t("conn.read_ok", n=len(used), label=label))
+        self._set_status(t("conn.read_ok", n=len(used), label=label))
+        self._select_nav(NAV_KANALY)
+
     # ================= obrazovka: Radia (nejdřív značky) =================
     def _show_radios(self):
         self.title.setText(t("radios.title"))
@@ -1475,6 +1683,18 @@ class ChirpOKWindow(QMainWindow):
         lay = QVBoxLayout(w)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(6)
+
+        # --- panel připojeného rádia ---
+        lay.addWidget(self._conn_panel())
+        line = QFrame()
+        line.setObjectName("hline")
+        line.setFrameShape(QFrame.HLine)
+        lay.addWidget(line)
+
+        mh = QLabel(t("radios.models_heading"))
+        mh.setStyleSheet("font-weight:600;")
+        lay.addWidget(mh)
+
         self.radio_search = QLineEdit()
         self.radio_search.setPlaceholderText(t("radios.search_hint"))
         self.radio_search.setClearButtonEnabled(True)
@@ -1569,8 +1789,16 @@ class ChirpOKWindow(QMainWindow):
         lst.setObjectName("list")
         lst.setAlternatingRowColors(True)
         for m in models:
-            QListWidgetItem(m.label, lst)
+            it = QListWidgetItem(m.label, lst)
+            it.setData(Qt.UserRole, m)
+            it.setToolTip(t("conn.model") + " " + m.label)
+        lst.itemClicked.connect(self._on_model_clicked)
         return lst
+
+    def _on_model_clicked(self, item):
+        m = item.data(Qt.UserRole)
+        if m is not None:
+            self._conn_pick_model(m)
 
     def _brands_grid(self, vendors):
         area = QScrollArea()
@@ -2139,6 +2367,7 @@ class ChirpOKWindow(QMainWindow):
         upd = self._btn(t("about.check_update"),
                         lambda: self._start_update_check(manual=True))
         bottom.addWidget(upd)
+        bottom.addSpacing(16)
         beta_cb = QCheckBox(t("about.beta_opt"))
         beta_cb.setChecked(updater.beta_enabled())
         beta_cb.toggled.connect(self._set_beta_opt)
@@ -2254,6 +2483,9 @@ def main(argv=None):
     argv = list(sys.argv if argv is None else argv)
     app = QApplication.instance() or QApplication(argv)
     app.setApplicationName(APP_NAME)
+    app.setApplicationDisplayName(APP_NAME)
+    # sváže okno se systémovým záznamem chirpok.desktop (ikona, název v liště)
+    app.setDesktopFileName("chirpok")
     win = ChirpOKWindow()
     win.show()
     # volitelně otevřít soubor zadaný na příkazové řádce (asociace souborů)

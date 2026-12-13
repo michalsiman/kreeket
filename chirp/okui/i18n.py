@@ -47,7 +47,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
     # ---- navigace ----
     "nav.channels": {"cs": "Paměti", "sk": "Pamäte", "en": "Memories"},
-    "nav.radios": {"cs": "Radia", "sk": "Rádiá", "en": "Radios"},
+    "nav.radios": {"cs": "Rádio", "sk": "Rádio", "en": "Radio"},
     "nav.presets": {"cs": "Předvolby", "sk": "Predvoľby", "en": "Presets"},
     "nav.repeaters": {"cs": "Repeatery", "sk": "Prevádzače",
                       "en": "Repeaters"},
@@ -263,8 +263,12 @@ STRINGS: dict[str, dict[str, str]] = {
                         "en": "New empty list created ({file})"},
 
     # ---- radia ----
-    "radios.title": {"cs": "Podporovaná radia", "sk": "Podporované rádiá",
-                     "en": "Supported radios"},
+    "radios.title": {"cs": "Rádio – připojení a modely",
+                     "sk": "Rádio – pripojenie a modely",
+                     "en": "Radio – connection and models"},
+    "radios.models_heading": {"cs": "Podporované modely",
+                              "sk": "Podporované modely",
+                              "en": "Supported models"},
     "radios.loading": {"cs": "Načítám seznam modelů…",
                        "sk": "Načítavam zoznam modelov…",
                        "en": "Loading model list…"},
@@ -278,6 +282,81 @@ STRINGS: dict[str, dict[str, str]] = {
                     "en": "Back to brands"},
     "radios.count": {"cs": "Celkem {n} modelů:", "sk": "Celkom {n} modelov:",
                      "en": "{n} models in total:"},
+    # ---- připojení k rádiu ----
+    "conn.heading": {"cs": "Připojené rádio", "sk": "Pripojené rádio",
+                     "en": "Connected radio"},
+    "conn.port": {"cs": "Port:", "sk": "Port:", "en": "Port:"},
+    "conn.detect_ports": {"cs": "Obnovit porty", "sk": "Obnoviť porty",
+                          "en": "Refresh ports"},
+    "conn.no_ports": {"cs": "Žádný sériový port nenalezen",
+                      "sk": "Žiadny sériový port nenájdený",
+                      "en": "No serial port found"},
+    "conn.auto": {"cs": "Automaticky identifikovat",
+                  "sk": "Automaticky identifikovať",
+                  "en": "Auto-identify"},
+    "conn.auto_running": {"cs": "Hledám připojené rádio…",
+                          "sk": "Hľadám pripojené rádio…",
+                          "en": "Searching for connected radio…"},
+    "conn.auto_none": {"cs": "Žádné rádio se nepodařilo identifikovat. "
+                             "Zkontroluj kabel a zapnuté rádio, nebo vyber "
+                             "model ručně níže.",
+                       "sk": "Žiadne rádio sa nepodarilo identifikovať. "
+                             "Skontroluj kábel a zapnuté rádio, alebo vyber "
+                             "model ručne nižšie.",
+                       "en": "No radio could be identified. Check the cable "
+                             "and that the radio is on, or pick a model "
+                             "manually below."},
+    "conn.auto_found": {"cs": "Nalezeno: {label} na {dev}",
+                        "sk": "Nájdené: {label} na {dev}",
+                        "en": "Found: {label} on {dev}"},
+    "conn.model": {"cs": "Model:", "sk": "Model:", "en": "Model:"},
+    "conn.model_none": {"cs": "— není vybrán (klikni na model v seznamu "
+                              "níže nebo použij automatickou identifikaci) —",
+                        "sk": "— nie je vybraný (klikni na model v zozname "
+                              "nižšie alebo použi automatickú identifikáciu) —",
+                        "en": "— none selected (click a model below or use "
+                              "auto-identify) —"},
+    "conn.read": {"cs": "Načíst paměti z rádia",
+                  "sk": "Načítať pamäte z rádia",
+                  "en": "Read memories from radio"},
+    "conn.read_running": {"cs": "Čtu z rádia… ({dev})",
+                          "sk": "Čítam z rádia… ({dev})",
+                          "en": "Reading from radio… ({dev})"},
+    "conn.read_progress": {"cs": "Čtu z rádia… {cur}/{max} B",
+                           "sk": "Čítam z rádia… {cur}/{max} B",
+                           "en": "Reading from radio… {cur}/{max} B"},
+    "conn.read_ok": {"cs": "Načteno {n} obsazených pamětí z {label}.",
+                     "sk": "Načítaných {n} obsadených pamätí z {label}.",
+                     "en": "Loaded {n} used memories from {label}."},
+    "conn.read_empty": {"cs": "Rádio {label} je přečteno, ale nemá žádné "
+                              "uložené kanály (prázdné paměti).",
+                        "sk": "Rádio {label} je prečítané, ale nemá žiadne "
+                              "uložené kanály (prázdne pamäte).",
+                        "en": "Radio {label} was read but has no stored "
+                              "channels (empty memories)."},
+    "conn.read_err": {"cs": "Čtení selhalo: {err}",
+                      "sk": "Čítanie zlyhalo: {err}",
+                      "en": "Read failed: {err}"},
+    "conn.need_model": {"cs": "Nejdřív vyber model rádia nebo použij "
+                             "automatickou identifikaci.",
+                       "sk": "Najprv vyber model rádia alebo použi "
+                             "automatickú identifikáciu.",
+                       "en": "First pick a radio model or use auto-identify."},
+    "conn.picked": {"cs": "Vybráno: {label}. Klikni na „Načíst paměti "
+                          "z rádia“.",
+                    "sk": "Vybrané: {label}. Klikni na „Načítať pamäte "
+                          "z rádia“.",
+                    "en": "Selected: {label}. Click “Read memories from "
+                          "radio”."},
+    "conn.need_port": {"cs": "Není vybrán žádný port.",
+                       "sk": "Nie je vybraný žiadny port.",
+                       "en": "No port selected."},
+    "conn.hint": {"cs": "Čtení je bezpečné (do rádia se nic nezapisuje). "
+                        "Pro UV-K5/K1 funguje i s alternativním firmwarem.",
+                  "sk": "Čítanie je bezpečné (do rádia sa nič nezapisuje). "
+                        "Pre UV-K5/K1 funguje aj s alternatívnym firmvérom.",
+                  "en": "Reading is safe (nothing is written to the radio). "
+                        "For UV-K5/K1 it works with custom firmware too."},
 
     # ---- předvolby ----
     "presets.title": {"cs": "Předvolby – sdílené kanály",

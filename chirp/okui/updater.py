@@ -47,6 +47,38 @@ class UpdateInfo:
     version: str
     notes: str = ""
     download_url: Optional[str] = None
+    is_beta: bool = False
+
+
+# ---- volba "nabízet beta verze" (ukládá se do konfigurace) -------------
+
+def _beta_cfg_path():
+    try:
+        from chirp import platform as chirp_platform
+        return chirp_platform.get_platform().config_file("chirpok_beta")
+    except Exception:
+        return None
+
+
+def beta_enabled() -> bool:
+    p = _beta_cfg_path()
+    if p and os.path.exists(p):
+        try:
+            with open(p, "r", encoding="utf-8") as f:
+                return f.read().strip() == "1"
+        except Exception:
+            return False
+    return False
+
+
+def set_beta_enabled(on: bool) -> None:
+    p = _beta_cfg_path()
+    if p:
+        try:
+            with open(p, "w", encoding="utf-8") as f:
+                f.write("1" if on else "0")
+        except Exception:
+            pass
 
 
 def _platform_key() -> str:
@@ -74,11 +106,18 @@ def is_newer(candidate: str, current: str) -> bool:
 
 
 def check_for_update(current: str = APP_VERSION,
-                     url: str = APPCAST_URL) -> Optional[UpdateInfo]:
+                     url: str = APPCAST_URL,
+                     allow_beta: Optional[bool] = None) -> Optional[UpdateInfo]:
     """Vrátí UpdateInfo, pokud je k dispozici novější verze, jinak None.
+
+    Když ``allow_beta`` není zadáno, použije se uložená volba (``beta_enabled``).
+    Při zapnutých beta verzích se bere v úvahu i blok ``"beta"`` v appcastu
+    a nabídne se ta novější z (stabilní, beta).
 
     Při nedostupnosti serveru vrací None (tiše – aby to neotravovalo).
     """
+    if allow_beta is None:
+        allow_beta = beta_enabled()
     try:
         r = requests.get(url, timeout=TIMEOUT,
                          headers={"User-Agent": f"ChirpOK/{current}"})
@@ -87,15 +126,24 @@ def check_for_update(current: str = APP_VERSION,
     except Exception:
         return None
 
-    latest = str(data.get("version", "")).strip()
-    if not latest or not is_newer(latest, current):
+    best = data
+    best_ver = str(data.get("version", "")).strip()
+    is_beta = False
+    if allow_beta:
+        beta = data.get("beta") or {}
+        bver = str(beta.get("version", "")).strip()
+        if bver and is_newer(bver, best_ver):
+            best, best_ver, is_beta = beta, bver, True
+
+    if not best_ver or not is_newer(best_ver, current):
         return None
 
-    downloads = data.get("downloads") or {}
+    downloads = best.get("downloads") or {}
     return UpdateInfo(
-        version=latest,
-        notes=str(data.get("notes", "")),
-        download_url=downloads.get(_platform_key()))
+        version=best_ver,
+        notes=str(best.get("notes", "")),
+        download_url=downloads.get(_platform_key()),
+        is_beta=is_beta)
 
 
 def download_update(info: UpdateInfo, dest_dir: str) -> str:

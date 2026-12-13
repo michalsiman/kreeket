@@ -663,19 +663,53 @@ class ChannelView(QTableView):
             return
         super().mouseDoubleClickEvent(e)
 
+    def _edit_row(self, row):
+        idx = self.model().index(row, COL_NAME)
+        self.setCurrentIndex(idx)
+        self.edit(idx)
+
     def contextMenuEvent(self, e):
         m = self.model()
         idx = self.indexAt(e.pos())
-        if (isinstance(m, ChannelModel) and not m.inplace and idx.isValid()
-                and m.app.scratch):
-            num = m.channel_at(idx.row()).number
-            menu = QMenu(self)
-            act = menu.addAction(t("ctx.insert_here"))
-            act.triggered.connect(
-                lambda _=False, n=num: m.app._insert_scratch_at(n))
-            menu.exec(e.globalPos())
-            return
-        super().contextMenuEvent(e)
+        if not (isinstance(m, ChannelModel) and idx.isValid()):
+            return super().contextMenuEvent(e)
+        app = m.app
+        row = idx.row()
+        num = m.channel_at(row).number
+        # když kliknutý řádek není ve výběru, vyber jen jeho
+        if num not in m.checked:
+            m.set_checked({num})
+            self._anchor = row
+            self.setCurrentIndex(idx)
+
+        menu = QMenu(self)
+
+        def item(text, cb):
+            menu.addAction(text).triggered.connect(lambda _=False: cb())
+
+        if m.inplace:
+            # dočasný seznam
+            item(t("ed.edit"), lambda: self._edit_row(row))
+            item("↑ " + t("ed.move_up"), lambda: app._scratch_move(-1))
+            item("↓ " + t("ed.move_down"), lambda: app._scratch_move(1))
+            menu.addSeparator()
+            item(t("ed.delete"), app._scratch_delete)
+        else:
+            # hlavní seznam pamětí
+            item(t("ed.edit"), app._edit_selected)
+            item("↑ " + t("ed.move_up"), lambda: app._move_sel(-1))
+            item("↓ " + t("ed.move_down"), lambda: app._move_sel(1))
+            item(t("ed.insert"), app._insert_sel)
+            item(t("ed.delete"), app._delete_sel)
+            item(t("ed.erase"), app._erase_sel)
+            if app.scratch:
+                menu.addSeparator()
+                item(t("ctx.insert_here"),
+                     lambda n=num: app._insert_scratch_at(n))
+            menu.addSeparator()
+            item(t("ed.clear_sel"), app._clear_sel)
+
+        menu.exec(e.globalPos())
 
 
 class ComboDelegate(QStyledItemDelegate):
@@ -1612,7 +1646,50 @@ class ChirpOKWindow(QMainWindow):
         if not self.scratch:
             self.notify(t("temp.empty"))
             return
+        count = len(self.scratch)
+        lo, hi = self.features.memory_bounds
+        end = start + count - 1
+        occupied = sum(1 for c in self.channels
+                       if start <= c.number <= min(end, hi) and not c.empty)
+        out_of_bounds = end > hi
+        # cílové pozice jsou volné a vejde se to -> prostě vlož
+        if occupied == 0 and not out_of_bounds:
+            self._do_scratch_insert(start, shift=False)
+            return
+        # kolize -> zeptej se co dál
+        mode = self._ask_insert_conflict(start, count, occupied,
+                                         out_of_bounds, hi)
+        if mode == "shift":
+            self._do_scratch_insert(start, shift=True)
+        elif mode == "overwrite":
+            self._do_scratch_insert(start, shift=False)
+
+    def _ask_insert_conflict(self, start, count, occupied, out_of_bounds, hi):
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Warning)
+        box.setWindowTitle(t("temp.conflict_title"))
+        if out_of_bounds:
+            box.setText(t("temp.conflict_oob", pos=start, count=count, hi=hi))
+        else:
+            box.setText(t("temp.conflict_msg", pos=start, count=count,
+                          n=occupied))
+        shift_btn = box.addButton(t("temp.opt_shift"), QMessageBox.AcceptRole)
+        over_btn = box.addButton(t("temp.opt_overwrite"),
+                                 QMessageBox.DestructiveRole)
+        box.addButton(t("temp.opt_nothing"), QMessageBox.RejectRole)
+        box.setDefaultButton(shift_btn)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is shift_btn:
+            return "shift"
+        if clicked is over_btn:
+            return "overwrite"
+        return None
+
+    def _do_scratch_insert(self, start, shift):
         try:
+            if shift:
+                backend.insert_blanks(self.radio, start, len(self.scratch))
             written, warns = backend.place_channels_at(
                 self.radio, self.scratch, start)
             backend.save_radio(self.radio, self.loaded_path)
@@ -1621,7 +1698,10 @@ class ChirpOKWindow(QMainWindow):
             traceback.print_exc()
             self.notify(t("act.write_error", err=exc))
             return
-        self.notify(t("temp.inserted", n=written, pos=start))
+        msg = t("temp.inserted", n=written, pos=start)
+        if warns:
+            msg += "  " + " ".join(warns)
+        self.notify(msg)
         if self._nav == NAV_KANALY:
             self._show_channels()
 
@@ -1849,14 +1929,23 @@ class ChirpOKWindow(QMainWindow):
         area.setWidget(inner)
         outer.addWidget(area, 1)
 
-        # malé tlačítko aktualizace dole
+        # malé tlačítko aktualizace dole + volba beta verzí
         bottom = QHBoxLayout()
         upd = self._btn(t("about.check_update"),
                         lambda: self._start_update_check(manual=True))
         bottom.addWidget(upd)
+        beta_cb = QCheckBox(t("about.beta_opt"))
+        beta_cb.setChecked(updater.beta_enabled())
+        beta_cb.toggled.connect(self._set_beta_opt)
+        bottom.addWidget(beta_cb)
         bottom.addStretch(1)
         outer.addLayout(bottom)
         self._set_body(w)
+
+    def _set_beta_opt(self, on):
+        updater.set_beta_enabled(bool(on))
+        # hned zkontroluj, zda beta verze není k dispozici
+        self._start_update_check(manual=True)
 
     # ================= zápis do radia =================
     def _apply_specs(self, specs, what):
@@ -1918,7 +2007,8 @@ class ChirpOKWindow(QMainWindow):
         def done(info):
             if info:
                 self._update = info
-                self.notify(t("upd.available", v=info.version))
+                key = "upd.available_beta" if info.is_beta else "upd.available"
+                self.notify(t(key, v=info.version))
             elif manual:
                 self.notify(t("upd.latest"))
 

@@ -102,6 +102,31 @@ STRINGS: dict[str, dict[str, str]] = {
     "temp.add_start": {"cs": "Na začátek", "sk": "Na začiatok",
                        "en": "At the start"},
     "temp.cancel": {"cs": "Zrušit", "sk": "Zrušiť", "en": "Cancel"},
+    "temp.conflict_title": {"cs": "Místo je obsazené",
+                            "sk": "Miesto je obsadené",
+                            "en": "Target slots are occupied"},
+    "temp.conflict_msg": {
+        "cs": "Na pozici {pos} by {count} pamětí z dočasného seznamu "
+              "přepsalo {n} obsazených pamětí.\nCo chcete udělat?",
+        "sk": "Na pozícii {pos} by {count} pamätí z dočasného zoznamu "
+              "prepísalo {n} obsadených pamätí.\nČo chcete urobiť?",
+        "en": "At position {pos}, {count} scratch memories would overwrite "
+              "{n} occupied memories.\nWhat do you want to do?"},
+    "temp.conflict_oob": {
+        "cs": "Od pozice {pos} se {count} pamětí nevejde – poslední paměť "
+              "je {hi}.\nCo chcete udělat?",
+        "sk": "Od pozície {pos} sa {count} pamätí nezmestí – posledná pamäť "
+              "je {hi}.\nČo chcete urobiť?",
+        "en": "From position {pos}, {count} memories do not fit – the last "
+              "memory is {hi}.\nWhat do you want to do?"},
+    "temp.opt_shift": {"cs": "Posunout dolů a vložit",
+                       "sk": "Posunúť dole a vložiť",
+                       "en": "Shift down and insert"},
+    "temp.opt_overwrite": {"cs": "Přepsat obsazené",
+                           "sk": "Prepísať obsadené",
+                           "en": "Overwrite occupied"},
+    "temp.opt_nothing": {"cs": "Nedělat nic", "sk": "Nerobiť nič",
+                         "en": "Do nothing"},
     "temp.empty": {"cs": "Dočasný seznam je prázdný – něco načtěte.",
                    "sk": "Dočasný zoznam je prázdny – niečo načítajte.",
                    "en": "The scratch list is empty – load something."},
@@ -320,6 +345,9 @@ STRINGS: dict[str, dict[str, str]] = {
     "about.check_update": {"cs": "Zkontrolovat aktualizace",
                            "sk": "Skontrolovať aktualizácie",
                            "en": "Check for updates"},
+    "about.beta_opt": {"cs": "Nabízet i beta verze (předběžné)",
+                       "sk": "Ponúkať aj beta verzie (predbežné)",
+                       "en": "Offer beta (pre-release) versions"},
 
     # ---- akce / hlášení ----
     "act.loaded": {"cs": "Načteno: {radio} – {n} kanálů ({file})",
@@ -351,6 +379,9 @@ STRINGS: dict[str, dict[str, str]] = {
     "upd.available": {"cs": "K dispozici je nová verze {v}.",
                       "sk": "K dispozícii je nová verzia {v}.",
                       "en": "A new version {v} is available."},
+    "upd.available_beta": {"cs": "K dispozici je beta verze {v}.",
+                           "sk": "K dispozícii je beta verzia {v}.",
+                           "en": "A beta version {v} is available."},
     "upd.now": {"cs": "Aktualizovat teď", "sk": "Aktualizovať teraz",
                 "en": "Update now"},
     "upd.checking": {"cs": "Kontroluji aktualizace…",

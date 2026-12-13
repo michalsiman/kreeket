@@ -4185,10 +4185,15 @@ class ChirpOKWindow(QMainWindow):
         theme_row.setSpacing(8)
         theme_row.addWidget(QLabel(t("settings.theme")))
         self.theme_combo = QComboBox()
-        self.theme_combo.addItem(t("settings.theme_auto"), "auto")
-        self.theme_combo.addItem(t("settings.theme_light"), "light")
-        self.theme_combo.addItem(t("settings.theme_dark"), "dark")
-        _tci = {"auto": 0, "light": 1, "dark": 2}.get(T.pref, 0)
+        _theme_names = {
+            "auto": t("settings.theme_auto"),
+            "light": t("settings.theme_light"),
+            "dark": t("settings.theme_dark"),
+        }
+        for _name in T.THEME_ORDER:
+            label = _theme_names.get(_name) or T.THEME_LABELS.get(_name, _name)
+            self.theme_combo.addItem(label, _name)
+        _tci = T.THEME_ORDER.index(T.pref) if T.pref in T.THEME_ORDER else 0
         self.theme_combo.setCurrentIndex(_tci)
         self.theme_combo.setFixedWidth(220)
         self.theme_combo.currentIndexChanged.connect(
@@ -4272,7 +4277,7 @@ class ChirpOKWindow(QMainWindow):
         return lbl
 
     def _set_theme(self, mode):
-        if mode not in ("auto", "light", "dark") or mode == T.pref:
+        if (mode != "auto" and mode not in T.THEMES) or mode == T.pref:
             return
         T.set_pref(mode, self._system_color_scheme())
         T.save()

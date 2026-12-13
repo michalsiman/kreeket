@@ -902,6 +902,20 @@ STRINGS: dict[str, dict[str, str]] = {
 }
 
 
+# --- další jazyky z i18n_more (přimíchání do STRINGS) --------------------
+# Základní trojice cs/sk/en je výše; další jazyky jsou v samostatném modulu,
+# ať hlavní soubor nebobtná. Chybějící klíč spadne při překladu na angličtinu.
+try:
+    from chirp.okui import i18n_more as _more
+    for _lang, _table in _more.TABLES.items():
+        LANGS.setdefault(_lang, _more.LANG_NAMES.get(_lang, _lang))
+        for _key, _val in _table.items():
+            if _key in STRINGS:
+                STRINGS[_key][_lang] = _val
+except Exception:       # chybný překladový modul nesmí shodit aplikaci
+    pass
+
+
 _current = {"lang": DEFAULT_LANG, "pref": "auto"}
 
 
@@ -981,7 +995,9 @@ def t(key: str, **kwargs) -> str:
     entry = STRINGS.get(key)
     if not entry:
         return key
-    text = entry.get(_current["lang"]) or entry.get(DEFAULT_LANG) or key
+    # pořadí: zvolený jazyk → angličtina → čeština → klíč
+    text = (entry.get(_current["lang"]) or entry.get("en")
+            or entry.get(DEFAULT_LANG) or key)
     if kwargs:
         try:
             return text.format(**kwargs)

@@ -102,6 +102,18 @@ STRINGS: dict[str, dict[str, str]] = {
     "temp.add_start": {"cs": "Na začátek", "sk": "Na začiatok",
                        "en": "At the start"},
     "temp.cancel": {"cs": "Zrušit", "sk": "Zrušiť", "en": "Cancel"},
+    "temp.clear_title": {"cs": "Vymazat celý dočasný seznam?",
+                         "sk": "Vymazať celý dočasný zoznam?",
+                         "en": "Clear the whole scratch list?"},
+    "temp.clear_confirm": {
+        "cs": "Opravdu vymazat celý dočasný seznam ({n} položek)?\n"
+              "Tato akce je nevratná – přijdete o všechno v dočasném seznamu.",
+        "sk": "Naozaj vymazať celý dočasný zoznam ({n} položiek)?\n"
+              "Táto akcia je nevratná – prídete o všetko v dočasnom zozname.",
+        "en": "Really clear the whole scratch list ({n} items)?\n"
+              "This cannot be undone – you will lose everything in it."},
+    "temp.clear_yes": {"cs": "Ano, vymazat vše", "sk": "Áno, vymazať všetko",
+                       "en": "Yes, clear all"},
     "temp.conflict_title": {"cs": "Místo je obsazené",
                             "sk": "Miesto je obsadené",
                             "en": "Target slots are occupied"},
@@ -130,9 +142,13 @@ STRINGS: dict[str, dict[str, str]] = {
     "temp.empty": {"cs": "Dočasný seznam je prázdný – něco načtěte.",
                    "sk": "Dočasný zoznam je prázdny – niečo načítajte.",
                    "en": "The scratch list is empty – load something."},
-    "temp.insert": {"cs": "Vložit do hlavního seznamu od pozice:",
-                    "sk": "Vložiť do hlavného zoznamu od pozície:",
-                    "en": "Insert into main list from position:"},
+    "temp.insert": {"cs": "Vložit do seznamu pamětí od pozice:",
+                    "sk": "Vložiť do zoznamu pamätí od pozície:",
+                    "en": "Insert into memory list from position:"},
+    "temp.pos_empty": {"cs": "(prázdná)", "sk": "(prázdna)", "en": "(empty)"},
+    "temp.pos_invalid": {"cs": "Vyberte platnou pozici ze seznamu.",
+                         "sk": "Vyberte platnú pozíciu zo zoznamu.",
+                         "en": "Pick a valid position from the list."},
     "temp.insert_btn": {"cs": "Vložit", "sk": "Vložiť", "en": "Insert"},
     "temp.need_main": {
         "cs": "Nejdřív otevřete obraz nebo vytvořte nový seznam (Kanály).",

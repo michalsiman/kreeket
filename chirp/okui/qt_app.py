@@ -12,6 +12,7 @@ okamžitě, výběr bloků i editace jsou zabudované v Qt.
 from __future__ import annotations
 
 import os
+import re
 import sys
 import traceback
 from dataclasses import replace
@@ -27,7 +28,9 @@ from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
                                QHeaderView, QAbstractItemView, QCheckBox,
                                QLineEdit, QComboBox, QStyledItemDelegate,
                                QFileDialog, QStatusBar, QFrame, QSizePolicy,
-                               QGridLayout, QScrollArea, QSpinBox, QMessageBox)
+                               QGridLayout, QScrollArea, QSpinBox, QMessageBox,
+                               QDialog, QFormLayout, QDialogButtonBox,
+                               QCompleter)
 
 from chirp.okui import (APP_NAME, APP_VERSION, backend, presets, repeaters,
                         updater, i18n)
@@ -555,6 +558,13 @@ class ChannelModel(QAbstractTableModel):
             app.notify(t("ed.bad_freq"))
             return False
 
+        return self._commit_channel(index.row(), c, new)
+
+    def _commit_channel(self, row, c, new):
+        """Uloží upravený kanál. inplace = jen v paměti, jinak zápis do radia.
+        Používá setData (editace buňky) i editační dialog."""
+        num = c.number
+        app = self.app
         if self.inplace:
             # dočasný seznam – uprav jen v paměti, žádný zápis do radia
             new.empty = new.freq is None
@@ -563,10 +573,10 @@ class ChannelModel(QAbstractTableModel):
                 if x is c:
                     self.all[i] = new
                     break
-            self.visible[index.row()] = new
+            self.visible[row] = new
             self.dataChanged.emit(
-                self.index(index.row(), 0),
-                self.index(index.row(), len(CH_COLS) - 1))
+                self.index(row, 0), self.index(row, len(CH_COLS) - 1))
+            app._update_nav_counts()
             return True
 
         if new.freq is None:
@@ -590,10 +600,11 @@ class ChannelModel(QAbstractTableModel):
                 self.all[i] = fresh
                 break
         # aktualizuj i viditelný seznam (může být filtrovaný/seřazený)
-        self.visible[index.row()] = fresh
-        self.dataChanged.emit(self.index(index.row(), 0),
-                              self.index(index.row(), len(CH_COLS) - 1))
+        self.visible[row] = fresh
+        self.dataChanged.emit(self.index(row, 0),
+                              self.index(row, len(CH_COLS) - 1))
         app.notify(t("ed.saved", n=num))
+        app._update_nav_counts()
         return True
 
 
@@ -689,14 +700,14 @@ class ChannelView(QTableView):
 
         if m.inplace:
             # dočasný seznam
-            item(t("ed.edit"), lambda: self._edit_row(row))
+            item(t("ed.edit"), lambda: app._edit_in_dialog(m, self, row))
             item("↑ " + t("ed.move_up"), lambda: app._scratch_move(-1))
             item("↓ " + t("ed.move_down"), lambda: app._scratch_move(1))
             menu.addSeparator()
             item(t("ed.delete"), app._scratch_delete)
         else:
             # hlavní seznam pamětí
-            item(t("ed.edit"), app._edit_selected)
+            item(t("ed.edit"), lambda: app._edit_in_dialog(m, self, row))
             item("↑ " + t("ed.move_up"), lambda: app._move_sel(-1))
             item("↓ " + t("ed.move_down"), lambda: app._move_sel(1))
             item(t("ed.insert"), app._insert_sel)
@@ -756,6 +767,80 @@ class ComboDelegate(QStyledItemDelegate):
                           Qt.EditRole)
         else:
             super().setModelData(editor, model, index)
+
+
+# ======================= editační dialog kanálu =======================
+
+class ChannelEditDialog(QDialog):
+    """Kompletní úprava jednoho kanálu ve formuláři (všechna pole)."""
+
+    def __init__(self, parent, app, channel):
+        super().__init__(parent)
+        self.app = app
+        self.setWindowTitle(t("edit.title", n=channel.number))
+        self.setMinimumWidth(360)
+        form = QFormLayout(self)
+
+        modes = list(getattr(app.features, "valid_modes", None)
+                     or ["FM", "NFM", "AM"])
+
+        self.e_name = QLineEdit(channel.name or "")
+        self.e_freq = QLineEdit(channel.freq_mhz)   # už hotový řetězec / ""
+        self.e_dup = QComboBox()
+        self.e_dup.addItems([o or "—" for o in COMBO_COLS[COL_DUP]])
+        self._set_combo(self.e_dup, COMBO_COLS[COL_DUP], channel.duplex or "")
+        self.e_off = QLineEdit(channel.offset_mhz)   # už hotový řetězec / ""
+        self.e_mode = QComboBox()
+        self.e_mode.addItems(modes)
+        self._set_combo(self.e_mode, modes, channel.mode or "FM")
+        self.e_tone = QComboBox()
+        self.e_tone.addItems([o or "—" for o in COMBO_COLS[COL_TONE]])
+        self._set_combo(self.e_tone, COMBO_COLS[COL_TONE], channel.tmode or "")
+        self.e_ctc = QLineEdit(f"{channel.rtone:.1f}" if channel.rtone else "")
+        self.e_comment = QLineEdit(channel.comment or "")
+
+        form.addRow(t("ch.col.name"), self.e_name)
+        form.addRow(t("edit.freq"), self.e_freq)
+        form.addRow(t("ch.col.duptx"), self.e_dup)
+        form.addRow(t("edit.offset"), self.e_off)
+        form.addRow(t("ch.col.mode"), self.e_mode)
+        form.addRow(t("ch.col.tone"), self.e_tone)
+        form.addRow(t("ch.col.ctcss"), self.e_ctc)
+        form.addRow(t("ch.col.note"), self.e_comment)
+
+        bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        bb.button(QDialogButtonBox.Save).setText(t("edit.save"))
+        bb.button(QDialogButtonBox.Cancel).setText(t("edit.cancel"))
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        form.addRow(bb)
+
+    @staticmethod
+    def _set_combo(cb, opts, value):
+        try:
+            cb.setCurrentIndex(opts.index(value))
+        except ValueError:
+            cb.setCurrentIndex(0)
+
+    def result_channel(self, base):
+        """Vrátí nový Channel dle formuláře (None při chybné frekvenci)."""
+        new = replace(base)
+        new.name = self.e_name.text().strip()
+        freq_txt = self.e_freq.text().strip()
+        try:
+            new.freq = _parse_mhz(freq_txt) if freq_txt else None
+            off_txt = self.e_off.text().strip()
+            new.offset = _parse_mhz(off_txt) or 0 if off_txt else 0
+            ctc_txt = self.e_ctc.text().strip()
+            if ctc_txt:
+                new.rtone = new.ctone = float(ctc_txt.replace(",", "."))
+        except ValueError:
+            return None
+        new.duplex = COMBO_COLS[COL_DUP][self.e_dup.currentIndex()]
+        new.mode = self.e_mode.currentText() or "FM"
+        new.tmode = COMBO_COLS[COL_TONE][self.e_tone.currentIndex()]
+        new.comment = self.e_comment.text().strip()
+        return new
 
 
 # ======================= pracovní vlákna =======================
@@ -1256,22 +1341,47 @@ class ChirpOKWindow(QMainWindow):
             return False
         return True
 
+    def _row_to_edit(self, model, view):
+        """Najde řádek k úpravě: první vybraný, jinak aktuální."""
+        if model is None or view is None:
+            return None
+        checked = set(model.checked)
+        if checked:
+            target = min(checked)
+            for r, c in enumerate(model.visible):
+                if c.number == target:
+                    return r
+        ci = view.currentIndex()
+        return ci.row() if ci.isValid() else None
+
+    def _edit_in_dialog(self, model, view, row):
+        """Otevře kompletní editační dialog pro daný řádek a uloží změny."""
+        if model is None or row is None or row < 0 or row >= len(model.visible):
+            self.notify(t("ed.need_sel"))
+            return
+        c = model.visible[row]
+        dlg = ChannelEditDialog(self, self, c)
+        if dlg.exec() != QDialog.Accepted:
+            return
+        new = dlg.result_channel(c)
+        if new is None:
+            self.notify(t("ed.bad_freq"))
+            return
+        model._commit_channel(row, c, new)
+
     def _edit_selected(self):
-        nums = self._selected_numbers()
-        if nums:
-            target = min(nums)
-        else:
-            ci = self.table.currentIndex() if self.table else None
-            if ci is not None and ci.isValid():
-                target = self.model.channel_at(ci.row()).number
-            else:
-                self.notify(t("ed.need_sel"))
-                return
-        for r, c in enumerate(self.model.visible):
-            if c.number == target:
-                self.table.setCurrentIndex(self.model.index(r, COL_NAME))
-                self.table.edit(self.model.index(r, COL_NAME))
-                break
+        row = self._row_to_edit(self.model, self.table)
+        if row is None:
+            self.notify(t("ed.need_sel"))
+            return
+        self._edit_in_dialog(self.model, self.table, row)
+
+    def _scratch_edit(self):
+        row = self._row_to_edit(self.scratch_model, self.scratch_table)
+        if row is None:
+            self.notify(t("ed.need_sel"))
+            return
+        self._edit_in_dialog(self.scratch_model, self.scratch_table, row)
 
     # ---- blokové operace ----
     def _reload_channels(self, select=None):
@@ -1513,19 +1623,25 @@ class ChirpOKWindow(QMainWindow):
         load.addWidget(self.scratch_count)
         lay.addLayout(load)
 
-        # vložení do hlavního seznamu
+        # vložení do seznamu pamětí
         ins = QHBoxLayout()
         ins.setSpacing(6)
+        self.scratch_pos = None
         if self._radio_loaded():
             ins.addWidget(QLabel(t("temp.insert")))
-            self.scratch_pos = QSpinBox()
-            hi = 999
-            try:
-                lo, hi = self.features.memory_bounds
-                self.scratch_pos.setMinimum(lo)
-            except Exception:
-                self.scratch_pos.setMinimum(0)
-            self.scratch_pos.setMaximum(hi)
+            self.scratch_pos = QComboBox()
+            self.scratch_pos.setEditable(True)
+            self.scratch_pos.setInsertPolicy(QComboBox.NoInsert)
+            self.scratch_pos.setMinimumWidth(260)
+            for c in self.channels:
+                nm = c.name if (not c.empty and c.name) else t("temp.pos_empty")
+                self.scratch_pos.addItem(f"{c.number} — {nm}", c.number)
+            # našeptávač s vyhledáváním podle libovolné části (číslo i název)
+            comp = self.scratch_pos.completer()
+            if comp is not None:
+                comp.setCompletionMode(QCompleter.PopupCompletion)
+                comp.setFilterMode(Qt.MatchContains)
+                comp.setCaseSensitivity(Qt.CaseInsensitive)
             ins.addWidget(self.scratch_pos)
             ins.addWidget(self._primary_btn(t("temp.insert_btn"),
                                             self._scratch_insert_at_pos))
@@ -1539,6 +1655,7 @@ class ChirpOKWindow(QMainWindow):
         # lišta úprav dočasného seznamu
         tb = QHBoxLayout()
         tb.setSpacing(4)
+        tb.addWidget(self._btn(t("ed.edit"), self._scratch_edit))
         tb.addWidget(self._btn("↑ " + t("ed.move_up"),
                                lambda: self._scratch_move(-1)))
         tb.addWidget(self._btn("↓ " + t("ed.move_down"),
@@ -1633,6 +1750,18 @@ class ChirpOKWindow(QMainWindow):
         self._start(worker)
 
     def _scratch_clear(self):
+        if not self.scratch:
+            return
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Warning)
+        box.setWindowTitle(t("temp.clear_title"))
+        box.setText(t("temp.clear_confirm", n=len(self.scratch)))
+        yes = box.addButton(t("temp.clear_yes"), QMessageBox.DestructiveRole)
+        box.addButton(t("temp.cancel"), QMessageBox.RejectRole)
+        box.setDefaultButton(box.buttons()[-1])  # výchozí = Zrušit
+        box.exec()
+        if box.clickedButton() is not yes:
+            return
         self.scratch.clear()
         self._scratch_refresh()
 
@@ -1665,8 +1794,18 @@ class ChirpOKWindow(QMainWindow):
         self._scratch_refresh()
 
     def _scratch_insert_at_pos(self):
-        if hasattr(self, "scratch_pos"):
-            self._insert_scratch_at(self.scratch_pos.value())
+        combo = getattr(self, "scratch_pos", None)
+        if combo is None:
+            return
+        pos = combo.currentData()
+        if pos is None:
+            # uživatel psal do filtru – vytáhni číslo ze začátku textu
+            m = re.match(r"\s*(\d+)", combo.currentText())
+            if not m:
+                self.notify(t("temp.pos_invalid"))
+                return
+            pos = int(m.group(1))
+        self._insert_scratch_at(int(pos))
 
     def _insert_scratch_at(self, start):
         if not self._radio_loaded() or not self.loaded_path:

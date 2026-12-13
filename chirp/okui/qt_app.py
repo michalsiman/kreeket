@@ -19,13 +19,15 @@ from dataclasses import replace
 from PySide6.QtCore import (Qt, QAbstractTableModel, QModelIndex, QObject,
                             QRunnable, QThreadPool, Signal, QItemSelectionModel,
                             QSize)
-from PySide6.QtGui import QAction, QBrush, QColor, QFont, QIcon
+from PySide6.QtGui import (QAction, QBrush, QColor, QFont, QIcon, QPixmap,
+                           QPainter)
 from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
                                QHBoxLayout, QLabel, QPushButton, QToolButton,
                                QMenu, QListWidget, QListWidgetItem, QTableView,
                                QHeaderView, QAbstractItemView, QCheckBox,
                                QLineEdit, QComboBox, QStyledItemDelegate,
-                               QFileDialog, QStatusBar, QFrame, QSizePolicy)
+                               QFileDialog, QStatusBar, QFrame, QSizePolicy,
+                               QGridLayout, QScrollArea)
 
 from chirp.okui import (APP_NAME, APP_VERSION, backend, presets, repeaters,
                         updater, i18n)
@@ -40,10 +42,10 @@ _PRESET_GROUP_KEY = {
 }
 
 # Sloupce tabulky kanálů: (i18n klíč, zarovnání, monospace, pevná šířka/None)
-COL_NUM, COL_NAME, COL_RX, COL_DUP, COL_OFF, COL_MODE, COL_TONE, COL_CTC = \
-    range(8)
+(COL_NUM, COL_NAME, COL_RX, COL_DUP, COL_OFF, COL_MODE, COL_TONE, COL_CTC,
+ COL_COMMENT) = range(9)
 CH_COLS = [
-    ("ch.col.num", "right", True, 58),
+    ("ch.col.num", "right", True, 74),
     ("ch.col.name", "left", False, None),   # None = roztáhnout
     ("ch.col.rx", "right", True, 104),
     ("ch.col.duptx", "center", False, 64),
@@ -51,9 +53,10 @@ CH_COLS = [
     ("ch.col.mode", "center", False, 74),
     ("ch.col.tone", "center", False, 74),
     ("ch.col.ctcss", "right", True, 88),
+    ("ch.col.note", "left", False, None),   # None = roztáhnout
 ]
 EDITABLE_COLS = {COL_NAME, COL_RX, COL_DUP, COL_OFF, COL_MODE, COL_TONE,
-                 COL_CTC}
+                 COL_CTC, COL_COMMENT}
 COMBO_COLS = {
     COL_DUP: ["", "+", "-", "off"],
     COL_TONE: ["", "Tone", "TSQL"],
@@ -85,12 +88,30 @@ def _parse_mhz(s):
     return int(round(float(s) * 1_000_000))
 
 
+def _glyph_icon(ch, px=18):
+    """Vyrenderuje znak (emoji/symbol) do průhledné ikony pro menu."""
+    pm = QPixmap(px, px)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    f = QFont()
+    f.setPixelSize(int(px * 0.85))
+    p.setFont(f)
+    p.drawText(pm.rect(), Qt.AlignCenter, ch)
+    p.end()
+    return QIcon(pm)
+
+
+# ikony položek levého menu (znak + barva nezávislé na tématu)
+NAV_GLYPHS = ["🗂", "📻", "⭐", "📡", "ℹ"]
+
+
 # ======================= stylesheet (QSS z palety) =======================
 
 def qss() -> str:
     return f"""
     QWidget {{ background: {T.BG}; color: {T.TEXT};
                font-size: 13px; }}
+    QLabel {{ background: transparent; }}
     QLabel#title {{ font-size: 15px; font-weight: 600; color: {T.TEXT}; }}
     QLabel#dim {{ color: {T.DIM}; }}
     QLabel#faint {{ color: {T.FAINT}; font-size: 11px; }}
@@ -143,7 +164,8 @@ def qss() -> str:
     QLineEdit, QComboBox {{ background: {T.PANEL}; color: {T.TEXT};
                             border: 1px solid {T.LINE};
                             border-radius: {T.RADIUS}px; padding: 4px 6px;
-                            selection-background-color: {T.ACCENT_BG}; }}
+                            selection-background-color: {T.ACCENT_BG};
+                            selection-color: {T.TEXT}; }}
     QLineEdit:focus, QComboBox:focus {{ border-color: {T.ACCENT}; }}
     QComboBox QAbstractItemView {{ background: {T.PANEL}; color: {T.TEXT};
                                    border: 1px solid {T.LINE};
@@ -163,9 +185,14 @@ def qss() -> str:
                    background: transparent; }}
     QToolButton:hover {{ background: {T.HOVER}; color: {T.TEXT}; }}
     QToolButton::menu-indicator {{ image: none; }}
+    QToolButton#navtoggle {{ font-size: 16px; padding: 4px 8px; }}
+    QToolButton#winctrl, QToolButton#winclose {{ color: {T.DIM};
+        padding: 6px 11px; font-size: 13px; }}
+    QToolButton#winctrl:hover {{ background: {T.HOVER}; color: {T.TEXT}; }}
+    QToolButton#winclose:hover {{ background: {T.ERROR}; color: #ffffff; }}
 
     QMenu {{ background: {T.PANEL}; color: {T.TEXT};
-             border: 1px solid {T.LINE}; }}
+             border: 1px solid {T.LINE}; border-radius: {T.RADIUS}px; }}
     QMenu::item {{ padding: 6px 18px; }}
     QMenu::item:selected {{ background: {T.ACCENT_BG}; }}
 
@@ -191,24 +218,69 @@ class ChannelModel(QAbstractTableModel):
         self.all: list[backend.Channel] = list(channels or [])
         self.show_empty = True
         self._hover = -1
-        self.visible = self._filtered()
+        self.checked: set = set()      # vybraná čísla pamětí (zatržená)
+        self.filter_text = ""          # fulltextový filtr (název/frekvence/pozn.)
+        self._sort_col = COL_NUM
+        self._sort_desc = False
+        self.visible = self._rebuild_visible()
 
     # --- data ---
     def _filtered(self):
-        if self.show_empty:
-            return self.all
-        return [c for c in self.all if not c.empty]
+        rows = self.all if self.show_empty else [c for c in self.all
+                                                 if not c.empty]
+        q = self.filter_text
+        if q:
+            terms = q.split()
+            rows = [c for c in rows
+                    if all(term in f"{c.name} {c.freq_mhz} {c.comment}".lower()
+                           for term in terms)]
+        return rows
+
+    def _sort_key(self, c):
+        col = self._sort_col
+        if col == COL_RX:
+            return c.freq or 0
+        if col == COL_OFF:
+            return c.offset or 0
+        if col == COL_CTC:
+            return c.rtone if c.tmode in ("Tone", "TSQL") else -1.0
+        if col == COL_NUM:
+            return c.number
+        return self._display(c, col).lower()
+
+    def _rebuild_visible(self):
+        rows = self._filtered()
+        if self._sort_col == COL_NUM and not self._sort_desc:
+            return rows  # výchozí = fyzické pořadí pamětí
+        # prázdné paměti vždy dole, zbytek seřazen dle sloupce
+        nonempty = [c for c in rows if not c.empty]
+        empty = [c for c in rows if c.empty]
+        nonempty.sort(key=self._sort_key, reverse=self._sort_desc)
+        return nonempty + empty
+
+    def sort(self, column, order=Qt.AscendingOrder):
+        self.beginResetModel()
+        self._sort_col = column
+        self._sort_desc = (order == Qt.DescendingOrder)
+        self.visible = self._rebuild_visible()
+        self.endResetModel()
+
+    def set_filter(self, text):
+        self.beginResetModel()
+        self.filter_text = (text or "").strip().lower()
+        self.visible = self._rebuild_visible()
+        self.endResetModel()
 
     def set_data(self, channels):
         self.beginResetModel()
         self.all = list(channels)
-        self.visible = self._filtered()
+        self.visible = self._rebuild_visible()
         self.endResetModel()
 
     def set_show_empty(self, value):
         self.beginResetModel()
         self.show_empty = bool(value)
-        self.visible = self._filtered()
+        self.visible = self._rebuild_visible()
         self.endResetModel()
 
     def channel_at(self, row):
@@ -245,6 +317,8 @@ class ChannelModel(QAbstractTableModel):
             return c.tmode or ""
         if col == COL_CTC:
             return f"{c.rtone:g}" if c.tmode in ("Tone", "TSQL") else ""
+        if col == COL_COMMENT:
+            return c.comment or ""
         return ""
 
     def _edit_value(self, c, col):
@@ -262,6 +336,8 @@ class ChannelModel(QAbstractTableModel):
             return c.tmode or ""
         if col == COL_CTC:
             return f"{c.rtone:g}" if c.tmode in ("Tone", "TSQL") else ""
+        if col == COL_COMMENT:
+            return c.comment or ""
         return self._display(c, col)
 
     def data(self, index, role=Qt.DisplayRole):
@@ -283,15 +359,30 @@ class ChannelModel(QAbstractTableModel):
             if col == COL_NUM:
                 return QBrush(QColor(T.ACCENT))
             return QBrush(QColor(T.TEXT))
-        if role == Qt.BackgroundRole and index.row() == self._hover:
-            return QBrush(QColor(T.HOVER))
+        if role == Qt.CheckStateRole and col == COL_NUM:
+            return (Qt.Checked if c.number in self.checked else Qt.Unchecked)
+        if role == Qt.BackgroundRole:
+            if c.number in self.checked:
+                return QBrush(QColor(T.ACCENT_BG))
+            if index.row() == self._hover:
+                return QBrush(QColor(T.HOVER))
         return None
 
     def flags(self, index):
         base = Qt.ItemIsSelectable | Qt.ItemIsEnabled
+        if index.column() == COL_NUM:
+            return base | Qt.ItemIsUserCheckable
         if index.column() in EDITABLE_COLS:
             return base | Qt.ItemIsEditable
         return base
+
+    def set_checked(self, numbers):
+        self.checked = set(numbers)
+        if self.visible:
+            self.dataChanged.emit(
+                self.index(0, 0),
+                self.index(len(self.visible) - 1, len(CH_COLS) - 1),
+                [Qt.CheckStateRole, Qt.BackgroundRole])
 
     def set_hover(self, row):
         if row == self._hover:
@@ -306,7 +397,22 @@ class ChannelModel(QAbstractTableModel):
 
     # --- editace jedné buňky ---
     def setData(self, index, value, role=Qt.EditRole):
-        if role != Qt.EditRole or not index.isValid():
+        if not index.isValid():
+            return False
+        if role == Qt.CheckStateRole and index.column() == COL_NUM:
+            c = self.visible[index.row()]
+            raw = value.value if isinstance(value, Qt.CheckState) else int(value)
+            if raw == Qt.Checked.value:
+                self.checked.add(c.number)
+            else:
+                self.checked.discard(c.number)
+            self.dataChanged.emit(
+                self.index(index.row(), 0),
+                self.index(index.row(), len(CH_COLS) - 1),
+                [Qt.CheckStateRole, Qt.BackgroundRole])
+            self.app._update_sel_label()
+            return True
+        if role != Qt.EditRole:
             return False
         c = self.visible[index.row()]
         col = index.column()
@@ -332,6 +438,8 @@ class ChannelModel(QAbstractTableModel):
             elif col == COL_CTC:
                 tone = float((text or "88.5").replace(",", "."))
                 new.rtone = new.ctone = tone
+            elif col == COL_COMMENT:
+                new.comment = text
         except ValueError:
             app.notify(t("ed.bad_freq"))
             return False
@@ -356,14 +464,10 @@ class ChannelModel(QAbstractTableModel):
             if x is c:
                 self.all[i] = fresh
                 break
-        if self.show_empty:
-            # viditelný seznam je totožný s self.all
-            self.dataChanged.emit(self.index(index.row(), 0),
-                                  self.index(index.row(), len(CH_COLS) - 1))
-        else:
-            self.beginResetModel()
-            self.visible = self._filtered()
-            self.endResetModel()
+        # aktualizuj i viditelný seznam (může být filtrovaný/seřazený)
+        self.visible[index.row()] = fresh
+        self.dataChanged.emit(self.index(index.row(), 0),
+                              self.index(index.row(), len(CH_COLS) - 1))
         app.notify(t("ed.saved", n=num))
         return True
 
@@ -455,6 +559,28 @@ class _Worker(QRunnable):
         self.signals.done.emit(result)
 
 
+# ======================= vlastní titulková lišta =======================
+
+class TitleBar(QFrame):
+    """Horní lišta bezrámového okna: tažení + dvojklik maximalizuje."""
+
+    def __init__(self, win):
+        super().__init__()
+        self._win = win
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            wh = self._win.windowHandle()
+            if wh is not None:
+                wh.startSystemMove()
+                return
+        super().mousePressEvent(e)
+
+    def mouseDoubleClickEvent(self, e):
+        self._win._toggle_max()
+        super().mouseDoubleClickEvent(e)
+
+
 # ======================= hlavní okno =======================
 
 class ChirpOKWindow(QMainWindow):
@@ -467,6 +593,7 @@ class ChirpOKWindow(QMainWindow):
         self.repeater_channels: list[backend.Channel] = []
         self._all_models: list[backend.RadioModel] | None = None
         self._radio_filter = ""
+        self._radio_vendor: str | None = None
         self._show_empty = True
         self._is_new = False
         self._nav = NAV_KANALY
@@ -475,10 +602,13 @@ class ChirpOKWindow(QMainWindow):
         self.table: ChannelView | None = None
         self.pool = QThreadPool.globalInstance()
         self._workers: set = set()
+        self._nav_collapsed = False
 
         i18n.load_saved_lang()
         T.load_saved()
 
+        # bezrámové okno -> vlastní tmavá lišta (nativní titulek bývá světlý)
+        self.setWindowFlag(Qt.FramelessWindowHint, True)
         icon_path = os.path.join(os.path.dirname(__file__), "assets",
                                  "icon.png")
         if os.path.exists(icon_path):
@@ -532,8 +662,9 @@ class ChirpOKWindow(QMainWindow):
 
         self.setCentralWidget(central)
 
-        # status bar
+        # status bar (s úchytem pro změnu velikosti okna)
         sb = QStatusBar()
+        sb.setSizeGripEnabled(True)
         self.status = QLabel(t("status.ready"))
         self.status_right = QLabel("")
         sb.addWidget(self.status)
@@ -541,18 +672,17 @@ class ChirpOKWindow(QMainWindow):
         self.setStatusBar(sb)
 
     def _topbar(self):
-        bar = QFrame()
+        bar = TitleBar(self)
         bar.setObjectName("topbar")
         bar.setFixedHeight(44)
         lay = QHBoxLayout(bar)
-        lay.setContentsMargins(12, 0, 8, 0)
+        lay.setContentsMargins(12, 0, 6, 0)
         lay.setSpacing(2)
 
         logo = QLabel()
         icon_path = os.path.join(os.path.dirname(__file__), "assets",
                                  "icon_128.png")
         if os.path.exists(icon_path):
-            from PySide6.QtGui import QPixmap
             logo.setPixmap(QPixmap(icon_path).scaled(
                 20, 20, Qt.KeepAspectRatio, Qt.SmoothTransformation))
         lay.addWidget(logo)
@@ -583,7 +713,26 @@ class ChirpOKWindow(QMainWindow):
             menu.addAction(act)
         lang_btn.setMenu(menu)
         lay.addWidget(lang_btn)
+
+        # ovládání okna (bezrámové)
+        lay.addSpacing(6)
+        lay.addWidget(self._win_ctrl("—", self.showMinimized))
+        lay.addWidget(self._win_ctrl("☐", self._toggle_max))
+        lay.addWidget(self._win_ctrl("✕", self.close, close=True))
         return bar
+
+    def _win_ctrl(self, text, cb, close=False):
+        b = QToolButton()
+        b.setText(text)
+        b.setObjectName("winclose" if close else "winctrl")
+        b.clicked.connect(lambda: cb())
+        return b
+
+    def _toggle_max(self):
+        if self.isMaximized():
+            self.showNormal()
+        else:
+            self.showMaximized()
 
     def _toolbtn(self, text, cb):
         b = QToolButton()
@@ -594,20 +743,49 @@ class ChirpOKWindow(QMainWindow):
     def _sidebar(self):
         frame = QFrame()
         frame.setObjectName("sidebar")
-        frame.setFixedWidth(176)
+        self.sidebar_frame = frame
         lay = QVBoxLayout(frame)
-        lay.setContentsMargins(0, 8, 0, 8)
-        lay.setSpacing(0)
+        lay.setContentsMargins(0, 6, 0, 8)
+        lay.setSpacing(2)
+
+        th = QHBoxLayout()
+        th.setContentsMargins(8, 0, 6, 2)
+        toggle = QToolButton()
+        toggle.setObjectName("navtoggle")
+        toggle.setText("☰")
+        toggle.setToolTip(t("app.toggle_menu"))
+        toggle.clicked.connect(self._toggle_nav)
+        th.addWidget(toggle)
+        th.addStretch(1)
+        lay.addLayout(th)
+
         self.nav = QListWidget()
         self.nav.setObjectName("nav")
         self.nav.setFrameShape(QFrame.NoFrame)
-        for label in (t("nav.channels"), t("nav.radios"), t("nav.presets"),
-                      t("nav.repeaters"), t("nav.about")):
-            QListWidgetItem(label, self.nav)
+        self.nav.setIconSize(QSize(18, 18))
+        self._nav_labels = [t("nav.channels"), t("nav.radios"),
+                            t("nav.presets"), t("nav.repeaters"),
+                            t("nav.about")]
+        self._nav_items = []
+        for label, glyph in zip(self._nav_labels, NAV_GLYPHS):
+            it = QListWidgetItem(_glyph_icon(glyph), label, self.nav)
+            it.setToolTip(label)
+            self._nav_items.append(it)
         self.nav.setCurrentRow(self._nav)
         self.nav.currentRowChanged.connect(self._select_nav)
         lay.addWidget(self.nav)
+        self._apply_nav_collapsed()
         return frame
+
+    def _apply_nav_collapsed(self):
+        collapsed = self._nav_collapsed
+        self.sidebar_frame.setFixedWidth(52 if collapsed else 180)
+        for it, label in zip(self._nav_items, self._nav_labels):
+            it.setText("" if collapsed else label)
+
+    def _toggle_nav(self):
+        self._nav_collapsed = not self._nav_collapsed
+        self._apply_nav_collapsed()
 
     # ---- obsah těla ----
     def _set_body(self, widget):
@@ -733,10 +911,13 @@ class ChirpOKWindow(QMainWindow):
         lay.setSpacing(8)
 
         top = QHBoxLayout()
-        self.chk_empty = QCheckBox(t("ch.show_empty"))
-        self.chk_empty.setChecked(self._show_empty)
-        self.chk_empty.toggled.connect(self._on_toggle_empty)
-        top.addWidget(self.chk_empty)
+        self.ch_filter = QLineEdit()
+        self.ch_filter.setPlaceholderText(t("ch.filter_hint"))
+        self.ch_filter.setClearButtonEnabled(True)
+        self.ch_filter.textChanged.connect(
+            lambda s: self.model.set_filter(s) if self.model else None)
+        self.ch_filter.setMaximumWidth(320)
+        top.addWidget(self.ch_filter, 1)
         top.addStretch(1)
         hint = QLabel(t("ed.hint_qt"))
         hint.setObjectName("faint")
@@ -762,20 +943,17 @@ class ChirpOKWindow(QMainWindow):
         lay.addLayout(tb)
 
         self.model = ChannelModel(self, self.channels)
-        self.model.show_empty = self._show_empty
-        self.model.visible = self.model._filtered()
         self.table = ChannelView()
         self.table.setModel(self.model)
         self._configure_table(self.table)
-        self.table.selectionModel().selectionChanged.connect(
-            lambda *_: self._update_sel_label())
         lay.addWidget(self.table, 1)
 
         self._set_body(w)
+        self._update_sel_label()
 
     def _configure_table(self, view):
         view.setSelectionBehavior(QAbstractItemView.SelectRows)
-        view.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        view.setSelectionMode(QAbstractItemView.NoSelection)
         view.setAlternatingRowColors(True)
         view.setShowGrid(True)
         view.setWordWrap(False)
@@ -801,45 +979,39 @@ class ChirpOKWindow(QMainWindow):
             else:
                 hh.setSectionResizeMode(col, QHeaderView.Interactive)
                 view.setColumnWidth(col, width)
+        view.setSortingEnabled(True)
+        hh.setSortIndicator(COL_NUM, Qt.AscendingOrder)
+        hh.setSortIndicatorShown(True)
 
     def _on_toggle_empty(self, value):
         self._show_empty = bool(value)
         if self.model is not None:
             self.model.set_show_empty(self._show_empty)
 
-    # ---- výběr ----
+    # ---- výběr (přes zatrhávátka v prvním sloupci) ----
     def _selected_numbers(self):
-        if self.table is None:
+        if self.model is None:
             return set()
-        sm = self.table.selectionModel()
-        return {self.model.channel_at(i.row()).number
-                for i in sm.selectedRows()}
+        return set(self.model.checked)
 
     def _select_numbers(self, numbers):
-        if self.table is None or not numbers:
+        if self.model is None:
             return
-        sm = self.table.selectionModel()
-        sm.clearSelection()
+        self.model.set_checked(numbers)
         rows = [r for r, c in enumerate(self.model.visible)
                 if c.number in numbers]
-        flag = (QItemSelectionModel.Select | QItemSelectionModel.Rows)
-        first = None
-        for r in rows:
-            idx = self.model.index(r, 0)
-            sm.select(idx, flag)
-            if first is None:
-                first = idx
-        if first is not None:
-            self.table.scrollTo(first)
+        if rows and self.table is not None:
+            self.table.scrollTo(self.model.index(rows[0], 0))
 
     def _update_sel_label(self):
-        if hasattr(self, "sel_label"):
+        if hasattr(self, "sel_label") and self.model is not None:
             self.sel_label.setText(t("ed.selected",
-                                     n=len(self._selected_numbers())))
+                                     n=len(self.model.checked)))
 
     def _clear_sel(self):
-        if self.table is not None:
-            self.table.clearSelection()
+        if self.model is not None:
+            self.model.set_checked(set())
+            self._update_sel_label()
 
     def _require_sel(self):
         if not self._selected_numbers():
@@ -848,9 +1020,16 @@ class ChirpOKWindow(QMainWindow):
         return True
 
     def _edit_selected(self):
-        if not self._require_sel():
-            return
-        target = min(self._selected_numbers())
+        nums = self._selected_numbers()
+        if nums:
+            target = min(nums)
+        else:
+            ci = self.table.currentIndex() if self.table else None
+            if ci is not None and ci.isValid():
+                target = self.model.channel_at(ci.row()).number
+            else:
+                self.notify(t("ed.need_sel"))
+                return
         for r, c in enumerate(self.model.visible):
             if c.number == target:
                 self.table.setCurrentIndex(self.model.index(r, COL_NAME))
@@ -862,8 +1041,7 @@ class ChirpOKWindow(QMainWindow):
         self.channels, self.features = backend.read_channels(self.radio)
         if self.model is not None:
             self.model.set_data(self.channels)
-        if select:
-            self._select_numbers(select)
+            self._select_numbers(select or set())
         self._update_sel_label()
         used = [c for c in self.channels if not c.empty]
         if not self._is_new:
@@ -922,7 +1100,7 @@ class ChirpOKWindow(QMainWindow):
                       file=os.path.basename(self.loaded_path)))
         self._select_nav(NAV_KANALY)
 
-    # ================= obrazovka: Radia =================
+    # ================= obrazovka: Radia (nejdřív značky) =================
     def _show_radios(self):
         self.title.setText(t("radios.title"))
         w = QWidget()
@@ -930,24 +1108,27 @@ class ChirpOKWindow(QMainWindow):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(6)
         self.radio_search = QLineEdit()
-        self.radio_search.setPlaceholderText("Hledat…  (Baofeng UV-5R)")
+        self.radio_search.setPlaceholderText(t("radios.search_hint"))
+        self.radio_search.setClearButtonEnabled(True)
         self.radio_search.setText(self._radio_filter)
+        self.radio_search.setMaximumWidth(360)
         self.radio_search.textChanged.connect(self._on_radio_search)
         lay.addWidget(self.radio_search)
         self.radio_count = QLabel("")
         self.radio_count.setObjectName("dim")
         lay.addWidget(self.radio_count)
-        self.radio_list = QListWidget()
-        self.radio_list.setObjectName("list")
-        self.radio_list.setAlternatingRowColors(True)
-        lay.addWidget(self.radio_list, 1)
+        self.radio_holder = QWidget()
+        self.radio_holder_lay = QVBoxLayout(self.radio_holder)
+        self.radio_holder_lay.setContentsMargins(0, 0, 0, 0)
+        self.radio_holder_lay.setSpacing(6)
+        lay.addWidget(self.radio_holder, 1)
         self._set_body(w)
 
         if self._all_models is None:
             self.radio_count.setText(t("radios.loading"))
             self._load_models_async()
         else:
-            self._render_radio_list()
+            self._render_radios_view()
 
     def _load_models_async(self):
         worker = _Worker(lambda sig: backend.list_radio_models())
@@ -955,7 +1136,7 @@ class ChirpOKWindow(QMainWindow):
         def done(models):
             self._all_models = models
             if self._nav == NAV_RADIA:
-                self._render_radio_list()
+                self._render_radios_view()
 
         worker.signals.done.connect(done)
         worker.signals.error.connect(
@@ -964,21 +1145,92 @@ class ChirpOKWindow(QMainWindow):
 
     def _on_radio_search(self, text):
         self._radio_filter = (text or "").strip().lower()
-        self._render_radio_list()
+        self._render_radios_view()
 
-    def _render_radio_list(self):
+    def _radio_holder_clear(self):
+        lay = self.radio_holder_lay
+        while lay.count():
+            item = lay.takeAt(0)
+            wdg = item.widget()
+            if wdg is not None:
+                wdg.setParent(None)
+                wdg.deleteLater()
+            elif item.layout() is not None:
+                self._clear_layout(item.layout())
+
+    @staticmethod
+    def _clear_layout(lay):
+        while lay.count():
+            item = lay.takeAt(0)
+            wdg = item.widget()
+            if wdg is not None:
+                wdg.setParent(None)
+                wdg.deleteLater()
+
+    def _render_radios_view(self):
         if self._all_models is None:
             return
-        models = self._all_models
+        self._radio_holder_clear()
         q = self._radio_filter
         if q:
             terms = q.split()
-            models = [m for m in models
+            models = [m for m in self._all_models
                       if all(w in m.label.lower() for w in terms)]
-        self.radio_count.setText(t("radios.count", n=len(models)))
-        self.radio_list.clear()
+            self.radio_count.setText(t("radios.count", n=len(models)))
+            self.radio_holder_lay.addWidget(self._models_list(models), 1)
+        elif self._radio_vendor:
+            models = [m for m in self._all_models
+                      if m.vendor == self._radio_vendor]
+            self.radio_count.setText(t("radios.count", n=len(models)))
+            hb = QHBoxLayout()
+            hb.addWidget(self._btn("←  " + t("radios.back"), self._radio_back))
+            head = QLabel(self._radio_vendor)
+            head.setStyleSheet("font-weight:600;")
+            hb.addWidget(head)
+            hb.addStretch(1)
+            self.radio_holder_lay.addLayout(hb)
+            self.radio_holder_lay.addWidget(self._models_list(models), 1)
+        else:
+            vendors = sorted({m.vendor for m in self._all_models},
+                             key=str.lower)
+            self.radio_count.setText(t("radios.brand_count", n=len(vendors)))
+            self.radio_holder_lay.addWidget(self._brands_grid(vendors), 1)
+
+    def _models_list(self, models):
+        lst = QListWidget()
+        lst.setObjectName("list")
+        lst.setAlternatingRowColors(True)
         for m in models:
-            QListWidgetItem(m.label, self.radio_list)
+            QListWidgetItem(m.label, lst)
+        return lst
+
+    def _brands_grid(self, vendors):
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        area.setFrameShape(QFrame.NoFrame)
+        inner = QWidget()
+        grid = QGridLayout(inner)
+        grid.setSpacing(6)
+        grid.setContentsMargins(0, 0, 0, 0)
+        cols = 4
+        for i, v in enumerate(vendors):
+            b = QPushButton(v)
+            b.setCursor(Qt.PointingHandCursor)
+            b.clicked.connect(lambda _=False, vv=v: self._radio_pick_vendor(vv))
+            grid.addWidget(b, i // cols, i % cols)
+        for c in range(cols):
+            grid.setColumnStretch(c, 1)
+        grid.setRowStretch(len(vendors) // cols + 1, 1)
+        area.setWidget(inner)
+        return area
+
+    def _radio_pick_vendor(self, vendor):
+        self._radio_vendor = vendor
+        self._render_radios_view()
+
+    def _radio_back(self):
+        self._radio_vendor = None
+        self._render_radios_view()
 
     # ================= obrazovka: Předvolby =================
     def _show_presets(self):
@@ -1098,25 +1350,63 @@ class ChirpOKWindow(QMainWindow):
     # ================= obrazovka: O programu =================
     def _show_about(self):
         self.title.setText(t("nav.about"))
+        from chirp.okui import changelog
         w = QWidget()
-        lay = QVBoxLayout(w)
-        lay.setContentsMargins(0, 0, 0, 0)
+        outer = QVBoxLayout(w)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        area.setFrameShape(QFrame.NoFrame)
+        inner = QWidget()
+        lay = QVBoxLayout(inner)
+        lay.setContentsMargins(0, 0, 8, 0)
         lay.setSpacing(4)
+
         head = QLabel(f"{APP_NAME} {APP_VERSION}")
         head.setStyleSheet("font-size:16px; font-weight:700;")
         lay.addWidget(head)
         tag = QLabel(t("about.tagline"))
         lay.addWidget(tag)
-        lay.addSpacing(8)
+
+        author = QLabel(
+            f'{t("about.author")}: OK1SIM &nbsp;·&nbsp; '
+            f'<a href="https://ok1sim.cz" style="color:{T.ACCENT}; '
+            f'text-decoration:none;">ok1sim.cz</a>')
+        author.setObjectName("dim")
+        author.setTextFormat(Qt.RichText)
+        author.setOpenExternalLinks(True)
+        lay.addWidget(author)
+        lay.addSpacing(10)
+
+        ver, bullets = changelog.current_entry()
+        whead = QLabel(t("about.whatsnew", v=ver))
+        whead.setStyleSheet("font-weight:600;")
+        lay.addWidget(whead)
+        for b in bullets:
+            bl = QLabel("•  " + b)
+            bl.setObjectName("dim")
+            bl.setWordWrap(True)
+            lay.addWidget(bl)
+        lay.addSpacing(12)
+
         for key in ("about.fork", "about.license"):
             lbl = QLabel(t(key))
-            lbl.setObjectName("dim")
+            lbl.setObjectName("faint")
             lbl.setWordWrap(True)
             lay.addWidget(lbl)
-        lay.addSpacing(10)
-        lay.addWidget(self._btn(t("about.check_update"),
-                               lambda: self._start_update_check(manual=True)))
         lay.addStretch(1)
+        area.setWidget(inner)
+        outer.addWidget(area, 1)
+
+        # malé tlačítko aktualizace dole
+        bottom = QHBoxLayout()
+        upd = self._btn(t("about.check_update"),
+                        lambda: self._start_update_check(manual=True))
+        bottom.addWidget(upd)
+        bottom.addStretch(1)
+        outer.addLayout(bottom)
         self._set_body(w)
 
     # ================= zápis do radia =================

@@ -235,6 +235,10 @@ def _write_spec(radio, rf, slot: int, spec) -> tuple[bool, str | None]:
         mem.number = slot
         mem.freq = int(spec.freq)
         mem.name = (getattr(spec, "name", "") or "")[:name_len]
+        try:
+            mem.comment = getattr(spec, "comment", "") or ""
+        except Exception:
+            pass
         mode = getattr(spec, "mode", "") or "FM"
         if valid_modes and mode not in valid_modes:
             mode = "FM" if "FM" in valid_modes else next(iter(valid_modes))

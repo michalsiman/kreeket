@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import os
 
-RADIUS = 2
+RADIUS = 4
 MONO = "monospace"
 
 DARK = {

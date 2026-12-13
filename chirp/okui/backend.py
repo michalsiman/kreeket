@@ -21,7 +21,7 @@ import unicodedata
 
 from chirp import directory, chirp_common
 from chirp.settings import (RadioSettingValueList, RadioSettingValueBoolean,
-                            RadioSettingValueInteger)
+                            RadioSettingValueInteger, RadioSettingValueFloat)
 from chirp.okui import compat
 
 
@@ -147,6 +147,8 @@ def _extract_extra(mem) -> list[dict]:
             elif isinstance(v, RadioSettingValueInteger):
                 item.update(kind="int", value=int(v.get_value()),
                             min=v.get_min(), max=v.get_max())
+            elif isinstance(v, RadioSettingValueFloat):
+                item.update(kind="float", value=float(v.get_value()))
             else:
                 item.update(kind="str", value=str(v.get_value()))
         except Exception:
@@ -375,6 +377,8 @@ def _apply_extra_to_mem(mem, spec) -> None:
                 val.set_value(bool(it.get("value")))
             elif kind == "int":
                 val.set_value(int(it.get("value")))
+            elif kind == "float":
+                val.set_value(float(it.get("value")))
             else:                       # list / str
                 val.set_value(str(it.get("value")))
         except Exception:

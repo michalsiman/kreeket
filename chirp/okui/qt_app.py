@@ -11,11 +11,14 @@ okamžitě, výběr bloků i editace jsou zabudované v Qt.
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import sys
 import traceback
 from dataclasses import replace
+
+LOG = logging.getLogger(__name__)
 
 from PySide6.QtCore import (Qt, QAbstractTableModel, QModelIndex, QObject,
                             QRunnable, QThreadPool, Signal, QItemSelectionModel,
@@ -4007,7 +4010,14 @@ class ChirpOKWindow(QMainWindow):
         subgroups = []
         for el in group:
             if isinstance(el, cs.RadioSetting):
-                editor = self._build_setting_editor(el)
+                # jedno vadné pole (chyba v ovladači) nesmí shodit celou
+                # obrazovku nastavení – takovou položku jen přeskočíme
+                try:
+                    editor = self._build_setting_editor(el)
+                except Exception:
+                    LOG.exception("nelze sestavit editor nastavení %r",
+                                  el.get_name())
+                    editor = None
                 if editor is not None:
                     lbl = QLabel(rcfg_tr(el.get_shortname() or el.get_name()) + ":")
                     pairs.append((lbl, editor))

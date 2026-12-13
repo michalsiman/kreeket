@@ -34,7 +34,7 @@ from chirp.okui import (APP_NAME, APP_VERSION, backend, presets, repeaters,
 from chirp.okui import theme as T
 from chirp.okui.i18n import t
 
-NAV_KANALY, NAV_RADIA, NAV_TEMP, NAV_SETTINGS, NAV_ABOUT = range(5)
+NAV_KANALY, NAV_TEMP, NAV_RADIA, NAV_SETTINGS, NAV_ABOUT = range(5)
 
 _PRESET_GROUP_KEY = {
     "Sdílené VKV/UKV": "presets.group.vhf",
@@ -181,8 +181,8 @@ def _folder_icon(color, px=18):
     return QIcon(pm)
 
 
-# ikony položek levého menu (jednoduché monochromatické symboly)
-NAV_GLYPHS = ["▤", "◉", "▦", "⚙", "ⓘ"]
+# ikony položek levého menu (pořadí: Paměti, Dočasný, Radia, Nastavení, O programu)
+NAV_GLYPHS = ["▤", "▦", "◉", "⚙", "ⓘ"]
 
 
 # ======================= stylesheet (QSS z palety) =======================
@@ -976,11 +976,13 @@ class ChirpOKWindow(QMainWindow):
         self.nav.setObjectName("nav")
         self.nav.setFrameShape(QFrame.NoFrame)
         self.nav.setIconSize(QSize(18, 18))
-        self._nav_labels = [t("nav.channels"), t("nav.radios"),
-                            t("nav.temp"), t("nav.settings"), t("nav.about")]
+        # pořadí musí odpovídat NAV_* konstantám
+        self._nav_labels = [t("nav.channels"), t("nav.temp"), t("nav.radios"),
+                            t("nav.settings"), t("nav.about")]
         self._nav_items = []
-        for label, glyph in zip(self._nav_labels, NAV_GLYPHS):
-            it = QListWidgetItem(_glyph_icon(glyph, T.DIM), label, self.nav)
+        for i, (label, glyph) in enumerate(zip(self._nav_labels, NAV_GLYPHS)):
+            it = QListWidgetItem(_glyph_icon(glyph, T.DIM),
+                                 self._nav_text(i), self.nav)
             it.setToolTip(label)
             self._nav_items.append(it)
         self.nav.setCurrentRow(self._nav)
@@ -989,11 +991,31 @@ class ChirpOKWindow(QMainWindow):
         self._apply_nav_collapsed()
         return frame
 
+    def _nav_text(self, i):
+        """Popisek položky menu; u Pamětí a Dočasného seznamu s počtem
+        obsazených řádků v závorce."""
+        label = self._nav_labels[i]
+        if i == NAV_KANALY:
+            n = sum(1 for c in self.channels if not c.empty)
+            return f"{label} ({n})"
+        if i == NAV_TEMP:
+            n = sum(1 for c in self.scratch if not c.empty)
+            return f"{label} ({n})"
+        return label
+
+    def _update_nav_counts(self):
+        """Obnoví počty v závorkách u Pamětí a Dočasného seznamu."""
+        items = getattr(self, "_nav_items", None)
+        if not items or self._nav_collapsed:
+            return
+        for i in (NAV_KANALY, NAV_TEMP):
+            items[i].setText(self._nav_text(i))
+
     def _apply_nav_collapsed(self):
         collapsed = self._nav_collapsed
         self.sidebar_frame.setFixedWidth(52 if collapsed else 180)
-        for it, label in zip(self._nav_items, self._nav_labels):
-            it.setText("" if collapsed else label)
+        for i, it in enumerate(self._nav_items):
+            it.setText("" if collapsed else self._nav_text(i))
         if getattr(self, "nav_toggle_btn", None) is not None:
             self.nav_toggle_btn.setIcon(_menu_toggle_icon(collapsed, T.TEXT))
 
@@ -1087,6 +1109,7 @@ class ChirpOKWindow(QMainWindow):
         else:
             self._show_about()
         self._update_status_right()
+        self._update_nav_counts()
 
     # ================= obrazovka: Kanály =================
     def _show_channels(self):
@@ -1257,6 +1280,7 @@ class ChirpOKWindow(QMainWindow):
             self.model.set_data(self.channels)
             self._select_numbers(select or set())
         self._update_sel_label()
+        self._update_nav_counts()
         used = [c for c in self.channels if not c.empty]
         if not self._is_new:
             self.title.setText(t(
@@ -1538,6 +1562,7 @@ class ChirpOKWindow(QMainWindow):
     def _scratch_update_count(self):
         if hasattr(self, "scratch_count"):
             self.scratch_count.setText(t("temp.count", n=len(self.scratch)))
+        self._update_nav_counts()
 
     def _scratch_refresh(self, keep=None):
         self._renumber_scratch()
@@ -1706,6 +1731,7 @@ class ChirpOKWindow(QMainWindow):
         if warns:
             msg += "  " + " ".join(warns)
         self.notify(msg)
+        self._update_nav_counts()
         if self._nav == NAV_KANALY:
             self._show_channels()
 

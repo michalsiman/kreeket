@@ -33,6 +33,7 @@ LIGHT = {
 }
 
 mode = "dark"
+pref = "auto"   # uložená volba: "auto" / "light" / "dark"
 
 # Aktuální barvy (modulové proměnné); nastaveny v apply().
 BG = PANEL = HEADER = ELEV = LINE = LINE_SOFT = ""
@@ -60,14 +61,33 @@ def _cfg_path():
         return None
 
 
-def load_saved() -> None:
+def resolve(system_mode: str = "dark") -> str:
+    """Z volby 'pref' spočítá skutečný režim; 'auto' = podle systému."""
+    if pref == "auto":
+        return "light" if system_mode == "light" else "dark"
+    return "light" if pref == "light" else "dark"
+
+
+def set_pref(new_pref: str, system_mode: str = "dark") -> None:
+    """Nastaví volbu (auto/light/dark) a hned ji aplikuje."""
+    global pref
+    pref = new_pref if new_pref in ("auto", "light", "dark") else "auto"
+    apply(resolve(system_mode))
+
+
+def load_saved(system_mode: str = "dark") -> None:
+    """Načte uloženou volbu. Bez souboru = automaticky podle systému."""
+    global pref
+    text = "auto"
     path = _cfg_path()
     if path and os.path.exists(path):
         try:
             with open(path, "r", encoding="utf-8") as f:
-                apply(f.read().strip())
+                text = f.read().strip()
         except Exception:
-            pass
+            text = "auto"
+    pref = text if text in ("auto", "light", "dark") else "auto"
+    apply(resolve(system_mode))
 
 
 def save() -> None:
@@ -75,7 +95,7 @@ def save() -> None:
     if path:
         try:
             with open(path, "w", encoding="utf-8") as f:
-                f.write(mode)
+                f.write(pref)
         except Exception:
             pass
 

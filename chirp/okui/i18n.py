@@ -55,7 +55,30 @@ STRINGS: dict[str, dict[str, str]] = {
     "save.error": {"cs": "Uložení selhalo: {err}",
                    "sk": "Uloženie zlyhalo: {err}",
                    "en": "Save failed: {err}"},
+    "close.title": {"cs": "Neuložené změny",
+                    "sk": "Neuložené zmeny",
+                    "en": "Unsaved changes"},
+    "close.text": {"cs": "V sekci Paměti máš neuložené změny. Chceš je před "
+                         "zavřením uložit?",
+                   "sk": "V sekcii Pamäte máš neuložené zmeny. Chceš ich pred "
+                         "zatvorením uložiť?",
+                   "en": "You have unsaved changes in Memories. Save them "
+                         "before closing?"},
+    "close.save": {"cs": "Uložit a zavřít", "sk": "Uložiť a zatvoriť",
+                   "en": "Save and close"},
+    "close.discard": {"cs": "Zavřít bez uložení",
+                      "sk": "Zatvoriť bez uloženia",
+                      "en": "Close without saving"},
     "status.ready": {"cs": "Připraveno", "sk": "Pripravené", "en": "Ready"},
+    "win.resize_hint": {"cs": "Táhnutím za roh změníš velikost okna",
+                        "sk": "Potiahnutím za roh zmeníš veľkosť okna",
+                        "en": "Drag this corner to resize the window"},
+    "comm.dir_read": {"cs": "↓ čtení z rádia", "sk": "↓ čítanie z rádia",
+                      "en": "↓ reading from radio"},
+    "comm.dir_write": {"cs": "↑ zápis do rádia", "sk": "↑ zápis do rádia",
+                       "en": "↑ writing to radio"},
+    "comm.dir_detect": {"cs": "↔ hledání rádia", "sk": "↔ hľadanie rádia",
+                        "en": "↔ detecting radio"},
 
     # ---- navigace ----
     "nav.channels": {"cs": "Paměti", "sk": "Pamäte", "en": "Memories"},
@@ -68,14 +91,123 @@ STRINGS: dict[str, dict[str, str]] = {
                  "en": "Scratch list"},
     "nav.settings": {"cs": "Nastavení", "sk": "Nastavenia",
                      "en": "Settings"},
+    "nav.radio_cfg": {"cs": "Rádio", "sk": "Rádio", "en": "Radio"},
+    "rcfg.need_image": {
+        "cs": "Nejdřív načti obraz rádia (z rádia nebo ze souboru) – teprve "
+              "pak lze zobrazit a měnit jeho nastavení.",
+        "sk": "Najprv načítaj obraz rádia (z rádia alebo zo súboru) – až potom "
+              "možno zobraziť a meniť jeho nastavenia.",
+        "en": "Load a radio image first (from the radio or a file) – only then "
+              "can its settings be shown and changed."},
+    "rcfg.unsupported": {
+        "cs": "Tento model nemá v ovladači žádné obecné nastavení "
+              "(jen paměti kanálů).",
+        "sk": "Tento model nemá v ovládači žiadne všeobecné nastavenia "
+              "(len pamäte kanálov).",
+        "en": "This model exposes no general settings in the driver "
+              "(channel memories only)."},
+    "rcfg.read_err": {"cs": "Nastavení se nepodařilo načíst: {err}",
+                      "sk": "Nastavenia sa nepodarilo načítať: {err}",
+                      "en": "Could not read settings: {err}"},
+    "rcfg.intro": {
+        "cs": "Obecné nastavení stanice načtené z obrazu. Změny ulož tlačítkem "
+              "níže; do rádia se zapíšou při zápisu do rádia.",
+        "sk": "Všeobecné nastavenia stanice z obrazu. Zmeny ulož tlačidlom "
+              "nižšie; do rádia sa zapíšu pri zápise do rádia.",
+        "en": "General radio settings read from the image. Save changes with "
+              "the button below; they reach the radio when you write to it."},
+    "rcfg.warn": {
+        "cs": "Měň jen volby, kterým rozumíš. Kalibrační hodnoty uprav jen "
+              "když víš, co děláš – špatné hodnoty mohou rádio rozladit.",
+        "sk": "Meň len voľby, ktorým rozumieš. Kalibračné hodnoty uprav len "
+              "keď vieš, čo robíš – zlé hodnoty môžu rádio rozladiť.",
+        "en": "Change only options you understand. Edit calibration values "
+              "only if you know what you are doing – wrong values can detune "
+              "the radio."},
+    "rcfg.save": {"cs": "Uložit nastavení do obrazu",
+                  "sk": "Uložiť nastavenia do obrazu",
+                  "en": "Save settings to image"},
+    "rcfg.saved": {
+        "cs": "Nastavení uloženo do obrazu. Nahraj do rádia tlačítkem pro "
+              "zápis.",
+        "sk": "Nastavenia uložené do obrazu. Nahraj do rádia tlačidlom pre "
+              "zápis.",
+        "en": "Settings saved to the image. Write to the radio via "
+              "“Write to radio”."},
+    "rcfg.save_err": {"cs": "Uložení nastavení selhalo: {err}",
+                      "sk": "Uloženie nastavení zlyhalo: {err}",
+                      "en": "Saving settings failed: {err}"},
+    "rcfg.invalid": {"cs": "Neplatná hodnota: {err}",
+                     "sk": "Neplatná hodnota: {err}",
+                     "en": "Invalid value: {err}"},
 
     # ---- nastavení ----
+    "settings.connection": {"cs": "Připojení k rádiu",
+                            "sk": "Pripojenie k rádiu",
+                            "en": "Radio connection"},
     "settings.appearance": {"cs": "Vzhled", "sk": "Vzhľad",
                             "en": "Appearance"},
     "settings.theme": {"cs": "Režim", "sk": "Režim", "en": "Theme"},
     "settings.theme_light": {"cs": "Světlý", "sk": "Svetlý", "en": "Light"},
     "settings.theme_dark": {"cs": "Tmavý", "sk": "Tmavý", "en": "Dark"},
+    "settings.theme_auto": {"cs": "Automaticky (podle systému)",
+                            "sk": "Automaticky (podľa systému)",
+                            "en": "Automatic (follow system)"},
     "settings.language": {"cs": "Jazyk", "sk": "Jazyk", "en": "Language"},
+    "settings.lang_auto": {"cs": "Automaticky (podle systému)",
+                           "sk": "Automaticky (podľa systému)",
+                           "en": "Automatic (follow system)"},
+    "settings.radio": {"cs": "Čtení a zápis", "sk": "Čítanie a zápis",
+                       "en": "Read / write"},
+    "settings.confirm_rw": {
+        "cs": "Ptát se před přepsáním při čtení a zápisu do rádia",
+        "sk": "Pýtať sa pred prepísaním pri čítaní a zápise do rádia",
+        "en": "Ask before overwriting on radio read and write"},
+    "settings.confirm_rw_hint": {
+        "cs": "Když je zapnuto, program se před načtením z rádia (přepíše "
+              "seznam v programu) a před zápisem do rádia (přepíše obsah "
+              "rádia) zeptá na potvrzení.",
+        "sk": "Keď je zapnuté, program sa pred načítaním z rádia a pred "
+              "zápisom do rádia opýta na potvrdenie.",
+        "en": "When on, the app asks for confirmation before reading from "
+              "the radio (overwrites the in-app list) and before writing to "
+              "the radio (overwrites the radio's contents)."},
+    "settings.repeaters": {"cs": "Převaděče", "sk": "Prevádzače",
+                           "en": "Repeaters"},
+    "settings.rb_hint": {
+        "cs": "Bez tokenu se převaděče ČR stahují z veřejného zdroje "
+              "prevadece.smoce.net. Chcete-li místo toho RepeaterBook "
+              "(celosvětově), vložte svůj token – získáte ho na "
+              "<a href=\"https://www.repeaterbook.com/api/token_request.php\">"
+              "repeaterbook.com</a> (zdarma pro nekomerční použití).",
+        "sk": "Bez tokenu sa prevádzače ČR sťahujú z verejného zdroja "
+              "prevadece.smoce.net. Ak chcete RepeaterBook (celosvetovo), "
+              "vložte svoj token – získate ho na "
+              "<a href=\"https://www.repeaterbook.com/api/token_request.php\">"
+              "repeaterbook.com</a>.",
+        "en": "Without a token, Czech repeaters are downloaded from the "
+              "public source prevadece.smoce.net. To use RepeaterBook "
+              "(worldwide) instead, enter your token – get one at "
+              "<a href=\"https://www.repeaterbook.com/api/token_request.php\">"
+              "repeaterbook.com</a> (free for non-commercial use)."},
+    "settings.rb_token": {"cs": "RepeaterBook token", "sk": "RepeaterBook token",
+                          "en": "RepeaterBook token"},
+    "settings.rb_contact": {"cs": "Kontakt (do User-Agent)",
+                            "sk": "Kontakt (do User-Agent)",
+                            "en": "Contact (for User-Agent)"},
+    "settings.rb_contact_ph": {
+        "cs": "např. e-mail, který jste u tokenu uvedli",
+        "sk": "napr. e-mail, ktorý ste pri tokene uviedli",
+        "en": "e.g. the email you registered with the token"},
+    "settings.rb_hint2": {
+        "cs": "Token i kontakt zůstávají jen ve vašem počítači. Kontakt se "
+              "posílá RepeaterBooku v hlavičce User-Agent (jejich požadavek) – "
+              "zadejte ten, který jste u žádosti o token uvedli.",
+        "sk": "Token aj kontakt zostávajú len vo vašom počítači. Kontakt sa "
+              "posiela RepeaterBooku v hlavičke User-Agent.",
+        "en": "Token and contact stay on your computer only. The contact is "
+              "sent to RepeaterBook in the User-Agent header (their "
+              "requirement) – use the one you registered with the token."},
 
     # ---- dočasný seznam ----
     "temp.title": {"cs": "Dočasný seznam kanálů", "sk": "Dočasný zoznam kanálov",
@@ -100,6 +232,24 @@ STRINGS: dict[str, dict[str, str]] = {
     "temp.load_cb": {"cs": "CB 27 MHz (40 kanálů, veřejnost)",
                      "sk": "CB 27 MHz (40 kanálov, verejnosť)",
                      "en": "CB 27 MHz (40 channels, public)"},
+    "temp.load_rsk": {"cs": "Sdílené kanály ČR (GP-05/1994)",
+                      "sk": "Zdieľané kanály ČR (GP-05/1994)",
+                      "en": "Shared channels CZ (GP-05/1994)"},
+    "temp.load_marine": {"cs": "Lodní VHF (jen poslech)",
+                         "sk": "Lodné VHF (len počúvanie)",
+                         "en": "Marine VHF (receive only)"},
+    "temp.load_iaru_vhf": {"cs": "2 m FM simplex (IARU R1)",
+                           "sk": "2 m FM simplex (IARU R1)",
+                           "en": "2 m FM simplex (IARU R1)"},
+    "temp.load_iaru_uhf": {"cs": "70 cm FM simplex (IARU R1)",
+                           "sk": "70 cm FM simplex (IARU R1)",
+                           "en": "70 cm FM simplex (IARU R1)"},
+    "temp.load_aprs": {"cs": "APRS a ISS (SSTV/APRS)",
+                       "sk": "APRS a ISS (SSTV/APRS)",
+                       "en": "APRS and ISS (SSTV/APRS)"},
+    "temp.load_hzs": {"cs": "Hasiči HZS (jen poslech)",
+                      "sk": "Hasiči HZS (len počúvanie)",
+                      "en": "Fire service HZS (receive only)"},
     "temp.load_rep": {"cs": "Repeatery ČR (online)",
                       "sk": "Prevádzače ČR (online)",
                       "en": "Repeaters CZ (online)"},
@@ -177,6 +327,10 @@ STRINGS: dict[str, dict[str, str]] = {
     "temp.insert": {"cs": "Vložit do seznamu pamětí od pozice:",
                     "sk": "Vložiť do zoznamu pamätí od pozície:",
                     "en": "Insert into memory list from position:"},
+    "temp.insert_n": {
+        "cs": "Vložit {n} do seznamu pamětí od pozice:",
+        "sk": "Vložiť {n} do zoznamu pamätí od pozície:",
+        "en": "Insert {n} into memory list from position:"},
     "temp.pos_empty": {"cs": "(prázdná)", "sk": "(prázdna)", "en": "(empty)"},
     "temp.pos_invalid": {"cs": "Vyberte platnou pozici ze seznamu.",
                          "sk": "Vyberte platnú pozíciu zo zoznamu.",
@@ -201,6 +355,9 @@ STRINGS: dict[str, dict[str, str]] = {
                   "en": "RX frequency [MHz]"},
     "edit.offset": {"cs": "Offset [MHz]", "sk": "Offset [MHz]",
                     "en": "Offset [MHz]"},
+    "edit.extra_title": {"cs": "Další volby (podle modelu rádia)",
+                         "sk": "Ďalšie voľby (podľa modelu rádia)",
+                         "en": "More options (radio-specific)"},
     "ctx.edit": {"cs": "Upravit kanál", "sk": "Upraviť kanál",
                  "en": "Edit channel"},
     "ctx.insert_here": {"cs": "Vložit dočasný seznam od této pozice ({n})",
@@ -226,7 +383,32 @@ STRINGS: dict[str, dict[str, str]] = {
                   "en": "Insert row"},
     "ed.delete": {"cs": "Smazat řádek", "sk": "Zmazať riadok",
                   "en": "Delete row"},
+    "ed.delete_shift": {"cs": "Smazat řádek a posunout",
+                        "sk": "Zmazať riadok a posunúť",
+                        "en": "Delete row and shift up"},
     "ed.erase": {"cs": "Vyprázdnit", "sk": "Vyprázdniť", "en": "Clear"},
+    "del.shift_title": {"cs": "Smazat a posunout paměti?",
+                        "sk": "Zmazať a posunúť pamäte?",
+                        "en": "Delete and shift memories?"},
+    "del.shift_confirm": {
+        "cs": "Smaže se {n} vybraných pamětí a všechny následující se posunou "
+              "nahoru – tím se změní ČÍSLA pamětí.\n\nKdo v rádiu hledá kanály "
+              "podle čísla, tomu se čísla posunou. Chcete jen uvolnit kanál bez "
+              "přečíslování? Použijte „Vyprázdnit“.\n\nPokračovat v mazání "
+              "a posunu?",
+        "sk": "Zmaže sa {n} vybraných pamätí a všetky nasledujúce sa posunú "
+              "nahor – tým sa zmenia ČÍSLA pamätí.\n\nKto v rádiu hľadá kanály "
+              "podľa čísla, tomu sa čísla posunú. Chcete len uvoľniť kanál bez "
+              "prečíslovania? Použite „Vyprázdniť“.\n\nPokračovať v mazaní "
+              "a posune?",
+        "en": "{n} selected memories will be deleted and all following ones "
+              "shifted up – this CHANGES their numbers.\n\nAnyone who looks up "
+              "channels by number on the radio will see them renumbered. Want "
+              "to just free the slot without renumbering? Use “Clear”.\n\n"
+              "Proceed with delete and shift?"},
+    "del.shift_yes": {"cs": "Smazat a posunout",
+                      "sk": "Zmazať a posunúť",
+                      "en": "Delete and shift"},
     "ed.clear_sel": {"cs": "Zrušit výběr", "sk": "Zrušiť výber",
                      "en": "Clear selection"},
     "ed.selected": {"cs": "Vybráno: {n}", "sk": "Vybrané: {n}",
@@ -265,6 +447,12 @@ STRINGS: dict[str, dict[str, str]] = {
         "cs": "Filtr: název nebo frekvence…",
         "sk": "Filter: názov alebo frekvencia…",
         "en": "Filter: name or frequency…"},
+    "ch.hide_empty": {"cs": "Skrýt prázdné řádky",
+                      "sk": "Skryť prázdne riadky",
+                      "en": "Hide empty rows"},
+    "ch.show_extra": {"cs": "Další sloupce",
+                      "sk": "Ďalšie stĺpce",
+                      "en": "More columns"},
     "ch.col.num": {"cs": "#", "sk": "#", "en": "#"},
     "ch.col.name": {"cs": "Název", "sk": "Názov", "en": "Name"},
     "ch.col.rx": {"cs": "RX [MHz]", "sk": "RX [MHz]", "en": "RX [MHz]"},
@@ -344,6 +532,83 @@ STRINGS: dict[str, dict[str, str]] = {
     "conn.read": {"cs": "Načíst paměti z rádia",
                   "sk": "Načítať pamäte z rádia",
                   "en": "Read memories from radio"},
+    "conn.ble_scan": {"cs": "Hledat přes Bluetooth (BLE)",
+                      "sk": "Hľadať cez Bluetooth (BLE)",
+                      "en": "Search over Bluetooth (BLE)"},
+    "conn.ble_hint": {
+        "cs": "Zapněte na rádiu Bluetooth a vyhledejte ho. Po výběru rádia "
+              "můžete rovnou číst i zapisovat paměti.",
+        "sk": "Zapnite na rádiu Bluetooth a vyhľadajte ho. Po výbere rádia "
+              "môžete rovno čítať aj zapisovať pamäte.",
+        "en": "Turn on Bluetooth on the radio and search for it. Once you pick "
+              "the radio you can read and write memories right away."},
+    "conn.ble_title": {"cs": "Bluetooth (BLE)", "sk": "Bluetooth (BLE)",
+                       "en": "Bluetooth (BLE)"},
+    "conn.ble_no_bleak": {
+        "cs": "Pro BLE je potřeba knihovna „bleak“. Nainstalujte ji příkazem:\n\n"
+              "    .venv/bin/pip install bleak\n\npoté KREEKET restartujte.",
+        "sk": "Pre BLE je potrebná knižnica „bleak“. Nainštalujte ju:\n\n"
+              "    .venv/bin/pip install bleak\n\npotom KREEKET reštartujte.",
+        "en": "BLE needs the “bleak” library. Install it with:\n\n"
+              "    .venv/bin/pip install bleak\n\nthen restart KREEKET."},
+    "conn.ble_scanning": {"cs": "Hledám BLE zařízení (10 s)…",
+                          "sk": "Hľadám BLE zariadenia (10 s)…",
+                          "en": "Scanning for BLE devices (10 s)…"},
+    "conn.ble_reading": {"cs": "Čtu BLE služby zařízení…",
+                         "sk": "Čítam BLE služby zariadenia…",
+                         "en": "Reading the device's BLE services…"},
+    "conn.ble_dir": {"cs": "BLE", "sk": "BLE", "en": "BLE"},
+    "conn.ble_none": {"cs": "Nenalezeno žádné BLE zařízení. Je na rádiu "
+                            "zapnuté Bluetooth?",
+                      "sk": "Nenašlo sa žiadne BLE zariadenie. Je na rádiu "
+                            "zapnuté Bluetooth?",
+                      "en": "No BLE devices found. Is Bluetooth on at the "
+                            "radio?"},
+    "conn.ble_found": {"cs": "Nalezeno {n} zařízení. Vyberte rádio (★ = "
+                             "pravděpodobné):",
+                       "sk": "Nájdených {n} zariadení. Vyberte rádio (★ = "
+                             "pravdepodobné):",
+                       "en": "Found {n} devices. Pick the radio (★ = likely):"},
+    "conn.ble_done": {"cs": "BLE služby přečteny – jsou v okně i v logu.",
+                      "sk": "BLE služby prečítané – sú v okne aj v logu.",
+                      "en": "BLE services read – shown in the window and log."},
+    "conn.ble_err": {"cs": "BLE chyba: {err}", "sk": "BLE chyba: {err}",
+                     "en": "BLE error: {err}"},
+    "conn.ble_gatt": {"cs": "BLE služby zařízení", "sk": "BLE služby zariadenia",
+                      "en": "Device BLE services"},
+    "conn.ble_gatt_hint": {
+        "cs": "Výpis BLE služeb zařízení – slouží k diagnostice (UUID "
+              "charakteristik „write“ a „notify“).",
+        "sk": "Výpis BLE služieb zariadenia – slúži na diagnostiku (UUID "
+              "charakteristík „write“ a „notify“).",
+        "en": "The device's BLE services – for diagnostics (the “write” and "
+              "“notify” characteristic UUIDs)."},
+    "conn.ble_close": {"cs": "Zavřít", "sk": "Zavrieť", "en": "Close"},
+    "conn.ble_rescan": {"cs": "Nové hledání", "sk": "Nové hľadanie",
+                        "en": "New scan"},
+    "conn.ble_noname": {"cs": "(bez názvu)", "sk": "(bez názvu)",
+                        "en": "(no name)"},
+    "conn.ble_services": {"cs": "služby", "sk": "služby", "en": "services"},
+    "conn.ble_gatt_btn": {"cs": "Zobrazit BLE služby (GATT)",
+                          "sk": "Zobraziť BLE služby (GATT)",
+                          "en": "Show BLE services (GATT)"},
+    "conn.ble_copy_list": {"cs": "Kopírovat seznam",
+                           "sk": "Kopírovať zoznam", "en": "Copy list"},
+    "conn.ble_list_copied": {"cs": "Seznam zařízení zkopírován do schránky.",
+                             "sk": "Zoznam zariadení skopírovaný do schránky.",
+                             "en": "Device list copied to clipboard."},
+    "conn.ble_read_btn": {"cs": "Načíst z rádia (BLE)",
+                          "sk": "Načítať z rádia (BLE)",
+                          "en": "Read from radio (BLE)"},
+    "conn.ble_reading_mem": {"cs": "Čtu paměti z rádia přes BLE…",
+                             "sk": "Čítam pamäte z rádia cez BLE…",
+                             "en": "Reading memories from radio over BLE…"},
+    "conn.ble_writing": {"cs": "Zapisuji do rádia přes BLE…",
+                         "sk": "Zapisujem do rádia cez BLE…",
+                         "en": "Writing to radio over BLE…"},
+    "conn.ble_no_driver": {"cs": "Ovladač UV-K10 Pro se nepodařilo načíst.",
+                           "sk": "Ovládač UV-K10 Pro sa nepodarilo načítať.",
+                           "en": "Could not load the UV-K10 Pro driver."},
     "conn.read_running": {"cs": "Čtu z rádia… ({dev})",
                           "sk": "Čítam z rádia… ({dev})",
                           "en": "Reading from radio… ({dev})"},
@@ -369,6 +634,10 @@ STRINGS: dict[str, dict[str, str]] = {
                        "en": "First pick a radio model or use auto-identify."},
     # ---- čtení/zápis z rádia v sekci Paměti ----
     "common.yes": {"cs": "Ano", "sk": "Áno", "en": "Yes"},
+    "common.no": {"cs": "Ne", "sk": "Nie", "en": "No"},
+    "common.dont_warn": {"cs": "Příště neupozorňovat",
+                         "sk": "Nabudúce neupozorňovať",
+                         "en": "Don't warn again"},
     "rw.read": {"cs": "Načíst z rádia", "sk": "Načítať z rádia",
                 "en": "Read from radio"},
     "rw.write": {"cs": "Zapsat do rádia", "sk": "Zapísať do rádia",
@@ -529,6 +798,37 @@ STRINGS: dict[str, dict[str, str]] = {
         "cs": "Licence: GNU GPL v3 – viz soubor COPYING.",
         "sk": "Licencia: GNU GPL v3 – pozri súbor COPYING.",
         "en": "License: GNU GPL v3 – see the COPYING file."},
+    "about.log": {"cs": "Log / diagnostika",
+                  "sk": "Log / diagnostika",
+                  "en": "Log / diagnostics"},
+    "about.log_hint": {
+        "cs": "Záznam běhu a informace o systému pro řešení problémů "
+              "(neobsahuje osobní údaje). Zkopírujte do schránky nebo uložte "
+              "do souboru a pošlete.",
+        "sk": "Záznam behu a informácie o systéme pre riešenie problémov "
+              "(neobsahuje osobné údaje). Skopírujte alebo uložte do súboru "
+              "a pošlite.",
+        "en": "Run log and system info for troubleshooting (no personal data). "
+              "Copy to clipboard or save to a file and send it."},
+    "about.log_save": {"cs": "Uložit do souboru…",
+                       "sk": "Uložiť do súboru…", "en": "Save to file…"},
+    "about.log_show": {"cs": "Zobrazit", "sk": "Zobraziť", "en": "Show"},
+    "about.log_hide": {"cs": "Skrýt", "sk": "Skryť", "en": "Hide"},
+    "about.log_saved": {"cs": "Log uložen do {file}.",
+                        "sk": "Log uložený do {file}.",
+                        "en": "Log saved to {file}."},
+    "about.log_save_err": {"cs": "Uložení logu selhalo: {err}",
+                           "sk": "Uloženie logu zlyhalo: {err}",
+                           "en": "Saving the log failed: {err}"},
+    "about.log_copy": {"cs": "Kopírovat", "sk": "Kopírovať", "en": "Copy"},
+    "about.log_refresh": {"cs": "Obnovit", "sk": "Obnoviť", "en": "Refresh"},
+    "about.log_clear": {"cs": "Vymazat", "sk": "Vymazať", "en": "Clear"},
+    "about.log_debug": {"cs": "Podrobný log (ladění komunikace)",
+                        "sk": "Podrobný log (ladenie komunikácie)",
+                        "en": "Verbose log (debug communication)"},
+    "about.log_copied": {"cs": "Log zkopírován do schránky ({n} řádků)",
+                         "sk": "Log skopírovaný do schránky ({n} riadkov)",
+                         "en": "Log copied to clipboard ({n} lines)"},
     "about.check_update": {"cs": "Zkontrolovat aktualizace",
                            "sk": "Skontrolovať aktualizácie",
                            "en": "Check for updates"},
@@ -592,7 +892,26 @@ STRINGS: dict[str, dict[str, str]] = {
 }
 
 
-_current = {"lang": DEFAULT_LANG}
+_current = {"lang": DEFAULT_LANG, "pref": "auto"}
+
+
+def detect_system_lang() -> str:
+    """Odhadne jazyk podle systémového nastavení (cs/sk, jinak en)."""
+    loc = ""
+    try:
+        import locale
+        loc = (locale.getlocale()[0] or "")
+    except Exception:
+        loc = ""
+    if not loc:
+        loc = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES")
+               or os.environ.get("LANG") or "")
+    loc = loc.lower()
+    if loc.startswith("cs") or "czech" in loc:
+        return "cs"
+    if loc.startswith("sk") or "slovak" in loc:
+        return "sk"
+    return "en"
 
 
 def _config_path() -> str | None:
@@ -604,30 +923,46 @@ def _config_path() -> str | None:
 
 
 def load_saved_lang() -> None:
+    """Načte uloženou volbu. Bez souboru = automaticky podle systému."""
+    code = "auto"
     path = _config_path()
     if path and os.path.exists(path):
         try:
             with open(path, "r", encoding="utf-8") as f:
                 code = f.read().strip()
-            if code in LANGS:
-                _current["lang"] = code
         except Exception:
-            pass
+            code = "auto"
+    if code in LANGS:
+        _current["pref"] = code
+        _current["lang"] = code
+    else:
+        _current["pref"] = "auto"
+        _current["lang"] = detect_system_lang()
 
 
 def get_lang() -> str:
     return _current["lang"]
 
 
+def get_lang_pref() -> str:
+    """Uložená volba: 'auto' nebo konkrétní kód jazyka."""
+    return _current.get("pref", "auto")
+
+
 def set_lang(code: str) -> None:
-    if code not in LANGS:
+    if code == "auto":
+        _current["pref"] = "auto"
+        _current["lang"] = detect_system_lang()
+    elif code in LANGS:
+        _current["pref"] = code
+        _current["lang"] = code
+    else:
         return
-    _current["lang"] = code
     path = _config_path()
     if path:
         try:
             with open(path, "w", encoding="utf-8") as f:
-                f.write(code)
+                f.write(_current["pref"])
         except Exception:
             pass
 

@@ -1,0 +1,399 @@
+# KREEKET - BLE průzkum radiostanic (volitelné, vyžaduje knihovnu bleak)
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Bezdrátové hledání radiostanic přes Bluetooth Low Energy.
+
+Zatím jen **průzkum**: sken okolních BLE zařízení a výpis jejich GATT tabulky
+(služby + charakteristiky). Z těch UUID (charakteristiky s vlastností ``write``
+a ``notify``) se postaví BLE „roura" pro ovladač – rámce jsou stejné jako po
+USB. Vyžaduje ``bleak`` (``pip install bleak``); když chybí, ``available()``
+vrátí False a GUI nabídne instalaci.
+
+Výsledky se zároveň logují (modul ``applog``), takže je lze zkopírovat ze
+sekce „O programu" a poslat.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+from typing import Optional
+
+LOG = logging.getLogger("chirp.okui.ble")
+
+# Názvy, které nejspíš patří rádiu (malými písmeny, hledá se podřetězec).
+# Pozn.: BLE modul Quanshengů se umí hlásit i obecně (např. „K8_001"),
+# proto bereme i k5–k10 varianty – rozhoduje stejně MAC a GATT služby.
+LIKELY = ("uv-k10", "uvk10", "k10", "quansheng", "uv-k", "uvk",
+          "k5", "k6", "k8", "k9")
+
+# Nordic UART Service (NUS) – „sériová linka přes BLE", kterou tyhle rádia
+# používají. RX = kam zapisujeme do rádia, TX = odkud přijímáme (notifikace).
+NUS_SERVICE = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
+NUS_RX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"   # write (do rádia)
+NUS_TX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"   # notify (z rádia)
+
+# Čitelné názvy běžných BLE služeb (16bitové i známé 128bitové) – „co to je".
+KNOWN_SERVICES = {
+    "1800": "Generic Access", "1801": "Generic Attribute",
+    "180a": "Device Information", "180f": "Battery",
+    "1812": "HID", "fe59": "Nordic DFU", "fd6f": "Exposure Notification",
+    "ff12": "Vendor UART (ff12)", "fff0": "Vendor UART (fff0)",
+    NUS_SERVICE: "Nordic UART (sériová linka)",
+    "5833ff01-9b8b-5191-6142-22a4536ef123": "Vendor UART (Quansheng?)",
+}
+
+# Hrubá OUI → výrobce mapa běžných BLE/rádiových čipů. Nespolehlivé u náhodných
+# (privacy) adres, ale u veřejných adres napoví „co to je".
+OUI_VENDORS = {
+    "espressif": ("0CB815", "240AC4", "A4CF12", "7C9EBD", "3C6105", "CCDBA7",
+                  "8CAAB5", "E89F6D", "483FDA", "DCDA0C", "A848FA"),
+    "Telink": ("A4C138", "D8A98B", "88C255", "C119BA"),
+    "Nordic": ("F4B3B1", "C03E0F", "D9C9EF"),
+    "Realtek": ("00E04C", "525400"),
+    "Texas Instruments": ("00124B", "544A16", "9C65F9", "A0E6F8"),
+    "Beken": ("C8C9A3",),
+}
+
+
+def oui_vendor(address: str) -> str:
+    """Výrobce podle prvních 3 bajtů MAC (OUI). Prázdné, když neznámý."""
+    if not address or ":" not in address:
+        return ""
+    oui = address.replace(":", "").upper()[:6]
+    for vendor, prefixes in OUI_VENDORS.items():
+        if oui in prefixes:
+            return "Espressif" if vendor == "espressif" else vendor
+    return ""
+
+
+def service_names(uuids) -> list[str]:
+    """Čitelné názvy pro seznam UUID služeb (neznámé vrátí zkráceně)."""
+    out = []
+    for u in uuids or []:
+        key = str(u).lower()
+        short = key[4:8] if key.startswith("0000") else key
+        name = KNOWN_SERVICES.get(key) or KNOWN_SERVICES.get(short)
+        out.append(name or (short if len(short) <= 8 else key))
+    return out
+
+
+def format_devices(devs) -> str:
+    """Čitelný textový výpis nalezených zařízení (ke zkopírování a poslání)."""
+    lines = [f"BLE sken – nalezeno {len(devs)} zařízení:"]
+    for d in devs:
+        mark = " ★" if d.get("likely") else ""
+        rssi = f"{d['rssi']} dBm" if d.get("rssi") is not None else "?"
+        lines.append(f"  {d.get('name') or '(bez názvu)'}{mark}")
+        lines.append(f"      MAC: {d.get('address')}   RSSI: {rssi}"
+                     + (f"   výrobce: {d['vendor']}" if d.get("vendor") else ""))
+        svc = d.get("services_named") or []
+        lines.append(f"      služby: {', '.join(svc) if svc else '—'}")
+    return "\n".join(lines)
+
+
+def available() -> bool:
+    """True, pokud je k dispozici knihovna bleak."""
+    try:
+        import bleak  # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
+async def _scan(seconds: float) -> list[dict]:
+    from bleak import BleakScanner
+    seen: dict[str, tuple] = {}
+
+    def cb(dev, adv):
+        seen[dev.address] = (dev, adv)
+
+    async with BleakScanner(cb):
+        await asyncio.sleep(seconds)
+
+    out: list[dict] = []
+    for addr, (dev, adv) in seen.items():
+        name = dev.name or (getattr(adv, "local_name", None)) or ""
+        rssi = getattr(adv, "rssi", None)
+        uuids = list(adv.service_uuids) if (adv and adv.service_uuids) else []
+        uuids_low = [str(u).lower() for u in uuids]
+        has_nus = NUS_SERVICE in uuids_low
+        # pravděpodobné rádio: shoda názvu NEBO sériová služba NEBO velmi
+        # silný signál (rádio je u uživatele → bývá nejblíž)
+        likely = (any(k in name.lower() for k in LIKELY) or has_nus
+                  or (rssi is not None and rssi >= -55))
+        out.append({
+            "name": name, "address": addr, "rssi": rssi, "uuids": uuids,
+            "services_named": service_names(uuids),
+            "vendor": oui_vendor(addr), "has_nus": has_nus, "likely": likely})
+    # nejdřív pravděpodobná rádia, pak podle síly signálu (nejsilnější nahoře)
+    out.sort(key=lambda r: (not r["likely"],
+                            -(r["rssi"] if r["rssi"] is not None else -999)))
+    return out
+
+
+def scan(seconds: float = 10.0) -> list[dict]:
+    """Proskenuje okolí a vrátí seznam zařízení (a zaloguje je)."""
+    devs = asyncio.run(_scan(seconds))
+    LOG.info("BLE sken: nalezeno %d zařízení", len(devs))
+    for d in devs:
+        LOG.info("  %s  %s  RSSI=%s%s  služby=%s",
+                 d["name"], d["address"], d["rssi"],
+                 "  (možná rádio)" if d["likely"] else "",
+                 ",".join(d["uuids"]) or "-")
+    return devs
+
+
+async def _dump(address: str) -> str:
+    from bleak import BleakClient
+    lines: list[str] = []
+    async with BleakClient(address, timeout=20.0) as client:
+        lines.append(f"GATT {address}  (připojeno={client.is_connected})")
+        for s in client.services:
+            lines.append(f"Služba {s.uuid}  ({s.description})")
+            for ch in s.characteristics:
+                props = ",".join(ch.properties)
+                lines.append(f"  char {ch.uuid}  [{props}]  ({ch.description})")
+                for d in ch.descriptors:
+                    lines.append(f"      desc {d.uuid}")
+    return "\n".join(lines)
+
+
+def dump_gatt(address: str) -> str:
+    """Připojí se k zařízení a vrátí jeho GATT tabulku (a zaloguje ji)."""
+    text = asyncio.run(_dump(address))
+    LOG.info("BLE GATT %s:\n%s", address, text)
+    return text
+
+
+# systémové služby, které nenesou datovou linku (sdíleno s BlePipe)
+_SKIP_SVC = ("00001800", "00001801", "0000180a", "0000fe59",
+             "00001530-1212-efde")
+
+
+async def _serial_pairs(address):
+    from bleak import BleakClient
+    found = []
+    async with BleakClient(address, timeout=20.0) as client:
+        for s in client.services:
+            su = str(s.uuid).lower()
+            if any(su.startswith(p) for p in _SKIP_SVC):
+                continue
+            w = n = None
+            has_read = False
+            for ch in s.characteristics:
+                props = set(ch.properties)
+                if w is None and (props & {"write", "write-without-response"}):
+                    w = ch.uuid
+                if n is None and "notify" in props:
+                    n = ch.uuid
+                if "read" in props:
+                    has_read = True
+            if w and n:
+                # priorita: Nordic UART → služba s read+write+notify → ostatní
+                prio = 0 if su == NUS_SERVICE else (1 if has_read else 2)
+                found.append((prio, w, n, su))
+    found.sort(key=lambda x: x[0])
+    return [(w, n, su) for _, w, n, su in found]
+
+
+def serial_pairs(address: str):
+    """Seřazené kandidátské dvojice (rx_write, tx_notify, služba) pro sériovou
+    linku přes BLE – zkoušejí se v tomto pořadí, dokud ovladač nenaváže spojení.
+    """
+    pairs = asyncio.run(_serial_pairs(address))
+    LOG.info("BLE kandidátské linky na %s: %s", address,
+             ", ".join("%s (write %s / notify %s)" % (su, w, n)
+                       for w, n, su in pairs) or "žádné")
+    return pairs
+
+
+class BlePipe:
+    """Synchronní „roura" nad BLE Nordic UART, s rozhraním jako serial.Serial.
+
+    Ovladače CHIRP volají ``write``/``read``/``timeout``/``reset_input_buffer``
+    synchronně. BLE je ale asynchronní (bleak), proto si držíme vlastní
+    asyncio smyčku na vlákně a mezi vlákny přemosťujeme. Zápis jde na RX
+    charakteristiku (po částech dle MTU), příjem chodí notifikacemi z TX do
+    bufferu, odkud ``read`` odebírá.
+    """
+
+    def __init__(self, address, rx_uuid=None, tx_uuid=None,
+                 connect_timeout=20.0):
+        import threading
+        self._address = address
+        self._rx_uuid = rx_uuid
+        self._tx_uuid = tx_uuid
+        self._write_no_resp = True
+        self._pairs = []
+        self.timeout = 0.2
+        self.write_timeout = 5.0
+        self._buf = bytearray()
+        self._lock = threading.Lock()
+        self._client = None
+        self._loop = asyncio.new_event_loop()
+        self._thr = threading.Thread(target=self._run_loop, daemon=True)
+        self._thr.start()
+        self._call(self._aconnect(connect_timeout), timeout=connect_timeout + 5)
+
+    # --- smyčka na vlákně ---
+    def _run_loop(self):
+        asyncio.set_event_loop(self._loop)
+        self._loop.run_forever()
+
+    def _call(self, coro, timeout=25):
+        return asyncio.run_coroutine_threadsafe(coro, self._loop).result(timeout)
+
+    # systémové služby, které nenesou datovou linku
+    _SKIP_SVC = _SKIP_SVC
+
+    async def _aconnect(self, connect_timeout):
+        from bleak import BleakClient
+        self._client = BleakClient(self._address, timeout=connect_timeout)
+        await self._client.connect()
+        # vyjednej skutečné MTU – jinak bleak hlásí 23 a zbytečně dělí rámce
+        # na kusy po 20 B; rádio pak na půlený CONN rámec neodpoví
+        try:
+            if hasattr(self._client, "_acquire_mtu"):
+                await self._client._acquire_mtu()
+        except Exception as exc:
+            LOG.debug("BLE MTU: %s", exc)
+        # seznam kandidátských linek (write+notify)
+        self._pairs = self._collect_pairs()
+        if not (self._rx_uuid and self._tx_uuid):     # bez explicitní linky
+            if self._pairs:
+                self._rx_uuid, self._tx_uuid = self._pairs[0][0], \
+                    self._pairs[0][1]
+        if not (self._rx_uuid and self._tx_uuid):
+            raise RuntimeError(
+                "Na zařízení nebyla nalezena dvojice charakteristik "
+                "write+notify (sériová linka přes BLE).")
+        await self._astart(self._rx_uuid, self._tx_uuid)
+
+    def _collect_pairs(self):
+        """Seřazené kandidátské linky (rx_write, tx_notify, služba):
+        Nordic UART → služba s read+write+notify → ostatní write+notify."""
+        found = []
+        for s in self._client.services:
+            su = str(s.uuid).lower()
+            if any(su.startswith(p) for p in self._SKIP_SVC):
+                continue
+            w = n = None
+            has_read = False
+            for ch in s.characteristics:
+                props = set(ch.properties)
+                if w is None and (props & {"write", "write-without-response"}):
+                    w = ch.uuid
+                if n is None and "notify" in props:
+                    n = ch.uuid
+                if "read" in props:
+                    has_read = True
+            if w and n:
+                prio = 0 if su == NUS_SERVICE else (1 if has_read else 2)
+                found.append((prio, w, n, su))
+        found.sort(key=lambda x: x[0])
+        return [(w, n, su) for _, w, n, su in found]
+
+    def candidate_pairs(self):
+        """Kandidátské linky zjištěné při připojení (bez reconnectu)."""
+        return list(self._pairs)
+
+    async def _astart(self, rx, tx):
+        """Aktivuje danou linku: režim zápisu + notifikace z TX."""
+        self._rx_uuid, self._tx_uuid = rx, tx
+        self._write_no_resp = True
+        try:
+            ch = self._client.services.get_characteristic(rx)
+            if ch is not None:
+                self._write_no_resp = "write-without-response" in ch.properties
+        except Exception:
+            pass
+        with self._lock:
+            self._buf.clear()
+        await self._client.start_notify(tx, self._on_notify)
+        LOG.info("BLE linka na %s: RX=%s TX=%s, MTU=%s, zápis bez odpovědi=%s",
+                 self._address, rx, tx,
+                 getattr(self._client, "mtu_size", "?"), self._write_no_resp)
+
+    def use_pair(self, rx, tx):
+        """Přepne na jinou dvojici charakteristik bez odpojení."""
+        self._call(self._ause_pair(rx, tx), timeout=15)
+
+    async def _ause_pair(self, rx, tx):
+        try:
+            if self._tx_uuid:
+                await self._client.stop_notify(self._tx_uuid)
+        except Exception:
+            pass
+        await self._astart(rx, tx)
+
+    def _on_notify(self, _sender, data):
+        with self._lock:
+            self._buf += bytes(data)
+
+    # --- rozhraní jako serial.Serial ---
+    def log(self, *a, **k):
+        pass
+
+    def reset_input_buffer(self):
+        with self._lock:
+            self._buf.clear()
+
+    def reset_output_buffer(self):
+        pass
+
+    @property
+    def in_waiting(self):
+        with self._lock:
+            return len(self._buf)
+
+    def read(self, n=1):
+        import time
+        deadline = time.monotonic() + (self.timeout or 0)
+        while True:
+            with self._lock:
+                if len(self._buf) >= n:        # máme dost – vrať přesně n
+                    chunk = bytes(self._buf[:n])
+                    del self._buf[:n]
+                    return chunk
+            if time.monotonic() >= deadline:   # timeout – vrať, co je
+                with self._lock:
+                    chunk = bytes(self._buf[:n])
+                    del self._buf[:n]
+                    return chunk
+            time.sleep(0.002)
+
+    def write(self, data):
+        self._call(self._awrite(bytes(data)),
+                   timeout=(self.write_timeout or 5) + 2)
+        return len(data)
+
+    async def _awrite(self, data):
+        # Rámce rádia posíláme VCELKU v jednom GATT zápisu. BlueZ reálně
+        # vyjednal MTU 247 (i když bleak hlásí 23) a dlouhý zápis zvládne
+        # sám; dělení na 20 B by rádio rozhodilo (CONN by nedostalo celý).
+        try:
+            size = max(int(getattr(self._client, "mtu_size", 0)) - 3, 244)
+        except Exception:
+            size = 244
+        resp = not self._write_no_resp
+        for i in range(0, len(data), size):
+            await self._client.write_gatt_char(
+                self._rx_uuid, data[i:i + size], response=resp)
+
+    def close(self):
+        try:
+            if self._client is not None:
+                self._call(self._adisconnect(), timeout=10)
+        except Exception as exc:
+            LOG.debug("BLE close: %s", exc)
+        finally:
+            try:
+                self._loop.call_soon_threadsafe(self._loop.stop)
+            except Exception:
+                pass
+
+    async def _adisconnect(self):
+        try:
+            await self._client.stop_notify(self._tx_uuid)
+        except Exception:
+            pass
+        await self._client.disconnect()

@@ -19,9 +19,9 @@ from dataclasses import replace
 
 from PySide6.QtCore import (Qt, QAbstractTableModel, QModelIndex, QObject,
                             QRunnable, QThreadPool, Signal, QItemSelectionModel,
-                            QSize, QPointF)
+                            QSize, QPointF, QRectF, QTimer)
 from PySide6.QtGui import (QAction, QBrush, QColor, QFont, QIcon, QPixmap,
-                           QPainter, QPen, QPolygonF)
+                           QPainter, QPen, QPolygonF, QKeySequence)
 from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
                                QHBoxLayout, QLabel, QPushButton, QToolButton,
                                QMenu, QListWidget, QListWidgetItem, QTableView,
@@ -30,14 +30,125 @@ from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
                                QFileDialog, QStatusBar, QFrame, QSizePolicy,
                                QGridLayout, QScrollArea, QSpinBox, QMessageBox,
                                QDialog, QFormLayout, QDialogButtonBox,
-                               QCompleter)
+                               QCompleter, QProgressBar, QPlainTextEdit,
+                               QDoubleSpinBox)
 
 from chirp.okui import (APP_NAME, APP_VERSION, backend, presets, repeaters,
                         updater, i18n)
 from chirp.okui import theme as T
 from chirp.okui.i18n import t
+from chirp import chirp_common
 
-NAV_KANALY, NAV_TEMP, NAV_RADIA, NAV_SETTINGS, NAV_ABOUT = range(5)
+# Standardní CTCSS tóny (Hz) – CTCSS je pevná sada, ne libovolná hodnota.
+# "" = bez tónu; zbytek jako "88.5", "100" (stejný formát jako v tabulce).
+CTCSS_OPTS = [""] + [f"{tn:g}" for tn in chirp_common.TONES]
+
+# Překlad popisků per-kanálových „extra" voleb ovladače do češtiny. Hodnoty
+# v comboboxech zůstávají anglicky (ovladač je páruje podle textu, stejně
+# jako u nastavení rádia). Neznámý popisek se nechá v originále.
+EXTRA_TR = {
+    "Busy channel lockout": "Blokace obsazeného kanálu",
+    "Reverse": "Reverz (prohozené RX/TX)",
+    "PTT-ID": "PTT-ID (vyslat ID při PTT)",
+    "Scrambler": "Skrambler",
+    "Signaling decode": "Dekódování signalizace",
+    "Signaling system": "Systém signalizace",
+    "Tuning step": "Ladicí krok",
+    "Squelch": "Squelch",
+    "APRS beacon on PTT": "APRS maják na PTT",
+    "APRS TX channel": "APRS TX kanál",
+    "APRS RX (decode beacons)": "APRS RX (dekódovat majáky)",
+    "Scan list membership": "Zařazení do scan-listu",
+}
+
+
+def extra_label(en: str) -> str:
+    return EXTRA_TR.get(en, en)
+
+
+# Krátké hlavičky extra sloupců v tabulce (plný popisek je v tooltipu).
+EXTRA_COL_SHORT = {
+    "busy": "Busy", "reverse": "Reverz", "pttid": "PTT-ID",
+    "encrypt": "Skramb.", "dtmf_decode_flag": "Dek.sig.",
+    "signal": "Signal.", "step": "Krok", "sq": "SQ",
+    "aprs_ptt": "APRS PTT", "aprs_tx_channel": "APRS TX",
+    "aprs_rx_switch": "APRS RX", "scanlist": "Scan-list",
+}
+
+
+def extra_col_short(name: str) -> str:
+    return EXTRA_COL_SHORT.get(name, name)
+
+# Pořadí položek levého menu: Paměti, Rádio (nastavení stanice),
+# Dočasný seznam, Nastavení (vč. připojení k rádiu), O programu.
+(NAV_KANALY, NAV_RADIO_CFG, NAV_TEMP, NAV_SETTINGS, NAV_ABOUT) = range(5)
+
+
+# --- jednoduché uložení příznaků (bool) do konfigurace, jako chirpok_beta ---
+def _flag_path(name):
+    try:
+        from chirp import platform as chirp_platform
+        return chirp_platform.get_platform().config_file(name)
+    except Exception:
+        return None
+
+
+def get_flag(name, default=True) -> bool:
+    p = _flag_path(name)
+    if p and os.path.exists(p):
+        try:
+            with open(p, "r", encoding="utf-8") as f:
+                return f.read().strip() == "1"
+        except Exception:
+            return default
+    return default
+
+
+def set_flag(name, value) -> None:
+    p = _flag_path(name)
+    if p:
+        try:
+            with open(p, "w", encoding="utf-8") as f:
+                f.write("1" if value else "0")
+        except Exception:
+            pass
+
+
+def get_cfg(name, default="") -> str:
+    """Načte textovou konfigurační hodnotu (uloženou jako soubor)."""
+    p = _flag_path(name)
+    if p and os.path.exists(p):
+        try:
+            with open(p, "r", encoding="utf-8") as f:
+                return f.read().strip()
+        except Exception:
+            return default
+    return default
+
+
+def set_cfg(name, value) -> None:
+    """Uloží textovou konfigurační hodnotu."""
+    p = _flag_path(name)
+    if p:
+        try:
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(str(value or "").strip())
+        except Exception:
+            pass
+
+
+CFG_CONFIRM_RW = "chirpok_confirm_rw"   # ptát se před přepsáním při čtení/zápisu
+CFG_WARN_DELSHIFT = "chirpok_warn_delshift"  # upozornit na posun čísel při mazání
+CFG_DEBUG_LOG = "chirpok_debug_log"     # podrobné (DEBUG) logování komunikace
+CFG_RB_TOKEN = "chirpok_rb_token"       # RepeaterBook API token (per-user)
+CFG_RB_CONTACT = "chirpok_rb_contact"   # kontaktní e-mail do User-Agent (volí uživatel)
+# poslední použité spojení s rádiem (pamatuje se přes restart)
+CFG_CONN_IDENT = "chirpok_conn_ident"
+CFG_CONN_LABEL = "chirpok_conn_label"
+CFG_CONN_DEVICE = "chirpok_conn_device"
+CFG_CONN_BAUD = "chirpok_conn_baud"
+CFG_CONN_BLE = "chirpok_conn_ble"
+CFG_CONN_IS_BLE = "chirpok_conn_is_ble"   # poslední spojení bylo přes BLE?
 
 _PRESET_GROUP_KEY = {
     "Sdílené VKV/UKV": "presets.group.vhf",
@@ -63,6 +174,7 @@ EDITABLE_COLS = {COL_NAME, COL_RX, COL_DUP, COL_OFF, COL_MODE, COL_TONE,
 COMBO_COLS = {
     COL_DUP: ["", "+", "-", "off"],
     COL_TONE: ["", "Tone", "TSQL"],
+    COL_CTC: CTCSS_OPTS,
 }
 ROW_H = 30
 
@@ -102,6 +214,139 @@ def _glyph_icon(ch, color=None, px=18):
     f.setPixelSize(int(px * 0.82))
     p.setFont(f)
     p.drawText(pm.rect(), Qt.AlignCenter, ch)
+    p.end()
+    return QIcon(pm)
+
+
+def _db_icon(color, px=18):
+    """Válec databáze – metafora trvale uložených pamětí."""
+    pm = QPixmap(px, px)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing, True)
+    pen = QPen(QColor(color), max(1.3, px * 0.075))
+    pen.setJoinStyle(Qt.RoundJoin)
+    pen.setCapStyle(Qt.RoundCap)
+    p.setPen(pen)
+    w = px * 0.56
+    x = (px - w) / 2.0
+    eh = px * 0.22                      # výška elipsy (víčka)
+    top = px * 0.14
+    bot = px * 0.86
+    body_h = bot - top - eh
+    ymid = top + eh / 2.0
+    p.drawEllipse(QRectF(x, top, w, eh))                       # horní víčko
+    p.drawLine(QPointF(x, ymid), QPointF(x, ymid + body_h))    # levý bok
+    p.drawLine(QPointF(x + w, ymid), QPointF(x + w, ymid + body_h))  # pravý bok
+    p.drawArc(QRectF(x, top + body_h, w, eh), 180 * 16, 180 * 16)    # dno
+    p.drawArc(QRectF(x, top + body_h / 2.0, w, eh),
+              180 * 16, 180 * 16)                              # prostřední pásek
+    p.end()
+    return QIcon(pm)
+
+
+def _clock_icon(color, px=18):
+    """Hodiny – metafora dočasného (přechodného) seznamu."""
+    pm = QPixmap(px, px)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing, True)
+    pen = QPen(QColor(color), max(1.3, px * 0.075))
+    pen.setCapStyle(Qt.RoundCap)
+    pen.setJoinStyle(Qt.RoundJoin)
+    p.setPen(pen)
+    m = px * 0.15
+    p.drawEllipse(QRectF(m, m, px - 2 * m, px - 2 * m))        # ciferník
+    cx, cy = px / 2.0, px / 2.0
+    p.drawLine(QPointF(cx, cy), QPointF(cx, cy - px * 0.24))   # velká ručička
+    p.drawLine(QPointF(cx, cy), QPointF(cx + px * 0.18, cy + px * 0.07))  # malá
+    p.end()
+    return QIcon(pm)
+
+
+def _radio_icon(color, px=18):
+    """Ruční radiostanice (vysílačka) s anténou – sekce Rádio."""
+    pm = QPixmap(px, px)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing, True)
+    # celá ikona o 10 % větší (zvětšení kolem středu)
+    p.translate(px / 2.0, px / 2.0)
+    p.scale(1.10, 1.10)
+    p.translate(-px / 2.0, -px / 2.0)
+    pen = QPen(QColor(color), max(1.3, px * 0.075))
+    pen.setJoinStyle(Qt.RoundJoin)
+    pen.setCapStyle(Qt.RoundCap)
+    p.setPen(pen)
+    bx0, bx1 = px * 0.34, px * 0.68          # tělo
+    by0, by1 = px * 0.36, px * 0.90
+    rad = px * 0.08
+    p.drawRoundedRect(QRectF(bx0, by0, bx1 - bx0, by1 - by0), rad, rad)
+    # anténa – rovná, svisle vzhůru (ruční vysílačky mají rovnou anténu)
+    ax = px * 0.58
+    p.drawLine(QPointF(ax, by0), QPointF(ax, px * 0.10))
+    # displej
+    dpad = px * 0.05
+    p.drawRoundedRect(QRectF(bx0 + dpad, by0 + dpad,
+                             bx1 - bx0 - 2 * dpad, px * 0.14),
+                      px * 0.02, px * 0.02)
+    # reproduktor / tlačítka (dvě krátké čárky)
+    gy = by0 + px * 0.30
+    for k in range(2):
+        y = gy + k * px * 0.12
+        p.drawLine(QPointF(bx0 + dpad * 1.4, y),
+                   QPointF(bx1 - dpad * 1.4, y))
+    p.end()
+    return QIcon(pm)
+
+
+def _gear_icon(color, px=18):
+    """Ozubené kolo – sekce Nastavení."""
+    import math
+    pm = QPixmap(px, px)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing, True)
+    pen = QPen(QColor(color), max(1.3, px * 0.072))
+    pen.setJoinStyle(Qt.RoundJoin)
+    p.setPen(pen)
+    cx = cy = px / 2.0
+    R = px * 0.46          # špička zubu
+    r = px * 0.34          # dno mezery
+    n = 8
+    step = 2 * math.pi / n
+    pts = []
+    for i in range(n):
+        a = i * step - math.pi / 2.0
+        for frac, rad in ((0.10, R), (0.40, R), (0.50, r), (1.00, r)):
+            ang = a + frac * step
+            pts.append(QPointF(cx + rad * math.cos(ang),
+                               cy + rad * math.sin(ang)))
+    p.drawPolygon(QPolygonF(pts))
+    hole = px * 0.14
+    p.drawEllipse(QRectF(cx - hole, cy - hole, 2 * hole, 2 * hole))
+    p.end()
+    return QIcon(pm)
+
+
+def _sliders_icon(color, px=18):
+    """Posuvníky – sekce Nastavení rádia (volby stanice)."""
+    pm = QPixmap(px, px)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing, True)
+    pen = QPen(QColor(color), max(1.3, px * 0.075))
+    pen.setCapStyle(Qt.RoundCap)
+    p.setPen(pen)
+    rows = (px * 0.28, px * 0.5, px * 0.72)   # tři vodorovné linky
+    knobs = (px * 0.68, px * 0.36, px * 0.6)  # pozice jezdce na každé
+    left, right = px * 0.16, px * 0.84
+    kr = px * 0.11
+    for y, kx in zip(rows, knobs):
+        p.drawLine(QPointF(left, y), QPointF(right, y))
+        p.setBrush(QColor(color))
+        p.drawEllipse(QPointF(kx, y), kr, kr)
+        p.setBrush(Qt.NoBrush)
     p.end()
     return QIcon(pm)
 
@@ -243,13 +488,129 @@ def _up_icon(color, px=18):
     return _arrow_icon(color, px, up=True)
 
 
-# ikony položek levého menu (pořadí: Paměti, Dočasný, Radia, Nastavení, O programu)
-NAV_GLYPHS = ["▤", "▦", "◉", "⚙", "ⓘ"]
+# ikony položek levého menu (pořadí: Paměti, Rádio, Dočasný, Nastavení,
+# O programu). První čtyři mají vlastní vektorové ikony
+# (_db_icon, _radio_icon, _clock_icon, _gear_icon); jen „O programu" je glyf
+# ⓘ – první glyfy zde se už nepoužívají.
+NAV_GLYPHS = ["▤", "◉", "▦", "⚙", "ⓘ"]
 
 
 # ======================= stylesheet (QSS z palety) =======================
 
+# --- překlad popisků „Nastavení rádia" do češtiny (fallback = originál) ---
+# (zatím UV-K10 Pro; později lze přesunout do i18n pro víc jazyků)
+RCFG_TR = {
+    # skupiny
+    "Basic": "Základní", "Display": "Displej", "Side keys": "Boční klávesy",
+    "Radio": "Rádio", "DTMF": "DTMF", "5-Tone": "5tónová volba",
+    "APRS": "APRS", "Broadcast": "Rozhlasový přijímač",
+    "APRS messages": "APRS zprávy", "DTMF contacts": "DTMF kontakty",
+    "5-tone contacts": "5tónové kontakty", "Scan lists": "Seznamy skenování",
+    # Základní
+    "Main (TX) channel": "Hlavní (vysílací) kanál",
+    "TX time-out": "Časový limit vysílání", "VOX": "VOX",
+    "Mic gain": "Citlivost mikrofonu", "Battery save": "Úspora baterie",
+    "Dual watch": "Dvojitý příjem (Dual watch)",
+    "Scan resume": "Obnovení skenování", "Key lock": "Zámek klávesnice",
+    "Auto keypad lock": "Automatický zámek klávesnice",
+    "Key beep": "Pípání kláves", "Roger tone": "Tón konce vysílání (Roger)",
+    "Repeater tail elimination": "Potlačení ocasu převaděče (RTE)",
+    "Squelch tail elimination": "Potlačení ocasu squelche (STE)",
+    "Talk permit tone": "Tón povolení vysílání", "Alarm mode": "Režim alarmu",
+    "VFO (frequency) mode allowed": "Povolit režim VFO (frekvence)",
+    # Displej
+    "Channel display": "Zobrazení kanálu", "Power-on display": "Úvodní obrazovka",
+    "Backlight time": "Čas podsvícení", "Backlight on TX/RX": "Podsvícení při TX/RX",
+    "S-meter bar": "S-metr", "Screen reset time (s)": "Čas návratu obrazovky (s)",
+    "Menu language": "Jazyk menu", "Red brightness": "Jas – červená",
+    "Green brightness": "Jas – zelená", "Blue brightness": "Jas – modrá",
+    "Welcome line 1": "Uvítací řádek 1", "Welcome line 2": "Uvítací řádek 2",
+    # Boční klávesy
+    "Side key 1 short": "Boční klávesa 1 – krátce",
+    "Side key 1 long": "Boční klávesa 1 – dlouze",
+    "Side key 2 short": "Boční klávesa 2 – krátce",
+    "Side key 2 long": "Boční klávesa 2 – dlouze",
+    "Side key 3 short": "Boční klávesa 3 – krátce",
+    "Side key 3 long": "Boční klávesa 3 – dlouze",
+    # Rádio
+    "Bluetooth": "Bluetooth", "GPS": "GPS",
+    "Broadcast RX mode": "Režim rozhlasového příjmu",
+    "FM broadcast range": "Rozsah FM rozhlasu", "CW pitch (Hz)": "Výška tónu CW (Hz)",
+    "NOAA auto search": "Automatické hledání NOAA", "NOAA squelch": "Squelch NOAA",
+    "Time zone": "Časové pásmo", "Remote kill allowed": "Povolit dálkové vypnutí",
+    "Bluetooth name": "Název Bluetooth", "Device name": "Název zařízení",
+    # DTMF / 5-Tone (sdílené i vlastní)
+    "Own DTMF ID": "Vlastní DTMF ID", "PTT-ID BOT code": "PTT-ID kód na začátku (BOT)",
+    "PTT-ID EOT code": "PTT-ID kód na konci (EOT)", "Separator code": "Oddělovací kód",
+    "Group code": "Skupinový kód", "DTMF side tone": "Odposlech DTMF",
+    "Decode response": "Odezva při dekódování",
+    "Frequency-match time-out": "Časový limit shody frekvence",
+    "Auto-reset time (s)": "Čas automatického resetu (s)",
+    "* / # code duration (ms)": "Délka kódu * / # (ms)",
+    "Pre-load time (ms)": "Čas předběhu (ms)",
+    "First-code duration (ms)": "Délka prvního kódu (ms)",
+    "Code duration (ms)": "Délka kódu (ms)",
+    "Inter-digit gap (ms)": "Mezera mezi číslicemi (ms)",
+    "Kill (stun) code": "Kód vypnutí (stun)", "Revive code": "Kód oživení",
+    "Own 5-tone ID": "Vlastní 5tónové ID", "BOT code": "Kód na začátku (BOT)",
+    "EOT code": "Kód na konci (EOT)", "Standard": "Standard",
+    "Repeat tone": "Opakovací tón", "Tone duration (ms)": "Délka tónu (ms)",
+    "Inter-tone gap (ms)": "Mezera mezi tóny (ms)",
+    # APRS
+    "Own callsign": "Vlastní značka", "Own SSID": "Vlastní SSID",
+    "Destination (tocall)": "Cíl (tocall)", "Target SSID": "Cílové SSID",
+    "Digipeater path": "Cesta přes digipeatery", "Beacon comment": "Komentář majáku",
+    "Symbol index": "Index symbolu", "Beacon interval": "Interval majáku",
+    "Timed TX period (s)": "Perioda časovaného vysílání (s)",
+    "Position source": "Zdroj polohy", "Fixed latitude (deg)": "Pevná zem. šířka (°)",
+    "Latitude N/S": "Šířka S/J", "Fixed longitude (deg)": "Pevná zem. délka (°)",
+    "Longitude E/W": "Délka V/Z", "Fixed altitude": "Pevná nadm. výška",
+    "TX power": "Vysílací výkon", "Bandwidth": "Šířka pásma",
+    "TX sub-tone type": "Typ podtónu při TX", "Pre-carrier time (ms)": "Čas náběhu nosné (ms)",
+    "Packet side tone": "Odposlech paketu", "Message ACK": "Potvrzování zpráv (ACK)",
+    "Beacon format": "Formát majáku", "Auto-reply": "Automatická odpověď",
+    "Auto-reply interval (s)": "Interval auto-odpovědi (s)",
+    "Auto-reply text": "Text auto-odpovědi", "RX filter bitmask": "Bitová maska RX filtru",
+    # Rozhlasový přijímač
+    "Broadcast demod": "Demodulace rozhlasu", "FM mode": "Režim FM", "FM step": "Krok FM",
+    "FM AGC (0=auto)": "AGC FM (0=auto)", "LW mode": "Režim DV", "LW step": "Krok DV",
+    "LW bandwidth": "Šířka pásma DV", "MW mode": "Režim SV", "MW step": "Krok SV",
+    "MW bandwidth": "Šířka pásma SV", "SW mode": "Režim KV", "SW AM step": "Krok KV AM",
+    "SW SSB step": "Krok KV SSB", "SW AM bandwidth": "Šířka pásma KV AM",
+    "SW SSB bandwidth": "Šířka pásma KV SSB", "SW AGC (0=auto)": "AGC KV (0=auto)",
+}
+
+_RCFG_RE = [
+    (re.compile(r"^User freq ([0-9A-F]) \(Hz\)$"), r"Uživ. frekvence \1 (Hz)"),
+    (re.compile(r"^APRS TX freq (\d+) \(MHz\)$"), r"APRS TX frekvence \1 (MHz)"),
+    (re.compile(r"^Message (\d+)$"), r"Zpráva \1"),
+    (re.compile(r"^Contact (\d+) name$"), r"Kontakt \1 – jméno"),
+    (re.compile(r"^Contact (\d+) code$"), r"Kontakt \1 – kód"),
+    (re.compile(r"^List (\d+) name$"), r"Seznam \1 – název"),
+    (re.compile(r"^List (\d+) prio1 channel \(0=none\)$"),
+     r"Seznam \1 – priorita 1 (kanál, 0=žádný)"),
+    (re.compile(r"^List (\d+) prio2 channel \(0=none\)$"),
+     r"Seznam \1 – priorita 2 (kanál, 0=žádný)"),
+]
+
+
+def rcfg_tr(s: str) -> str:
+    """Český popisek nastavení rádia; fallback = originál (angličtina)."""
+    if s in RCFG_TR:
+        return RCFG_TR[s]
+    for rx, repl in _RCFG_RE:
+        if rx.match(s):
+            return rx.sub(repl, s)
+    return s
+
+
 def qss() -> str:
+    def _rgba(h, a):
+        h = h.lstrip("#")
+        r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+        return f"rgba({r}, {g}, {b}, {a})"
+    read_bg, read_bg_h = _rgba(T.OK, 0.13), _rgba(T.OK, 0.22)
+    write_bg, write_bg_h = _rgba(T.ERROR, 0.12), _rgba(T.ERROR, 0.20)
     return f"""
     QWidget {{ background: {T.BG}; color: {T.TEXT};
                font-size: 13px; }}
@@ -295,6 +656,16 @@ def qss() -> str:
     QListWidget#list::item {{ padding: 7px 12px; color: {T.TEXT}; }}
     QListWidget#list::item:alternate {{ background: {T.LINE_SOFT}; }}
     QListWidget#list::item:hover {{ background: {T.HOVER}; }}
+
+    QListWidget#blelist {{ background: {T.PANEL}; border: 1px solid {T.LINE};
+                           border-radius: {T.RADIUS}px; outline: 0;
+                           padding: 4px; }}
+    QListWidget#blelist::item {{ border-radius: {T.RADIUS}px; }}
+    QListWidget#blelist::item:selected {{ background: {T.ACCENT_BG}; }}
+    QListWidget#blelist::item:hover {{ background: {T.HOVER}; }}
+    QFrame#blecard {{ background: transparent;
+                      border: 1px solid {T.LINE};
+                      border-radius: {T.RADIUS}px; }}
 
     QPushButton {{ background: {T.ELEV}; color: {T.TEXT};
                    border: 1px solid {T.LINE}; border-radius: {T.RADIUS}px;
@@ -355,6 +726,15 @@ def qss() -> str:
         border-radius: {T.RADIUS}px; padding: 5px 10px; margin: 0 2px; }}
     QToolButton#topaction:hover {{ background: {T.HOVER};
         border-color: {T.ACCENT}; }}
+    /* jemný nádech: čtení z rádia = zelená, zápis = červená */
+    QToolButton#topaction[tint="read"] {{ background: {read_bg};
+        border-color: {T.OK}; }}
+    QToolButton#topaction[tint="read"]:hover {{ background: {read_bg_h};
+        border-color: {T.OK}; }}
+    QToolButton#topaction[tint="write"] {{ background: {write_bg};
+        border-color: {T.ERROR}; }}
+    QToolButton#topaction[tint="write"]:hover {{ background: {write_bg_h};
+        border-color: {T.ERROR}; }}
     QToolButton#navtoggle {{ font-size: 16px; padding: 4px 8px; }}
     QToolButton#winctrl, QToolButton#winclose {{ color: {T.DIM};
         padding: 6px 11px; font-size: 13px; }}
@@ -376,6 +756,23 @@ def qss() -> str:
                                    border-radius: 4px; min-height: 24px; }}
     QScrollBar::handle:vertical:hover {{ background: {T.ACCENT}; }}
     QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; }}
+
+    /* ukazatel probíhající komunikace – rostoucí čára podle procent */
+    QProgressBar#commbar {{ background: {T.LINE}; border: 1px solid {T.ACCENT};
+                            border-radius: 7px; }}
+    QProgressBar#commbar::chunk {{ border-radius: 6px; margin: 1px;
+        background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+            stop:0 {T.ACCENT_BG}, stop:0.5 {T.ACCENT}, stop:1 {T.ACCENT}); }}
+    /* neurčitá fáze (handshake): posuvný blok, ne plná výplň */
+    QProgressBar#commbar[busy="true"]::chunk {{ width: 36px; }}
+    QLabel#commbusy {{ color: {T.ACCENT}; font-size: 12px; font-weight: 700; }}
+
+    /* Nastavení rádia – bloky (karty) a jejich hlavičky */
+    QFrame#rcfgcard {{ background: {T.PANEL}; border: 1px solid {T.LINE};
+                       border-radius: {T.RADIUS}px; }}
+    QLabel#rcfghdr {{ font-size: 14px; font-weight: 700; color: {T.ACCENT};
+                      padding-bottom: 2px; }}
+    QLabel#rcfgsub {{ font-weight: 600; color: {T.TEXT}; margin-top: 4px; }}
     """
 
 
@@ -396,7 +793,33 @@ class ChannelModel(QAbstractTableModel):
         self.filter_text = ""          # fulltextový filtr (název/frekvence/pozn.)
         self._sort_col = COL_NUM
         self._sort_desc = False
+        self.show_extra = False           # zobrazit per-kanálové extra sloupce
+        self.extra_cols = self._compute_extra_cols()
         self.visible = self._rebuild_visible()
+
+    def _compute_extra_cols(self):
+        """Metadata extra sloupců z prvního neprázdného kanálu, který je má
+        (všechny kanály daného modelu sdílejí stejnou sadu)."""
+        for c in self.all:
+            ex = getattr(c, "extra", None)
+            if ex:
+                return [dict(e) for e in ex]
+        return []
+
+    def _ncols(self):
+        return len(CH_COLS) + (len(self.extra_cols) if self.show_extra else 0)
+
+    def set_show_extra(self, value):
+        self.beginResetModel()
+        self.show_extra = bool(value)
+        self.endResetModel()
+
+    @staticmethod
+    def _extra_value(c, name):
+        for e in (getattr(c, "extra", None) or []):
+            if e.get("name") == name:
+                return e.get("value")
+        return None
 
     # --- data ---
     def _filtered(self):
@@ -448,6 +871,7 @@ class ChannelModel(QAbstractTableModel):
     def set_data(self, channels):
         self.beginResetModel()
         self.all = list(channels)
+        self.extra_cols = self._compute_extra_cols()
         self.visible = self._rebuild_visible()
         self.endResetModel()
 
@@ -470,10 +894,19 @@ class ChannelModel(QAbstractTableModel):
         return 0 if parent.isValid() else len(self.visible)
 
     def columnCount(self, parent=QModelIndex()):
-        return 0 if parent.isValid() else len(CH_COLS)
+        return 0 if parent.isValid() else self._ncols()
 
     def headerData(self, section, orientation, role=Qt.DisplayRole):
-        if orientation == Qt.Horizontal and role == Qt.DisplayRole:
+        if orientation != Qt.Horizontal:
+            return None
+        if section >= len(CH_COLS):            # extra sloupec
+            meta = self.extra_cols[section - len(CH_COLS)]
+            if role == Qt.DisplayRole:
+                return extra_col_short(meta["name"])
+            if role == Qt.ToolTipRole:
+                return extra_label(meta.get("label", meta["name"]))
+            return None
+        if role == Qt.DisplayRole:
             return t(CH_COLS[section][0])
         return None
 
@@ -499,9 +932,25 @@ class ChannelModel(QAbstractTableModel):
             return f"{c.rtone:g}" if c.tmode in ("Tone", "TSQL") else ""
         if col == COL_COMMENT:
             return c.comment or ""
+        if col >= len(CH_COLS):
+            if c.empty:
+                return ""
+            meta = self.extra_cols[col - len(CH_COLS)]
+            val = self._extra_value(c, meta["name"])
+            if meta.get("kind") == "bool":
+                return t("common.yes") if val else t("common.no")
+            return "" if val is None else str(val)
         return ""
 
     def _edit_value(self, c, col):
+        if col >= len(CH_COLS):
+            if c.empty:
+                return ""
+            meta = self.extra_cols[col - len(CH_COLS)]
+            val = self._extra_value(c, meta["name"])
+            if meta.get("kind") == "bool":
+                return t("common.yes") if val else t("common.no")
+            return "" if val is None else str(val)
         if col == COL_NAME:
             return c.name or ""
         if col == COL_RX:
@@ -530,8 +979,10 @@ class ChannelModel(QAbstractTableModel):
         if role == Qt.EditRole:
             return self._edit_value(c, col)
         if role == Qt.TextAlignmentRole:
+            if col >= len(CH_COLS):
+                return _QT_ALIGN["center"]
             return _QT_ALIGN[CH_COLS[col][1]]
-        if role == Qt.FontRole and CH_COLS[col][2]:
+        if role == Qt.FontRole and col < len(CH_COLS) and CH_COLS[col][2]:
             return _mono()
         if role == Qt.ForegroundRole:
             if c.empty:
@@ -550,17 +1001,22 @@ class ChannelModel(QAbstractTableModel):
 
     def flags(self, index):
         base = Qt.ItemIsSelectable | Qt.ItemIsEnabled
-        if index.column() == COL_NUM:
+        col = index.column()
+        if col == COL_NUM:
             return base | Qt.ItemIsUserCheckable
-        if index.column() in EDITABLE_COLS:
+        if col in EDITABLE_COLS:
             return base | Qt.ItemIsEditable
+        if col >= len(CH_COLS):          # extra sloupec – editovatelný mimo prázdné
+            c = self.visible[index.row()]
+            if not getattr(c, "empty", False):
+                return base | Qt.ItemIsEditable
         return base
 
     def _emit_check_refresh(self):
         if self.visible:
             self.dataChanged.emit(
                 self.index(0, 0),
-                self.index(len(self.visible) - 1, len(CH_COLS) - 1),
+                self.index(len(self.visible) - 1, self._ncols() - 1),
                 [Qt.CheckStateRole, Qt.BackgroundRole])
 
     def set_checked(self, numbers):
@@ -581,6 +1037,13 @@ class ChannelModel(QAbstractTableModel):
         self._emit_check_refresh()
         self.app._update_sel_label()
 
+    def check_all_visible(self):
+        """Zatrhne všechny aktuálně zobrazené (po filtru) neprázdné kanály."""
+        self.checked = {c.number for c in self.visible
+                        if not getattr(c, "empty", False)}
+        self._emit_check_refresh()
+        self.app._update_sel_label()
+
     def set_hover(self, row):
         if row == self._hover:
             return
@@ -589,7 +1052,7 @@ class ChannelModel(QAbstractTableModel):
         for r in (old, row):
             if 0 <= r < len(self.visible):
                 self.dataChanged.emit(self.index(r, 0),
-                                      self.index(r, len(CH_COLS) - 1),
+                                      self.index(r, self._ncols() - 1),
                                       [Qt.BackgroundRole])
 
     # --- editace jedné buňky ---
@@ -605,7 +1068,7 @@ class ChannelModel(QAbstractTableModel):
                 self.checked.discard(c.number)
             self.dataChanged.emit(
                 self.index(index.row(), 0),
-                self.index(index.row(), len(CH_COLS) - 1),
+                self.index(index.row(), self._ncols() - 1),
                 [Qt.CheckStateRole, Qt.BackgroundRole])
             self.app._update_sel_label()
             return True
@@ -637,11 +1100,31 @@ class ChannelModel(QAbstractTableModel):
                 new.rtone = new.ctone = tone
             elif col == COL_COMMENT:
                 new.comment = text
+            elif col >= len(CH_COLS):
+                meta = self.extra_cols[col - len(CH_COLS)]
+                new.extra = self._set_extra_value(c, meta, text)
         except ValueError:
             app.notify(t("ed.bad_freq"))
             return False
 
         return self._commit_channel(index.row(), c, new)
+
+    def _set_extra_value(self, c, meta, value):
+        """Vrátí nový seznam extra dictů s upravenou jednou hodnotou."""
+        name = meta["name"]
+        kind = meta.get("kind")
+        out = []
+        for e in (getattr(c, "extra", None) or []):
+            e = dict(e)
+            if e.get("name") == name:
+                if kind == "bool":
+                    e["value"] = (str(value) == t("common.yes"))
+                elif kind == "int":
+                    e["value"] = int(value)
+                else:
+                    e["value"] = str(value)
+            out.append(e)
+        return out
 
     def _commit_channel(self, row, c, new):
         """Uloží upravený kanál. inplace = jen v paměti, jinak zápis do radia.
@@ -658,7 +1141,7 @@ class ChannelModel(QAbstractTableModel):
                     break
             self.visible[row] = new
             self.dataChanged.emit(
-                self.index(row, 0), self.index(row, len(CH_COLS) - 1))
+                self.index(row, 0), self.index(row, self._ncols() - 1))
             app._update_nav_counts()
             return True
 
@@ -672,7 +1155,7 @@ class ChannelModel(QAbstractTableModel):
                 app.notify(warn or t("ed.bad_freq"))
                 return False
         try:
-            backend.save_radio(app.radio, app.loaded_path)
+            app._autosave()
         except Exception as exc:
             app.notify(t("act.write_error", err=exc))
             return False
@@ -685,7 +1168,7 @@ class ChannelModel(QAbstractTableModel):
         # aktualizuj i viditelný seznam (může být filtrovaný/seřazený)
         self.visible[row] = fresh
         self.dataChanged.emit(self.index(row, 0),
-                              self.index(row, len(CH_COLS) - 1))
+                              self.index(row, self._ncols() - 1))
         app.notify(t("ed.saved", n=num))
         app._update_nav_counts()
         return True
@@ -699,6 +1182,56 @@ class ChannelView(QTableView):
         self.setMouseTracking(True)
         self._anchor = -1
         self._presel = None
+
+    def keyPressEvent(self, e):
+        m = self.model()
+        if isinstance(m, ChannelModel) and e.matches(QKeySequence.SelectAll):
+            m.check_all_visible()          # Ctrl+A = zatrhnout vše
+            e.accept()
+            return
+        if isinstance(m, ChannelModel) and e.key() == Qt.Key_Delete:
+            # Delete = smazat (odstranit) označené řádky; když nic není
+            # označeno, vezmi řádek pod kurzorem.
+            if not m.checked:
+                idx = self.currentIndex()
+                if idx.isValid():
+                    m.set_checked({m.channel_at(idx.row()).number})
+            if m.checked:
+                if m.inplace:
+                    m.app._scratch_delete()
+                else:
+                    m.app._delete_sel()
+            e.accept()
+            return
+        super().keyPressEvent(e)
+
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        # v dočasném seznamu dokresli prázdné linkované řádky pod posledním
+        # záznamem (vzhled jako sešit – je jasné, kam přibývají řádky)
+        m = self.model()
+        if not (isinstance(m, ChannelModel) and m.inplace):
+            return
+        vp = self.viewport()
+        rh = self.verticalHeader().defaultSectionSize() or ROW_H
+        if rh <= 0:
+            return
+        rows = m.rowCount()
+        if rows > 0:
+            y = self.rowViewportPosition(rows - 1) + self.rowHeight(rows - 1)
+        else:
+            y = 0
+        h = vp.height()
+        if y >= h:
+            return
+        p = QPainter(vp)
+        p.setPen(QPen(QColor(T.LINE)))
+        w = vp.width()
+        yy = y + rh
+        while yy <= h:
+            p.drawLine(0, int(yy), w, int(yy))
+            yy += rh
+        p.end()
 
     def leaveEvent(self, e):
         m = self.model()
@@ -748,9 +1281,13 @@ class ChannelView(QTableView):
         idx = self.indexAt(e.pos())
         if (e.button() == Qt.LeftButton and isinstance(m, ChannelModel)
                 and idx.isValid()):
-            # vrať výběr do stavu před kliknutím a otevři editor buňky
-            if self._presel is not None:
+            num = m.channel_at(idx.row()).number
+            # Víc vybraných řádků → zachovej výběr (edituj, aniž se ztratí).
+            # 0–1 vybraných → přesuň výběr na právě editovaný kanál.
+            if self._presel is not None and len(self._presel) >= 2:
                 m.set_checked(self._presel)
+            else:
+                m.set_checked({num})
             if idx.flags() & Qt.ItemIsEditable:
                 self.setCurrentIndex(idx)
                 self.edit(idx)
@@ -794,7 +1331,7 @@ class ChannelView(QTableView):
             item("↑ " + t("ed.move_up"), lambda: app._move_sel(-1))
             item("↓ " + t("ed.move_down"), lambda: app._move_sel(1))
             item(t("ed.insert"), app._insert_sel)
-            item(t("ed.delete"), app._delete_sel)
+            item(t("ed.delete_shift"), app._delete_sel)
             item(t("ed.erase"), app._erase_sel)
             menu.addSeparator()
             n_scr = len(app.scratch)
@@ -825,7 +1362,37 @@ class ComboDelegate(QStyledItemDelegate):
                         or ["FM", "NFM", "AM"])
         return None
 
+    @staticmethod
+    def _extra_meta(index):
+        m = index.model()
+        col = index.column()
+        if (getattr(m, "show_extra", False) and col >= len(CH_COLS)
+                and col - len(CH_COLS) < len(getattr(m, "extra_cols", []))):
+            return m.extra_cols[col - len(CH_COLS)]
+        return None
+
     def createEditor(self, parent, option, index):
+        meta = self._extra_meta(index)
+        if meta is not None:
+            kind = meta.get("kind")
+            if kind == "list":
+                opts = list(meta.get("choices") or [])
+                cb = QComboBox(parent)
+                cb.addItems(opts)
+                cb._opts = opts
+                return cb
+            if kind == "bool":
+                opts = [t("common.no"), t("common.yes")]
+                cb = QComboBox(parent)
+                cb.addItems(opts)
+                cb._opts = opts
+                return cb
+            if kind == "int":
+                sp = QSpinBox(parent)
+                sp.setRange(int(meta.get("min", 0)),
+                            int(meta.get("max", 0xFFFF)))
+                return sp
+            return super().createEditor(parent, option, index)
         opts = self._options(index.column())
         if opts is None:
             return super().createEditor(parent, option, index)
@@ -841,6 +1408,11 @@ class ComboDelegate(QStyledItemDelegate):
                 editor.setCurrentIndex(editor._opts.index(val))
             except ValueError:
                 editor.setCurrentIndex(0)
+        elif isinstance(editor, QSpinBox):
+            try:
+                editor.setValue(int(index.data(Qt.EditRole) or 0))
+            except (TypeError, ValueError):
+                pass
         else:
             super().setEditorData(editor, index)
 
@@ -848,6 +1420,8 @@ class ComboDelegate(QStyledItemDelegate):
         if isinstance(editor, QComboBox):
             model.setData(index, editor._opts[editor.currentIndex()],
                           Qt.EditRole)
+        elif isinstance(editor, QSpinBox):
+            model.setData(index, str(editor.value()), Qt.EditRole)
         else:
             super().setModelData(editor, model, index)
 
@@ -879,7 +1453,12 @@ class ChannelEditDialog(QDialog):
         self.e_tone = QComboBox()
         self.e_tone.addItems([o or "—" for o in COMBO_COLS[COL_TONE]])
         self._set_combo(self.e_tone, COMBO_COLS[COL_TONE], channel.tmode or "")
-        self.e_ctc = QLineEdit(f"{channel.rtone:.1f}" if channel.rtone else "")
+        self.e_ctc = QComboBox()
+        self.e_ctc.addItems([o or "—" for o in CTCSS_OPTS])
+        cur_ctc = (f"{channel.rtone:g}"
+                   if channel.tmode in ("Tone", "TSQL") and channel.rtone
+                   else "")
+        self._set_combo(self.e_ctc, CTCSS_OPTS, cur_ctc)
         self.e_comment = QLineEdit(channel.comment or "")
 
         form.addRow(t("ch.col.name"), self.e_name)
@@ -890,6 +1469,19 @@ class ChannelEditDialog(QDialog):
         form.addRow(t("ch.col.tone"), self.e_tone)
         form.addRow(t("ch.col.ctcss"), self.e_ctc)
         form.addRow(t("ch.col.note"), self.e_comment)
+
+        # per-kanálové „extra" volby ovladače (APRS, scan-list, scrambler…)
+        self.e_extra = {}
+        if getattr(channel, "extra", None):
+            hdr = QLabel(t("edit.extra_title"))
+            hdr.setObjectName("rcfgsub")
+            form.addRow(hdr)
+            for item in channel.extra:
+                w = self._make_extra_editor(item)
+                if w is None:
+                    continue
+                self.e_extra[item["name"]] = (w, item)
+                form.addRow(extra_label(item.get("label", item["name"])), w)
 
         bb = QHBoxLayout()
         bb.addStretch(1)
@@ -911,6 +1503,54 @@ class ChannelEditDialog(QDialog):
         except ValueError:
             cb.setCurrentIndex(0)
 
+    def _make_extra_editor(self, item):
+        """Vytvoří editor pro jednu extra volbu podle jejího typu."""
+        kind = item.get("kind")
+        val = item.get("value")
+        if kind == "bool":
+            w = QCheckBox()
+            w.setChecked(bool(val))
+            return w
+        if kind == "list":
+            opts = list(item.get("choices") or [])
+            w = QComboBox()
+            w.addItems(opts)
+            w._opts = opts
+            self._set_combo(w, opts, str(val))
+            return w
+        if kind == "int":
+            w = QSpinBox()
+            w.setRange(int(item.get("min", 0)), int(item.get("max", 0xFFFF)))
+            try:
+                w.setValue(int(val))
+            except (TypeError, ValueError):
+                pass
+            return w
+        return QLineEdit("" if val is None else str(val))
+
+    def _read_extra(self, base):
+        """Vrátí nový seznam extra dictů s hodnotami z editorů (nemutuje base)."""
+        out = []
+        for item in (getattr(base, "extra", None) or []):
+            it = dict(item)
+            pair = self.e_extra.get(item["name"])
+            if pair is not None:
+                w = pair[0]
+                kind = item.get("kind")
+                try:
+                    if kind == "bool":
+                        it["value"] = bool(w.isChecked())
+                    elif kind == "list":
+                        it["value"] = w._opts[w.currentIndex()]
+                    elif kind == "int":
+                        it["value"] = int(w.value())
+                    else:
+                        it["value"] = w.text()
+                except Exception:
+                    pass
+            out.append(it)
+        return out
+
     def result_channel(self, base):
         """Vrátí nový Channel dle formuláře (None při chybné frekvenci)."""
         new = replace(base)
@@ -920,15 +1560,16 @@ class ChannelEditDialog(QDialog):
             new.freq = _parse_mhz(freq_txt) if freq_txt else None
             off_txt = self.e_off.text().strip()
             new.offset = _parse_mhz(off_txt) or 0 if off_txt else 0
-            ctc_txt = self.e_ctc.text().strip()
+            ctc_txt = CTCSS_OPTS[self.e_ctc.currentIndex()]
             if ctc_txt:
-                new.rtone = new.ctone = float(ctc_txt.replace(",", "."))
+                new.rtone = new.ctone = float(ctc_txt)
         except ValueError:
             return None
         new.duplex = COMBO_COLS[COL_DUP][self.e_dup.currentIndex()]
         new.mode = self.e_mode.currentText() or "FM"
         new.tmode = COMBO_COLS[COL_TONE][self.e_tone.currentIndex()]
         new.comment = self.e_comment.text().strip()
+        new.extra = self._read_extra(base)
         return new
 
 
@@ -938,6 +1579,7 @@ class _Signals(QObject):
     done = Signal(object)
     error = Signal(str)
     progress = Signal(str)
+    progress_pct = Signal(int)     # 0..100 (určitý průběh), -1 = neurčitý
 
 
 class _Worker(QRunnable):
@@ -978,6 +1620,61 @@ class TitleBar(QFrame):
         super().mouseDoubleClickEvent(e)
 
 
+class SizeGrip(QWidget):
+    """Viditelně šrafovaný úchyt v pravém dolním rohu pro změnu velikosti
+    bezrámového okna (nativní QSizeGrip je na tmavém motivu neviditelný)."""
+
+    def __init__(self, window):
+        super().__init__()
+        self._win = window
+        self._press = None
+        self._start_size = None
+        self.setFixedSize(18, 18)
+        self.setCursor(Qt.SizeFDiagCursor)
+        self.setToolTip(t("win.resize_hint"))
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing, True)
+        pen = QPen(QColor(T.DIM), 1.6)
+        pen.setCapStyle(Qt.RoundCap)
+        p.setPen(pen)
+        w, h = self.width(), self.height()
+        # tři diagonální čárky (šrafování) v pravém dolním rohu
+        for off in (4, 9, 14):
+            p.drawLine(QPointF(w - 3, h - off), QPointF(w - off, h - 3))
+        p.end()
+
+    def mousePressEvent(self, e):
+        if e.button() == Qt.LeftButton:
+            # Ruční změna velikosti – spolehlivá i tam, kde WM neumí
+            # startSystemResize (X11/Cinnamon apod.).
+            self._press = e.globalPosition().toPoint()
+            self._start_size = self._win.size()
+            e.accept()
+            return
+        super().mousePressEvent(e)
+
+    def mouseMoveEvent(self, e):
+        if self._press is not None and self._start_size is not None:
+            d = e.globalPosition().toPoint() - self._press
+            mn = self._win.minimumSize()
+            self._win.resize(
+                max(self._start_size.width() + d.x(), mn.width()),
+                max(self._start_size.height() + d.y(), mn.height()))
+            e.accept()
+            return
+        super().mouseMoveEvent(e)
+
+    def mouseReleaseEvent(self, e):
+        if self._press is not None:
+            self._press = None
+            self._start_size = None
+            e.accept()
+            return
+        super().mouseReleaseEvent(e)
+
+
 # ======================= hlavní okno =======================
 
 class ChirpOKWindow(QMainWindow):
@@ -990,6 +1687,8 @@ class ChirpOKWindow(QMainWindow):
         self.repeater_channels: list[backend.Channel] = []
         self.scratch: list[backend.Channel] = []   # dočasný seznam pamětí
         self.scratch_model: ChannelModel | None = None
+        # zapamatovaný stav seznamů (označení + odrolování) pro přepínání sekcí
+        self._view_state: dict[int, dict] = {}
         self._all_models: list[backend.RadioModel] | None = None
         self._radio_filter = ""
         self._radio_vendor: str | None = None
@@ -997,8 +1696,13 @@ class ChirpOKWindow(QMainWindow):
         self.conn_label: str = ""            # čitelný název vybraného rádia
         self.conn_baud: int | None = None
         self.conn_device: str | None = None  # naposledy zvolený/nalezený port
+        self._ble_address: str | None = None  # naposledy použité BLE rádio
+        self._conn_is_ble = False            # poslední čtení proběhlo přes BLE
+        self._load_conn_state()              # obnov poslední spojení z konfigurace
         self._show_empty = True
+        self._show_extra_cols = False
         self._is_new = False
+        self._dirty = False          # neuložené změny v sekci Paměti
         self._nav = NAV_KANALY
         self._update = None
         self.model: ChannelModel | None = None
@@ -1008,7 +1712,7 @@ class ChirpOKWindow(QMainWindow):
         self._nav_collapsed = False
 
         i18n.load_saved_lang()
-        T.load_saved()
+        T.load_saved(self._system_color_scheme())
 
         # bezrámové okno -> vlastní tmavá lišta (nativní titulek bývá světlý)
         self.setWindowFlag(Qt.FramelessWindowHint, True)
@@ -1023,6 +1727,12 @@ class ChirpOKWindow(QMainWindow):
         self._apply_theme()
         self._select_nav(NAV_KANALY)
         self._start_update_check()
+        # při volbě „auto" reaguj na změnu světlého/tmavého režimu systému
+        try:
+            QApplication.styleHints().colorSchemeChanged.connect(
+                self._on_system_scheme_changed)
+        except Exception:
+            pass
 
     # ---- sestavení skeletu ----
     def _build_ui(self):
@@ -1075,13 +1785,27 @@ class ChirpOKWindow(QMainWindow):
 
         self.setCentralWidget(central)
 
-        # status bar (s úchytem pro změnu velikosti okna)
+        # status bar (s vlastním šrafovaným úchytem pro změnu velikosti okna)
         sb = QStatusBar()
-        sb.setSizeGripEnabled(True)
+        sb.setSizeGripEnabled(False)
         self.status = QLabel(t("status.ready"))
         self.status_right = QLabel("")
         sb.addWidget(self.status)
+        # ukazatel probíhající komunikace s rádiem (obousměrně)
+        self.comm_busy_lbl = QLabel("")
+        self.comm_busy_lbl.setObjectName("commbusy")
+        self.comm_busy_lbl.setVisible(False)
+        self.comm_bar = QProgressBar()
+        self.comm_bar.setObjectName("commbar")
+        self.comm_bar.setRange(0, 0)          # neurčitý (animovaný) průběh
+        self.comm_bar.setTextVisible(False)
+        self.comm_bar.setFixedWidth(180)
+        self.comm_bar.setFixedHeight(16)
+        self.comm_bar.setVisible(False)
+        sb.addPermanentWidget(self.comm_busy_lbl)
+        sb.addPermanentWidget(self.comm_bar)
         sb.addPermanentWidget(self.status_right)
+        sb.addPermanentWidget(SizeGrip(self))
         self.setStatusBar(sb)
 
     def _topbar(self):
@@ -1102,15 +1826,16 @@ class ChirpOKWindow(QMainWindow):
         mark = QLabel(APP_NAME)
         mark.setObjectName("mark")
         lay.addWidget(mark)
+        # indikátor nastaveného rádia (model + zkrácený port) ze sekce Rádio
+        self.conn_indicator = QLabel("")
+        self.conn_indicator.setObjectName("dim")
+        lay.addWidget(self.conn_indicator)
         lay.addSpacing(12)
         lay.addStretch(1)
+        self._update_conn_indicator()
 
-        lay.addWidget(self._toolbtn(t("app.new"), self._new_list,
-                                    _doc_plus_icon(T.TEXT), name="topaction"))
-        lay.addWidget(self._toolbtn(t("app.open_image"), self._pick_file,
-                                    _folder_icon(T.TEXT), name="topaction"))
-        lay.addWidget(self._toolbtn(t("app.save_image"), self._save_image,
-                                    _save_icon(T.TEXT), name="topaction"))
+        # tlačítka souboru (Nový/Otevřít/Uložit) jsou nově dole v sekci Paměti,
+        # ne tady v horní liště (ať se nepletou do ostatních sekcí)
 
         # ovládání okna (bezrámové)
         lay.addSpacing(10)
@@ -1157,11 +1882,16 @@ class ChirpOKWindow(QMainWindow):
         self.nav.setFrameShape(QFrame.NoFrame)
         self.nav.setIconSize(QSize(18, 18))
         # pořadí musí odpovídat NAV_* konstantám
-        self._nav_labels = [t("nav.channels"), t("nav.temp"), t("nav.radios"),
-                            t("nav.settings"), t("nav.about")]
+        self._nav_labels = [t("nav.channels"), t("nav.radio_cfg"),
+                            t("nav.temp"), t("nav.settings"), t("nav.about")]
         self._nav_items = []
-        for i, (label, glyph) in enumerate(zip(self._nav_labels, NAV_GLYPHS)):
-            it = QListWidgetItem(_glyph_icon(glyph, T.DIM),
+        # Paměti a Dočasný seznam mají vlastní vektorové ikony (dřív si byly
+        # podobné glyfy ▤/▦ k nerozeznání); zbytek jsou glyfy z NAV_GLYPHS.
+        nav_icons = [_db_icon(T.DIM), _radio_icon(T.DIM),
+                     _clock_icon(T.DIM), _gear_icon(T.DIM)] + [
+            _glyph_icon(g, T.DIM) for g in NAV_GLYPHS[4:]]
+        for i, label in enumerate(self._nav_labels):
+            it = QListWidgetItem(nav_icons[i],
                                  self._nav_text(i), self.nav)
             it.setToolTip(label)
             self._nav_items.append(it)
@@ -1219,6 +1949,26 @@ class ChirpOKWindow(QMainWindow):
         if app is not None:
             app.setStyleSheet(qss())
 
+    @staticmethod
+    def _system_color_scheme():
+        """Vrátí 'light'/'dark' podle systémového nastavení (Qt styleHints)."""
+        try:
+            sh = QApplication.styleHints()
+            cs = sh.colorScheme()
+            if cs == Qt.ColorScheme.Light:
+                return "light"
+            if cs == Qt.ColorScheme.Dark:
+                return "dark"
+        except Exception:
+            pass
+        return "dark"
+
+    def _on_system_scheme_changed(self, *_):
+        """Systém přepnul světlý/tmavý režim – při volbě „auto" následuj."""
+        if getattr(T, "pref", "auto") == "auto":
+            T.set_pref("auto", self._system_color_scheme())
+            self._rebuild()
+
     def _toggle_theme(self):
         T.apply("light" if T.mode == "dark" else "dark")
         T.save()
@@ -1229,11 +1979,54 @@ class ChirpOKWindow(QMainWindow):
         self._rebuild()
 
     def _rebuild(self):
+        # zachovej svislou pozici scrollu aktuální stránky (nastavení ap.),
+        # ať změna jazyka/motivu neskočí nahoru na začátek
+        old_scroll = None
+        cur = getattr(self, "_cur_scroll", None)
+        if cur is not None:
+            try:
+                old_scroll = cur.verticalScrollBar().value()
+            except RuntimeError:
+                old_scroll = None
+        self._cur_scroll = None
         self._build_ui()
         self._apply_theme()
         self._select_nav(self._nav)
+        new = getattr(self, "_cur_scroll", None)
+        if old_scroll and new is not None:
+            QTimer.singleShot(
+                0, lambda v=old_scroll, a=new: a.verticalScrollBar().setValue(v))
 
     # ---- pomocné ----
+    def _autosave(self):
+        """Uloží aktuální stav do pracovního souboru a označí, že od posledního
+        vědomého *Uložit obraz* existují změny (kvůli dotazu při zavírání)."""
+        backend.save_radio(self.radio, self.loaded_path)
+        self._dirty = True
+
+    def closeEvent(self, e):
+        if getattr(self, "_dirty", False):
+            box = QMessageBox(self)
+            box.setIcon(QMessageBox.Warning)
+            box.setWindowTitle(t("close.title"))
+            box.setText(t("close.text"))
+            save = box.addButton(t("close.save"), QMessageBox.AcceptRole)
+            box.addButton(t("close.discard"), QMessageBox.DestructiveRole)
+            cancel = box.addButton(t("temp.cancel"), QMessageBox.RejectRole)
+            self._style_cancel(cancel)
+            box.setDefaultButton(save)
+            box.setEscapeButton(cancel)
+            box.exec()
+            clicked = box.clickedButton()
+            if clicked is cancel:
+                e.ignore()
+                return
+            if clicked is save:
+                if not self._save_image():   # uživatel zrušil dialog uložení
+                    e.ignore()
+                    return
+        e.accept()
+
     def notify(self, msg):
         self.status.setText(msg)
         self.statusBar().showMessage(msg, 5000)
@@ -1253,12 +2046,64 @@ class ChirpOKWindow(QMainWindow):
     def _radio_loaded(self):
         return self.radio is not None
 
-    def _start(self, worker):
-        """Spustí worker a podrží referenci, dokud nedoběhne."""
+    def _start(self, worker, comm=False, direction=""):
+        """Spustí worker a podrží referenci, dokud nedoběhne. Při comm=True
+        zobrazí ukazatel probíhající komunikace s rádiem."""
         self._workers.add(worker)
+        if comm:
+            self._comm_busy(True, direction)
+            worker.signals.progress_pct.connect(self._comm_progress)
+            worker.signals.done.connect(lambda *_: self._comm_busy(False))
+            worker.signals.error.connect(lambda *_: self._comm_busy(False))
         worker.signals.done.connect(lambda *_: self._workers.discard(worker))
         worker.signals.error.connect(lambda *_: self._workers.discard(worker))
         self.pool.start(worker)
+
+    def _comm_busy(self, on, direction=""):
+        """Zobrazí/skryje ukazatel komunikace s rádiem (↓ čtení / ↑ zápis)."""
+        bar = getattr(self, "comm_bar", None)
+        lbl = getattr(self, "comm_busy_lbl", None)
+        if bar is None:
+            return
+        try:
+            if on and direction:
+                lbl.setText(direction)
+            lbl.setVisible(bool(on and direction))
+            if on:
+                # start vždy jako neurčitý (handshake), procenta přijdou vzápětí
+                self._comm_bar_busy(bar, True)
+                bar.setRange(0, 0)
+                bar.setTextVisible(False)
+            bar.setVisible(bool(on))
+        except RuntimeError:
+            pass
+
+    @staticmethod
+    def _comm_bar_busy(bar, busy):
+        """Přepne vzhled baru mezi neurčitým (animovaný blok) a určitým (čára)."""
+        if bar.property("busy") == bool(busy):
+            return
+        bar.setProperty("busy", bool(busy))
+        bar.style().unpolish(bar)
+        bar.style().polish(bar)
+
+    def _comm_progress(self, pct):
+        """Určitý průběh: čára roste podle procent; pct < 0 = neurčitý (animovaný)."""
+        bar = getattr(self, "comm_bar", None)
+        if bar is None:
+            return
+        try:
+            bar.setTextVisible(False)   # bez čísel, jen rostoucí čára
+            if pct < 0:
+                self._comm_bar_busy(bar, True)
+                bar.setRange(0, 0)
+            else:
+                self._comm_bar_busy(bar, False)
+                if bar.maximum() != 100:
+                    bar.setRange(0, 100)
+                bar.setValue(max(0, min(100, pct)))
+        except RuntimeError:
+            pass
 
     def _primary_btn(self, text, cb):
         b = QPushButton(text)
@@ -1290,16 +2135,56 @@ class ChirpOKWindow(QMainWindow):
             st.polish(btn)
 
     # ---- navigace ----
+    def _save_view_state(self):
+        """Uloží označení a odrolování právě zobrazeného seznamu."""
+        nav = self._nav
+        model = table = None
+        if nav == NAV_KANALY:
+            model, table = self.model, getattr(self, "table", None)
+        elif nav == NAV_TEMP:
+            model, table = self.scratch_model, getattr(self, "scratch_table", None)
+        if model is None or table is None:
+            return
+        try:
+            self._view_state[nav] = {
+                "checks": set(model.checked),
+                "scroll": table.verticalScrollBar().value()}
+        except RuntimeError:
+            pass    # widget už byl nahrazen
+
+    def _restore_view_state(self, nav, model, table):
+        """Obnoví označení a odrolování seznamu po návratu do sekce."""
+        st = self._view_state.get(nav)
+        if not st or model is None or table is None:
+            return
+        try:
+            nums = {c.number for c in model.visible}
+            model.set_checked(st.get("checks", set()) & nums)
+        except RuntimeError:
+            pass
+        scroll = st.get("scroll", 0)
+        # scroll až po rozložení (jinak je viewport ještě nulový)
+        QTimer.singleShot(0, lambda: self._apply_scroll(table, scroll))
+
+    @staticmethod
+    def _apply_scroll(table, value):
+        try:
+            sb = table.verticalScrollBar()
+            sb.setValue(min(value, sb.maximum()))
+        except RuntimeError:
+            pass
+
     def _select_nav(self, index):
         if index < 0:
             return
+        self._save_view_state()
         self._nav = index
         if self.nav.currentRow() != index:
             self.nav.setCurrentRow(index)
         if index == NAV_KANALY:
             self._show_channels()
-        elif index == NAV_RADIA:
-            self._show_radios()
+        elif index == NAV_RADIO_CFG:
+            self._show_radio_settings()
         elif index == NAV_TEMP:
             self._show_scratch()
         elif index == NAV_SETTINGS:
@@ -1353,19 +2238,39 @@ class ChirpOKWindow(QMainWindow):
             lambda s: self.model.set_filter(s) if self.model else None)
         self.ch_filter.setMaximumWidth(320)
         top.addWidget(self.ch_filter, 1)
+        self.hide_empty_cb = QCheckBox(t("ch.hide_empty"))
+        self.hide_empty_cb.setChecked(not self._show_empty)
+        self.hide_empty_cb.toggled.connect(
+            lambda hide: self._on_toggle_empty(not hide))
+        top.addWidget(self.hide_empty_cb)
+        self.show_extra_cb = QCheckBox(t("ch.show_extra"))
+        self.show_extra_cb.setChecked(getattr(self, "_show_extra_cols", False))
+        self.show_extra_cb.toggled.connect(self._on_toggle_extra)
+        top.addWidget(self.show_extra_cb)
         top.addStretch(1)
         hint = QLabel(t("ed.hint_qt"))
         hint.setObjectName("faint")
         top.addWidget(hint)
         lay.addLayout(top)
 
-        # řádek komunikace s rádiem
+        # řádek souboru + komunikace s rádiem (jen v sekci Paměti)
         rr = QHBoxLayout()
         rr.setSpacing(6)
-        rr.addWidget(self._toolbtn(t("rw.read"), self._radio_read_flow,
-                                   _down_icon(T.TEXT), name="topaction"))
-        rr.addWidget(self._toolbtn(t("rw.write"), self._radio_write_flow,
-                                   _up_icon(T.TEXT), name="topaction"))
+        rr.addWidget(self._toolbtn(t("app.new"), self._new_list,
+                                   _doc_plus_icon(T.TEXT), name="topaction"))
+        rr.addWidget(self._toolbtn(t("app.open_image"), self._pick_file,
+                                   _folder_icon(T.TEXT), name="topaction"))
+        rr.addWidget(self._toolbtn(t("app.save_image"), self._save_image,
+                                   _save_icon(T.TEXT), name="topaction"))
+        rr.addSpacing(16)
+        read_btn = self._toolbtn(t("rw.read"), self._radio_read_flow,
+                                 _down_icon(T.TEXT), name="topaction")
+        read_btn.setProperty("tint", "read")
+        rr.addWidget(read_btn)
+        write_btn = self._toolbtn(t("rw.write"), self._radio_write_flow,
+                                  _up_icon(T.TEXT), name="topaction")
+        write_btn.setProperty("tint", "write")
+        rr.addWidget(write_btn)
         rr.addStretch(1)
         lay.addLayout(rr)
 
@@ -1376,7 +2281,7 @@ class ChirpOKWindow(QMainWindow):
             ("↑ " + t("ed.move_up"), lambda: self._move_sel(-1)),
             ("↓ " + t("ed.move_down"), lambda: self._move_sel(1)),
             (t("ed.insert"), self._insert_sel),
-            (t("ed.delete"), self._delete_sel),
+            (t("ed.delete_shift"), self._delete_sel),
             (t("ed.erase"), self._erase_sel),
         ]:
             tb.addWidget(self._btn(text, cb))
@@ -1394,6 +2299,7 @@ class ChirpOKWindow(QMainWindow):
         lay.addWidget(self.table, 1)
 
         self._set_body(w)
+        self._restore_view_state(NAV_KANALY, self.model, self.table)
         self._update_sel_label()
 
     def _configure_table(self, view):
@@ -1414,9 +2320,17 @@ class ChirpOKWindow(QMainWindow):
         hh = view.horizontalHeader()
         hh.setHighlightSections(False)
         hh.setFixedHeight(32)
-        combo = ComboDelegate(self, view)
-        for col in (COL_DUP, COL_TONE, COL_MODE):
-            view.setItemDelegateForColumn(col, combo)
+        hh.setDefaultSectionSize(92)      # výchozí šířka i pro extra sloupce
+        # jeden delegát pro celý pohled: rozhoduje podle sloupce (combo / spin /
+        # text), takže zahrne i CTCSS a dynamické extra sloupce
+        view.setItemDelegate(ComboDelegate(self, view))
+        self._apply_col_widths(view)
+        view.setSortingEnabled(True)
+        hh.setSortIndicator(COL_NUM, Qt.AscendingOrder)
+        hh.setSortIndicatorShown(True)
+
+    def _apply_col_widths(self, view):
+        hh = view.horizontalHeader()
         for col, spec in enumerate(CH_COLS):
             width = spec[3]
             if width is None:
@@ -1424,14 +2338,17 @@ class ChirpOKWindow(QMainWindow):
             else:
                 hh.setSectionResizeMode(col, QHeaderView.Interactive)
                 view.setColumnWidth(col, width)
-        view.setSortingEnabled(True)
-        hh.setSortIndicator(COL_NUM, Qt.AscendingOrder)
-        hh.setSortIndicatorShown(True)
 
     def _on_toggle_empty(self, value):
         self._show_empty = bool(value)
         if self.model is not None:
             self.model.set_show_empty(self._show_empty)
+
+    def _on_toggle_extra(self, value):
+        self._show_extra_cols = bool(value)
+        if self.model is not None:
+            self.model.set_show_extra(self._show_extra_cols)
+            self._apply_col_widths(self.table)
 
     # ---- výběr (přes zatrhávátka v prvním sloupci) ----
     def _selected_numbers(self):
@@ -1455,6 +2372,8 @@ class ChirpOKWindow(QMainWindow):
                                          n=len(self.model.checked)))
             except RuntimeError:
                 pass    # widget už byl nahrazen (jiná obrazovka)
+        # počet přenášených z dočasného seznamu reaguje na označení
+        self._update_scratch_insert_label()
 
     def _clear_sel(self):
         if self.model is not None:
@@ -1530,7 +2449,7 @@ class ChirpOKWindow(QMainWindow):
         new_sel, moved = backend.move_block(self.radio, nums, delta)
         if not moved:
             return
-        backend.save_radio(self.radio, self.loaded_path)
+        self._autosave()
         self._reload_channels(select=new_sel)
 
     def _insert_sel(self):
@@ -1540,15 +2459,23 @@ class ChirpOKWindow(QMainWindow):
         at = min(nums)
         count = len(nums)
         backend.insert_blanks(self.radio, at, count)
-        backend.save_radio(self.radio, self.loaded_path)
+        self._autosave()
         self._reload_channels(select=set(range(at, at + count)))
 
     def _delete_sel(self):
         if not self._require_sel():
             return
-        first = min(self._selected_numbers())
-        backend.delete_shift_up(self.radio, self._selected_numbers())
-        backend.save_radio(self.radio, self.loaded_path)
+        nums = self._selected_numbers()
+        if get_flag(CFG_WARN_DELSHIFT, True):
+            if not self._confirm(t("del.shift_title"),
+                                 t("del.shift_confirm", n=len(nums)),
+                                 yes_label=t("del.shift_yes"),
+                                 danger=True,
+                                 remember_flag=CFG_WARN_DELSHIFT):
+                return
+        first = min(nums)
+        backend.delete_shift_up(self.radio, nums)
+        self._autosave()
         self._reload_channels()
         # označ následující řádek (po posunu nahoru je teď na pozici 'first'),
         # ať lze mazat opakovaně
@@ -1572,7 +2499,7 @@ class ChirpOKWindow(QMainWindow):
             return
         nums = self._selected_numbers()
         backend.erase_in_place(self.radio, nums)
-        backend.save_radio(self.radio, self.loaded_path)
+        self._autosave()
         self._reload_channels(select=nums)
 
     def _new_list(self):
@@ -1580,6 +2507,7 @@ class ChirpOKWindow(QMainWindow):
             self.radio = backend.new_csv()
             self.channels, self.features = backend.read_channels(self.radio)
             self._is_new = True
+            self._dirty = False          # nový prázdný seznam = beze změn
             d = os.path.expanduser("~/ChirpOK")
             os.makedirs(d, exist_ok=True)
             self.loaded_path = os.path.join(d, "Untitled.csv")
@@ -1592,11 +2520,16 @@ class ChirpOKWindow(QMainWindow):
         self._select_nav(NAV_KANALY)
 
     # ========== čtení/zápis z rádia (sekce Paměti) ==========
-    def _confirm(self, title, text, yes_label=None, danger=False):
+    def _confirm(self, title, text, yes_label=None, danger=False,
+                 remember_flag=None):
         box = QMessageBox(self)
         box.setIcon(QMessageBox.Warning if danger else QMessageBox.Question)
         box.setWindowTitle(title)
         box.setText(text)
+        cb = None
+        if remember_flag:
+            cb = QCheckBox(t("common.dont_warn"))
+            box.setCheckBox(cb)
         yes = box.addButton(yes_label or t("common.yes"),
                             QMessageBox.AcceptRole)
         cancel = box.addButton(t("temp.cancel"), QMessageBox.RejectRole)
@@ -1604,7 +2537,10 @@ class ChirpOKWindow(QMainWindow):
         box.setEscapeButton(cancel)
         box.setDefaultButton(cancel)
         box.exec()
-        return box.clickedButton() is yes
+        ok = box.clickedButton() is yes
+        if ok and cb is not None and cb.isChecked():
+            set_flag(remember_flag, False)
+        return ok
 
     def _resolve_connection(self, then):
         """Zajistí (ident, device, baud) a zavolá then(...).
@@ -1630,22 +2566,28 @@ class ChirpOKWindow(QMainWindow):
             self.conn_label = det.label
             self.conn_baud = det.baud
             self.conn_device = det.device
+            self._update_conn_indicator()
+            self._save_conn_state()
             self._set_status(
                 t("conn.auto_found", label=det.label, dev=det.device))
             then(det.ident, det.device, det.baud)
 
         worker.signals.done.connect(done)
         worker.signals.error.connect(lambda m: self.notify(t("rw.no_radio")))
-        self._start(worker)
+        self._start(worker, comm=True, direction=t("comm.dir_detect"))
 
     def _radio_read_flow(self):
         used = [c for c in self.channels if not c.empty] if self.channels \
             else []
-        if used:
+        if used and get_flag(CFG_CONFIRM_RW, True):
             if not self._confirm(t("rw.read_title"),
                                  t("rw.read_confirm", n=len(used))):
                 return
-        self._resolve_connection(self._do_radio_read)
+        # Když bylo poslední spojení přes Bluetooth, čti zase bezdrátově.
+        if self._conn_is_ble and self._ble_address:
+            self._ble_read(self._ble_address)
+        else:
+            self._resolve_connection(self._do_radio_read)
 
     def _do_radio_read(self, ident, device, baud):
         from chirp.okui import comm
@@ -1656,6 +2598,8 @@ class ChirpOKWindow(QMainWindow):
                 try:
                     sig.progress.emit(t("conn.read_progress",
                                         cur=s.cur, max=s.max))
+                    _m = getattr(s, "max", 0) or 0
+                    sig.progress_pct.emit(int(s.cur * 100 / _m) if _m else -1)
                 except Exception:
                     pass
             return comm.read_memories(ident, device, baud, progress=prog)
@@ -1664,13 +2608,15 @@ class ChirpOKWindow(QMainWindow):
         worker.signals.progress.connect(self._set_status)
 
         def done(res):
-            channels, info = res
-            self._conn_load_into_memories(channels, info, self.conn_label)
+            channels, info, radio = res
+            self._conn_is_ble = False        # čteno po kabelu → zápis po kabelu
+            self._conn_load_into_memories(channels, info, self.conn_label,
+                                          radio)
 
         worker.signals.done.connect(done)
         worker.signals.error.connect(
             lambda m: self.notify(t("conn.read_err", err=m)))
-        self._start(worker)
+        self._start(worker, comm=True, direction=t("comm.dir_read"))
 
     def _radio_write_flow(self):
         used = [c for c in self.channels if not c.empty] if self.channels \
@@ -1678,24 +2624,83 @@ class ChirpOKWindow(QMainWindow):
         if not used:
             self.notify(t("rw.write_empty"))
             return
-        if not self._confirm(t("rw.write_title"),
-                             t("rw.write_confirm", n=len(used)),
-                             yes_label=t("rw.write_yes"), danger=True):
-            return
-        self._resolve_connection(self._do_radio_write)
+        if get_flag(CFG_CONFIRM_RW, True):
+            if not self._confirm(t("rw.write_title"),
+                                 t("rw.write_confirm", n=len(used)),
+                                 yes_label=t("rw.write_yes"), danger=True):
+                return
+        # Když bylo rádio načtené přes Bluetooth, zapíšeme také bezdrátově.
+        if self._conn_is_ble and self._ble_address:
+            self._do_radio_write_ble()
+        else:
+            self._resolve_connection(self._do_radio_write)
 
-    def _do_radio_write(self, ident, device, baud):
+    def _do_radio_write_ble(self):
+        """Nahraje nativní obraz do rádia bezdrátově (BLE)."""
         from chirp.okui import comm
-        channels = list(self.channels)
-        self._set_status(t("rw.writing", dev=device))
+        radio = self.radio
+        if radio is None or not hasattr(radio, "sync_out"):
+            self.notify(t("rw.write_err", err="BLE: není nativní obraz rádia"))
+            return
+        address = self._ble_address
+        n_used = len([c for c in self.channels if not c.empty])
+        self._set_status(t("conn.ble_writing"))
 
         def job(sig):
             def prog(s):
                 try:
                     sig.progress.emit(t("rw.write_progress",
                                         cur=s.cur, max=s.max))
+                    _m = getattr(s, "max", 0) or 0
+                    sig.progress_pct.emit(int(s.cur * 100 / _m) if _m else -1)
                 except Exception:
                     pass
+            comm.upload_radio_ble(radio, address, progress=prog)
+            return n_used
+
+        worker = _Worker(job)
+        worker.signals.progress.connect(self._set_status)
+
+        def done(n):
+            self.notify(t("rw.write_ok", n=n))
+            self._set_status(t("rw.write_ok", n=n))
+
+        def err(m):
+            self.notify(t("rw.write_err", err=m))
+            self._set_status(t("rw.write_err", err=m))
+
+        worker.signals.done.connect(done)
+        worker.signals.error.connect(err)
+        self._start(worker, comm=True, direction=t("comm.dir_write"))
+
+    def _do_radio_write(self, ident, device, baud):
+        from chirp.okui import comm
+        from chirp import directory
+        channels = list(self.channels)
+        n_used = len([c for c in channels if not c.empty])
+        self._set_status(t("rw.writing", dev=device))
+        # Když je načtený nativní obraz STEJNÉHO modelu jako připojené rádio,
+        # nahraj přímo ten obraz (přesně co je vidět, včetně pozic a nastavení).
+        # Jinak přeskládej kanály do čerstvě staženého obrazu.
+        radio = self.radio
+        try:
+            native = (hasattr(radio, "sync_out")
+                      and isinstance(radio, directory.get_radio(ident)))
+        except Exception:
+            native = False
+
+        def job(sig):
+            def prog(s):
+                try:
+                    sig.progress.emit(t("rw.write_progress",
+                                        cur=s.cur, max=s.max))
+                    _m = getattr(s, "max", 0) or 0
+                    sig.progress_pct.emit(int(s.cur * 100 / _m) if _m else -1)
+                except Exception:
+                    pass
+            if native:
+                comm.upload_radio(radio, device, baud, progress=prog)
+                return n_used
             return comm.write_memories(ident, device, channels, baud,
                                        progress=prog)
 
@@ -1719,7 +2724,207 @@ class ChirpOKWindow(QMainWindow):
 
         worker.signals.done.connect(done)
         worker.signals.error.connect(err)
-        self._start(worker)
+        self._start(worker, comm=True, direction=t("comm.dir_write"))
+
+    # ================= BLE (bezdrátově) =================
+    def _ble_scan(self):
+        from chirp.okui import ble
+        if not ble.available():
+            QMessageBox.information(self, t("conn.ble_title"),
+                                    t("conn.ble_no_bleak"))
+            return
+        self._set_status(t("conn.ble_scanning"))
+        worker = _Worker(lambda sig: ble.scan(10.0))
+        worker.signals.done.connect(self._ble_pick)
+        worker.signals.error.connect(
+            lambda m: self.notify(t("conn.ble_err", err=m)))
+        self._start(worker, comm=True, direction=t("conn.ble_dir"))
+
+    def _ble_pick(self, devs):
+        if not devs:
+            self.notify(t("conn.ble_none"))
+            return
+        from chirp.okui import ble
+        dlg = QDialog(self)
+        dlg.setWindowTitle(t("conn.ble_title"))
+        lay = QVBoxLayout(dlg)
+        lay.setSpacing(10)
+        info = QLabel(t("conn.ble_found", n=len(devs)))
+        info.setObjectName("dim")
+        info.setWordWrap(True)
+        lay.addWidget(info)
+
+        lst = QListWidget()
+        lst.setObjectName("blelist")
+        lst.setSpacing(4)
+        lst.setSelectionMode(QAbstractItemView.SingleSelection)
+        lst.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
+        for i, d in enumerate(devs):
+            it = QListWidgetItem()
+            it.setData(Qt.UserRole, i)
+            row = self._ble_row_widget(d)
+            it.setSizeHint(row.sizeHint())
+            lst.addItem(it)
+            lst.setItemWidget(it, row)
+        lst.setCurrentRow(0)
+        lay.addWidget(lst, 1)
+
+        def sel_addr():
+            it = lst.currentItem()
+            if it is None:
+                return None
+            return devs[it.data(Qt.UserRole)]["address"]
+
+        def gatt():
+            addr = sel_addr()
+            if addr:
+                dlg.accept()
+                self._ble_dump(addr)
+
+        def read_ble():
+            addr = sel_addr()
+            if addr:
+                dlg.accept()
+                self._ble_read(addr)
+
+        def rescan():
+            dlg.accept()
+            self._ble_scan()
+
+        lst.itemDoubleClicked.connect(lambda _it: read_ble())
+
+        bar = QHBoxLayout()
+        bar.setSpacing(8)
+        bar.addWidget(self._primary_btn(t("conn.ble_read_btn"), read_ble))
+        bar.addWidget(self._btn(t("conn.ble_rescan"), rescan))
+        bar.addWidget(self._btn(t("conn.ble_gatt_btn"), gatt))
+        bar.addWidget(self._btn(
+            t("conn.ble_copy_list"),
+            lambda: (QApplication.clipboard().setText(ble.format_devices(devs)),
+                     self.notify(t("conn.ble_list_copied")))))
+        bar.addStretch(1)
+        bar.addWidget(self._btn(t("conn.ble_close"), dlg.reject))
+        lay.addLayout(bar)
+        dlg.resize(640, 460)
+        dlg.exec()
+
+    def _ble_row_widget(self, d):
+        """Jeden hezký řádek v BLE seznamu (karta se jménem, MAC, službami)."""
+        card = QFrame()
+        card.setObjectName("blecard")
+        v = QVBoxLayout(card)
+        v.setContentsMargins(12, 9, 12, 9)
+        v.setSpacing(3)
+
+        top = QHBoxLayout()
+        top.setSpacing(8)
+        name = d["name"] or t("conn.ble_noname")
+        star = "★  " if d["likely"] else ""
+        title = QLabel(f"{star}{name}")
+        title.setStyleSheet("font-weight:700; font-size:13px;")
+        top.addWidget(title)
+        top.addStretch(1)
+        if d["rssi"] is not None:
+            sig = QLabel(f"{self._rssi_bars(d['rssi'])}  {d['rssi']} dBm")
+            sig.setObjectName("dim")
+            top.addWidget(sig)
+        v.addLayout(top)
+
+        meta = d["address"]
+        if d["vendor"]:
+            meta += f"   ·   {d['vendor']}"
+        mlbl = QLabel(meta)
+        mlbl.setObjectName("dim")
+        v.addWidget(mlbl)
+
+        svc = ", ".join(d["services_named"]) if d["services_named"] else "—"
+        slbl = QLabel(f"{t('conn.ble_services')}: {svc}")
+        slbl.setObjectName("faint")
+        slbl.setWordWrap(True)
+        v.addWidget(slbl)
+        return card
+
+    @staticmethod
+    def _rssi_bars(rssi):
+        """Jednoduchý ukazatel síly signálu z RSSI (▂▄▆█)."""
+        if rssi is None:
+            return "▁"
+        level = 0 if rssi < -90 else 1 if rssi < -75 else 2 if rssi < -60 else 3
+        full = "▁▃▅▇"
+        return "".join(full[min(level, k)] if k <= level else "·"
+                       for k in range(4))
+
+    def _ble_read(self, address):
+        from chirp.okui import comm
+        ident = comm._load_model_driver("uvk10pro")
+        if not ident:
+            self.notify(t("conn.ble_no_driver"))
+            return
+        self._set_status(t("conn.ble_reading_mem"))
+        label = "Quansheng UV-K10 Pro (BLE)"
+
+        def job(sig):
+            def prog(status):
+                try:
+                    sig.progress.emit(t("conn.read_progress",
+                                        cur=status.cur, max=status.max))
+                    _m = getattr(status, "max", 0) or 0
+                    sig.progress_pct.emit(
+                        int(status.cur * 100 / _m) if _m else -1)
+                except Exception:
+                    pass
+            return comm.read_memories_ble(ident, address, progress=prog)
+
+        worker = _Worker(job)
+        worker.signals.progress.connect(self._set_status)
+
+        def done(result):
+            channels, info, radio = result
+            self._ble_address = address      # pro případný zápis přes BLE
+            self._conn_is_ble = True         # zápis půjde také přes BLE
+            # nastav model připojeného rádia (jinak zůstane starý/prázdný)
+            self._conn_set_model(ident, label)
+            self._save_conn_state()
+            self._conn_load_into_memories(channels, info, label, radio)
+
+        worker.signals.done.connect(done)
+        worker.signals.error.connect(
+            lambda m: self.notify(t("conn.ble_err", err=m)))
+        self._start(worker, comm=True, direction=t("conn.ble_dir"))
+
+    def _ble_dump(self, address):
+        from chirp.okui import ble
+        self._set_status(t("conn.ble_reading"))
+        worker = _Worker(lambda sig: ble.dump_gatt(address))
+        worker.signals.done.connect(self._ble_show_result)
+        worker.signals.error.connect(
+            lambda m: self.notify(t("conn.ble_err", err=m)))
+        self._start(worker, comm=True, direction=t("conn.ble_dir"))
+
+    def _ble_show_result(self, text):
+        self.notify(t("conn.ble_done"))
+        dlg = QDialog(self)
+        dlg.setWindowTitle(t("conn.ble_gatt"))
+        lay = QVBoxLayout(dlg)
+        info = QLabel(t("conn.ble_gatt_hint"))
+        info.setWordWrap(True)
+        lay.addWidget(info)
+        view = QPlainTextEdit()
+        view.setReadOnly(True)
+        view.setPlainText(text)
+        view.setMinimumSize(560, 380)
+        view.setLineWrapMode(QPlainTextEdit.NoWrap)
+        view.setFont(QFont("monospace", 9))
+        lay.addWidget(view)
+        bar = QHBoxLayout()
+        bar.addWidget(self._btn(
+            t("about.log_copy"),
+            lambda: QApplication.clipboard().setText(text)))
+        bar.addStretch(1)
+        bar.addWidget(self._btn(t("conn.ble_close"), dlg.accept))
+        lay.addLayout(bar)
+        dlg.resize(640, 460)
+        dlg.exec()
 
     # ================= připojené rádio =================
     def _conn_panel(self):
@@ -1761,6 +2966,16 @@ class ChirpOKWindow(QMainWindow):
         row3.addStretch(1)
         v.addLayout(row3)
 
+        # řádek: bezdrátově (BLE) – zatím průzkum (sken + GATT UUID)
+        rowb = QHBoxLayout()
+        self.ble_btn = self._btn("🔵 " + t("conn.ble_scan"), self._ble_scan)
+        rowb.addWidget(self.ble_btn)
+        bhint = QLabel(t("conn.ble_hint"))
+        bhint.setObjectName("faint")
+        bhint.setWordWrap(True)
+        rowb.addWidget(bhint, 1)
+        v.addLayout(rowb)
+
         hint = QLabel(t("conn.hint"))
         hint.setObjectName("dim")
         hint.setWordWrap(True)
@@ -1788,11 +3003,78 @@ class ChirpOKWindow(QMainWindow):
             self.conn_port.setEnabled(True)
             for p in ports:
                 self.conn_port.addItem(p.label, p.device)
+            # předvyber naposledy použitý port, pokud je stále k dispozici
+            if self.conn_device:
+                idx = self.conn_port.findData(self.conn_device)
+                if idx >= 0:
+                    self.conn_port.setCurrentIndex(idx)
+
+    @staticmethod
+    def _short_port(dev):
+        """/dev/ttyACM0 -> ACM0, /dev/cu.usbserial -> usbserial."""
+        if not dev:
+            return ""
+        b = str(dev).rsplit("/", 1)[-1]
+        for pre in ("tty", "cu."):
+            if b.startswith(pre):
+                b = b[len(pre):]
+                break
+        return b
+
+    def _update_conn_indicator(self):
+        """Nahoře vedle názvu ukáže model nastaveného rádia a zkrácený port."""
+        lbl = getattr(self, "conn_indicator", None)
+        if lbl is None:
+            return
+        parts = []
+        if self.conn_label:
+            parts.append(self.conn_label)
+        port = self._short_port(self.conn_device)
+        if port:
+            parts.append(port)
+        try:
+            lbl.setText(("  ·  " + "  ·  ".join(parts)) if parts else "")
+        except RuntimeError:
+            pass
+
+    def _save_conn_state(self):
+        """Uloží poslední použité spojení (model, port, baud, BLE) přes restart."""
+        set_cfg(CFG_CONN_IDENT, self.conn_ident or "")
+        set_cfg(CFG_CONN_LABEL, self.conn_label or "")
+        set_cfg(CFG_CONN_DEVICE, self.conn_device or "")
+        set_cfg(CFG_CONN_BAUD, str(self.conn_baud) if self.conn_baud else "")
+        set_cfg(CFG_CONN_BLE, self._ble_address or "")
+        set_cfg(CFG_CONN_IS_BLE, "1" if self._conn_is_ble else "")
+
+    def _load_conn_state(self):
+        """Obnoví poslední použité spojení z konfigurace (voláno při startu)."""
+        ident = get_cfg(CFG_CONN_IDENT)
+        # ident ověříme až líně při použití (ext ovladače se registrují později)
+        self.conn_ident = ident or None
+        self.conn_label = get_cfg(CFG_CONN_LABEL)
+        self.conn_device = get_cfg(CFG_CONN_DEVICE) or None
+        baud = get_cfg(CFG_CONN_BAUD)
+        self.conn_baud = int(baud) if baud.isdigit() else None
+        self._ble_address = get_cfg(CFG_CONN_BLE) or None
+        # poslední spojení přes BLE? (aby tlačítka po restartu věděla kam číst)
+        self._conn_is_ble = (get_cfg(CFG_CONN_IS_BLE) == "1"
+                             and bool(self._ble_address))
+        # starší konfig příznak neukládal: je-li známá jen BLE adresa a žádný
+        # sériový port, předpokládej BLE (ať tlačítka fungují i hned po restartu)
+        if (not self._conn_is_ble and self._ble_address
+                and not self.conn_device):
+            self._conn_is_ble = True
 
     def _conn_sel_port(self):
         if not hasattr(self, "conn_port") or self.conn_port.count() == 0:
             return None
-        return self.conn_port.currentData()
+        dev = self.conn_port.currentData()
+        if dev:
+            self.conn_device = dev
+            self._conn_is_ble = False   # vybrán sériový port → čti/zapisuj po kabelu
+            self._update_conn_indicator()
+            self._save_conn_state()
+        return dev
 
     def _conn_set_model(self, ident, label, baud=None):
         self.conn_ident = ident
@@ -1803,6 +3085,8 @@ class ChirpOKWindow(QMainWindow):
             self.conn_model_lbl.setObjectName("" if ident else "dim")
             self.conn_model_lbl.setStyleSheet(
                 "" if ident else "")
+        self._update_conn_indicator()
+        self._save_conn_state()
 
     def _conn_pick_model(self, m):
         """Uživatel klikl na model v seznamu – nastav ho jako aktivní."""
@@ -1842,7 +3126,7 @@ class ChirpOKWindow(QMainWindow):
 
         worker.signals.done.connect(done)
         worker.signals.error.connect(err)
-        self._start(worker)
+        self._start(worker, comm=True, direction=t("comm.dir_detect"))
 
     def _conn_read(self):
         from chirp.okui import comm
@@ -1865,6 +3149,9 @@ class ChirpOKWindow(QMainWindow):
                 try:
                     sig.progress.emit(t("conn.read_progress",
                                         cur=status.cur, max=status.max))
+                    _m = getattr(status, "max", 0) or 0
+                    sig.progress_pct.emit(
+                        int(status.cur * 100 / _m) if _m else -1)
                 except Exception:
                     pass
             return comm.read_memories(ident, dev, baud, progress=prog)
@@ -1876,8 +3163,9 @@ class ChirpOKWindow(QMainWindow):
 
         def done(result):
             self.conn_read_btn.setEnabled(True)
-            channels, info = result
-            self._conn_load_into_memories(channels, info, label)
+            channels, info, radio = result
+            self._conn_is_ble = False        # čteno po kabelu
+            self._conn_load_into_memories(channels, info, label, radio)
 
         def err(msg):
             self.conn_read_btn.setEnabled(True)
@@ -1886,34 +3174,61 @@ class ChirpOKWindow(QMainWindow):
         worker.signals.progress.connect(on_prog)
         worker.signals.done.connect(done)
         worker.signals.error.connect(err)
-        self._start(worker)
+        self._start(worker, comm=True, direction=t("comm.dir_read"))
 
-    def _conn_load_into_memories(self, channels, info, label):
-        """Načtená data z rádia vloží do editovatelného seznamu Pamětí."""
+    def _conn_say(self, msg):
+        """Zpětná vazba viditelná z obou sekcí: stavový řádek + toast, a když
+        je panel Rádio postavený, i jeho štítek conn_status."""
+        self.notify(msg)
+        lbl = getattr(self, "conn_status", None)
+        try:
+            if lbl is not None:
+                lbl.setText(msg)
+        except RuntimeError:
+            pass        # widget mohl být zrušen při přepnutí sekce
+
+    def _conn_load_into_memories(self, channels, info, label, radio=None):
+        """Načtená data z rádia zpřístupní v sekci Paměti.
+
+        Když dostaneme objekt rádia (``radio``), ponecháme jeho **nativní
+        obraz** – stejně jako CHIRP: ukládá se jako .img a zachová všechna
+        nastavení rádia. Jinak (záloha) vznikne generický CSV seznam.
+        """
         used = [c for c in channels if not c.empty]
         if not used:
-            self.conn_status.setText(t("conn.read_empty", label=label))
+            self._conn_say(t("conn.read_empty", label=label))
             return
         try:
-            self.radio = backend.new_csv()
-            backend.place_channels_at(self.radio, used, 1)
-            self.channels, self.features = backend.read_channels(self.radio)
-            self._is_new = True
             d = os.path.expanduser("~/ChirpOK")
             os.makedirs(d, exist_ok=True)
-            self.loaded_path = os.path.join(d, "Untitled.csv")
+            if radio is not None:
+                # nativní obraz rádia (.img)
+                self.radio = radio
+                self.channels, self.features = backend.read_channels(self.radio)
+                self._is_new = False
+                model = (info.get("model") or "radio")
+                safe = "".join(ch if ch.isalnum() else "_" for ch in model)
+                self.loaded_path = os.path.join(d, f"{safe}.img")
+            else:
+                # záloha: generický CSV seznam
+                self.radio = backend.new_csv()
+                backend.place_channels_at(self.radio, used, 1)
+                self.channels, self.features = backend.read_channels(self.radio)
+                self._is_new = True
+                self.loaded_path = os.path.join(d, "Untitled.csv")
+            self._dirty = True           # nová neuložená data z rádia
         except Exception as exc:
             traceback.print_exc()
-            self.conn_status.setText(t("conn.read_err", err=exc))
+            self._conn_say(t("conn.read_err", err=exc))
             return
-        self.conn_status.setText(
-            t("conn.read_ok", n=len(used), label=label))
-        self._set_status(t("conn.read_ok", n=len(used), label=label))
+        self._conn_say(t("conn.read_ok", n=len(used), label=label))
         self._select_nav(NAV_KANALY)
 
-    # ================= obrazovka: Radia (nejdřív značky) =================
-    def _show_radios(self):
-        self.title.setText(t("radios.title"))
+    # ======= sekce připojení k rádiu (vestavěná do Nastavení) =======
+    def _build_conn_section(self):
+        """Postaví widget s připojením k rádiu a výběrem modelu.
+        Dřív to byla samostatná položka menu „Rádio"; teď je součástí
+        Nastavení. Vrací widget (nemontuje ho sám)."""
         w = QWidget()
         lay = QVBoxLayout(w)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -1944,21 +3259,21 @@ class ChirpOKWindow(QMainWindow):
         self.radio_holder_lay = QVBoxLayout(self.radio_holder)
         self.radio_holder_lay.setContentsMargins(0, 0, 0, 0)
         self.radio_holder_lay.setSpacing(6)
-        lay.addWidget(self.radio_holder, 1)
-        self._set_body(w)
+        lay.addWidget(self.radio_holder)
 
         if self._all_models is None:
             self.radio_count.setText(t("radios.loading"))
             self._load_models_async()
         else:
             self._render_radios_view()
+        return w
 
     def _load_models_async(self):
         worker = _Worker(lambda sig: backend.list_radio_models())
 
         def done(models):
             self._all_models = models
-            if self._nav == NAV_RADIA:
+            if self._nav == NAV_SETTINGS:
                 self._render_radios_view()
 
         worker.signals.done.connect(done)
@@ -2098,8 +3413,14 @@ class ChirpOKWindow(QMainWindow):
         lmenu = QMenu(load_btn)
         for label, items in [
             (t("temp.load_vhf"), presets.VHF_UHF_SHARED),
+            (t("temp.load_iaru_vhf"), presets.IARU_VHF_SIMPLEX),
+            (t("temp.load_iaru_uhf"), presets.IARU_UHF_SIMPLEX),
+            (t("temp.load_aprs"), presets.APRS_ISS),
+            (t("temp.load_rsk"), presets.RSK_SHARED_CR),
             (t("temp.load_pmr"), presets.PMR446),
             (t("temp.load_cb"), presets.CB_27MHZ),
+            (t("temp.load_marine"), presets.MARINE_VHF),
+            (t("temp.load_hzs"), presets.HZS_FIRE),
         ]:
             act = lmenu.addAction(label)
             act.triggered.connect(
@@ -2112,7 +3433,6 @@ class ChirpOKWindow(QMainWindow):
         import_btn = self._toolbtn(t("temp.import"), self._scratch_import,
                                    _folder_icon(T.TEXT), name="topaction")
         load.addWidget(import_btn)
-        load.addWidget(self._btn(t("temp.clear"), self._scratch_clear))
         load.addStretch(1)
         self.scratch_count = QLabel("")
         self.scratch_count.setObjectName("dim")
@@ -2123,8 +3443,10 @@ class ChirpOKWindow(QMainWindow):
         ins = QHBoxLayout()
         ins.setSpacing(6)
         self.scratch_pos = None
+        self.scratch_insert_lbl = None
         if self._radio_loaded():
-            ins.addWidget(QLabel(t("temp.insert")))
+            self.scratch_insert_lbl = QLabel(t("temp.insert"))
+            ins.addWidget(self.scratch_insert_lbl)
             self.scratch_pos = QComboBox()
             self.scratch_pos.setEditable(True)
             self.scratch_pos.setInsertPolicy(QComboBox.NoInsert)
@@ -2161,6 +3483,7 @@ class ChirpOKWindow(QMainWindow):
         tb.addWidget(self._btn("↓ " + t("ed.move_down"),
                                lambda: self._scratch_move(1)))
         tb.addWidget(self._btn(t("ed.delete"), self._scratch_delete))
+        tb.addWidget(self._btn(t("temp.clear"), self._scratch_clear))
         tb.addStretch(1)
         hint = QLabel(t("ed.hint_qt"))
         hint.setObjectName("faint")
@@ -2174,7 +3497,9 @@ class ChirpOKWindow(QMainWindow):
         lay.addWidget(self.scratch_table, 1)
 
         self._set_body(w)
+        self._restore_view_state(NAV_TEMP, self.scratch_model, self.scratch_table)
         self._scratch_update_count()
+        self._update_scratch_insert_label()
 
     def _scratch_update_count(self):
         if hasattr(self, "scratch_count"):
@@ -2258,8 +3583,8 @@ class ChirpOKWindow(QMainWindow):
         self._set_status(t("rep.downloading"))
 
         def job(sig):
-            return repeaters.fetch_czech_repeaters(
-                progress=lambda s, p: sig.progress.emit(f"{s} ({p}%)"))
+            return self._fetch_repeaters_src(
+                lambda s, p: sig.progress.emit(f"{s} ({p}%)"))
 
         worker = _Worker(job)
         worker.signals.progress.connect(self._set_status)
@@ -2342,14 +3667,36 @@ class ChirpOKWindow(QMainWindow):
             pos = int(m.group(1))
         self._insert_scratch_at(int(pos))
 
+    def _scratch_to_transfer(self):
+        """Které kanály z dočasného seznamu přenést: nic označeno = všechny,
+        něco označeno = jen označené (v pořadí seznamu)."""
+        checked = self.scratch_model.checked if self.scratch_model else set()
+        if checked:
+            return [c for c in self.scratch if c.number in checked]
+        return list(self.scratch)
+
+    def _scratch_transfer_count(self) -> int:
+        return len(self._scratch_to_transfer())
+
+    def _update_scratch_insert_label(self):
+        """Do věty „vložit od pozice" promítne počet přenášených kanálů."""
+        lbl = getattr(self, "scratch_insert_lbl", None)
+        if lbl is None:
+            return
+        try:
+            lbl.setText(t("temp.insert_n", n=self._scratch_transfer_count()))
+        except RuntimeError:
+            pass
+
     def _insert_scratch_at(self, start):
         if not self._radio_loaded() or not self.loaded_path:
             self.notify(t("temp.need_main"))
             return
-        if not self.scratch:
+        items = self._scratch_to_transfer()
+        if not items:
             self.notify(t("temp.empty"))
             return
-        count = len(self.scratch)
+        count = len(items)
         lo, hi = self.features.memory_bounds
         end = start + count - 1
         occupied = sum(1 for c in self.channels
@@ -2357,15 +3704,15 @@ class ChirpOKWindow(QMainWindow):
         out_of_bounds = end > hi
         # cílové pozice jsou volné a vejde se to -> prostě vlož
         if occupied == 0 and not out_of_bounds:
-            self._do_scratch_insert(start, shift=False)
+            self._do_scratch_insert(start, items, shift=False)
             return
         # kolize -> zeptej se co dál
         mode = self._ask_insert_conflict(start, count, occupied,
                                          out_of_bounds, hi)
         if mode == "shift":
-            self._do_scratch_insert(start, shift=True)
+            self._do_scratch_insert(start, items, shift=True)
         elif mode == "overwrite":
-            self._do_scratch_insert(start, shift=False)
+            self._do_scratch_insert(start, items, shift=False)
 
     def _ask_insert_conflict(self, start, count, occupied, out_of_bounds, hi):
         box = QMessageBox(self)
@@ -2391,13 +3738,13 @@ class ChirpOKWindow(QMainWindow):
             return "overwrite"
         return None
 
-    def _do_scratch_insert(self, start, shift):
+    def _do_scratch_insert(self, start, items, shift):
         try:
             if shift:
-                backend.insert_blanks(self.radio, start, len(self.scratch))
+                backend.insert_blanks(self.radio, start, len(items))
             written, warns = backend.place_channels_at(
-                self.radio, self.scratch, start)
-            backend.save_radio(self.radio, self.loaded_path)
+                self.radio, items, start)
+            self._autosave()
             self.channels, self.features = backend.read_channels(self.radio)
         except Exception as exc:
             traceback.print_exc()
@@ -2501,12 +3848,21 @@ class ChirpOKWindow(QMainWindow):
         view.setSelectionMode(QAbstractItemView.NoSelection)
         return view
 
+    def _fetch_repeaters_src(self, progress_cb):
+        """Vybere zdroj převaděčů: je-li nastavený RepeaterBook token, použije
+        RepeaterBook; jinak veřejný český zdroj smoce.net."""
+        token = get_cfg(CFG_RB_TOKEN)
+        if token:
+            return repeaters.fetch_repeaterbook(
+                token, get_cfg(CFG_RB_CONTACT), progress=progress_cb)
+        return repeaters.fetch_czech_repeaters(progress=progress_cb)
+
     def _fetch_repeaters(self):
         self._set_status(t("rep.downloading"))
 
         def job(sig):
-            return repeaters.fetch_czech_repeaters(
-                progress=lambda s, p: sig.progress.emit(f"{s} ({p}%)"))
+            return self._fetch_repeaters_src(
+                lambda s, p: sig.progress.emit(f"{s} ({p}%)"))
 
         worker = _Worker(job)
         worker.signals.progress.connect(self._set_status)
@@ -2526,13 +3882,269 @@ class ChirpOKWindow(QMainWindow):
             lambda msg: self.notify(t("rep.failed", err=msg)))
         self._start(worker)
 
+    # ================= obrazovka: Nastavení rádia =================
+    def _show_radio_settings(self):
+        """Obecné nastavení stanice (ne jen paměti) – čte se z ovladače přes
+        get_settings() a zapisuje přes set_settings() do obrazu rádia."""
+        self.title.setText(t("nav.radio_cfg"))
+        w = QWidget()
+        outer = QVBoxLayout(w)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(10)
+
+        if not self._radio_loaded():
+            msg = QLabel(t("rcfg.need_image"))
+            msg.setObjectName("dim")
+            msg.setWordWrap(True)
+            outer.addWidget(msg)
+            outer.addStretch(1)
+            self._set_body(w)
+            return
+
+        rf = self.radio.get_features()
+        if not getattr(rf, "has_settings", False):
+            msg = QLabel(t("rcfg.unsupported"))
+            msg.setObjectName("dim")
+            msg.setWordWrap(True)
+            outer.addWidget(msg)
+            outer.addStretch(1)
+            self._set_body(w)
+            return
+
+        try:
+            self._radio_settings = self.radio.get_settings()
+        except Exception as exc:
+            traceback.print_exc()
+            msg = QLabel(t("rcfg.read_err", err=exc))
+            msg.setObjectName("warn")
+            msg.setWordWrap(True)
+            outer.addWidget(msg)
+            outer.addStretch(1)
+            self._set_body(w)
+            return
+
+        intro = QLabel(t("rcfg.intro"))
+        intro.setObjectName("dim")
+        intro.setWordWrap(True)
+        outer.addWidget(intro)
+        warn = QLabel("⚠  " + t("rcfg.warn"))
+        warn.setObjectName("warn")
+        warn.setWordWrap(True)
+        outer.addWidget(warn)
+
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        area.setFrameShape(QFrame.NoFrame)
+        inner = QWidget()
+        lay = QVBoxLayout(inner)
+        lay.setContentsMargins(0, 0, 8, 0)
+        lay.setSpacing(10)
+        for group in self._radio_settings:
+            self._render_settings_card(lay, group)
+        lay.addStretch(1)
+        area.setWidget(inner)
+        outer.addWidget(area, 1)
+
+        row = QHBoxLayout()
+        row.addWidget(self._primary_btn(t("rcfg.save"),
+                                        self._apply_radio_settings))
+        row.addStretch(1)
+        outer.addLayout(row)
+        self._set_body(w)
+
+    def _render_settings_card(self, parent_lay, group):
+        """Vykreslí skupinu nastavení jako blok (kartu) s dvousloupcovými položkami."""
+        name = group.get_shortname() or group.get_name()
+        card = QFrame()
+        card.setObjectName("rcfgcard")
+        cl = QVBoxLayout(card)
+        cl.setContentsMargins(14, 10, 14, 12)
+        cl.setSpacing(8)
+        head = QLabel(rcfg_tr(name))
+        head.setObjectName("rcfghdr")
+        cl.addWidget(head)
+        self._render_settings_items(cl, group)
+        parent_lay.addWidget(card)
+
+    def _render_settings_items(self, cl, group):
+        """Do layoutu karty poskládá položky skupiny dvousloupcově; podskupiny
+        dostanou vlastní podnadpis a vlastní dvousloupcovou mřížku."""
+        import chirp.settings as cs
+        pairs = []          # (label, editor) pro přímé RadioSetting
+        subgroups = []
+        for el in group:
+            if isinstance(el, cs.RadioSetting):
+                editor = self._build_setting_editor(el)
+                if editor is not None:
+                    lbl = QLabel(rcfg_tr(el.get_shortname() or el.get_name()) + ":")
+                    pairs.append((lbl, editor))
+            elif isinstance(el, cs.RadioSettingGroup):
+                subgroups.append(el)
+        if pairs:
+            grid = QGridLayout()
+            grid.setContentsMargins(0, 0, 0, 0)
+            grid.setHorizontalSpacing(16)
+            grid.setVerticalSpacing(6)
+            grid.setColumnStretch(1, 1)
+            grid.setColumnStretch(3, 1)
+            grid.setColumnMinimumWidth(2, 12)   # mezera mezi sloupci
+            for i, (lbl, editor) in enumerate(pairs):
+                row, col = divmod(i, 2)
+                base = col * 2          # 0 nebo 2 (po vložené mezeře je editor na 1/3… ale mezera je sloupec 2)
+                # rozložení: [lbl0][ed0][mezera][lbl1][ed1] → sloupce 0,1,2,3,4
+                if col == 0:
+                    grid.addWidget(lbl, row, 0)
+                    grid.addWidget(editor, row, 1)
+                else:
+                    grid.addWidget(lbl, row, 3)
+                    grid.addWidget(editor, row, 4)
+            grid.setColumnStretch(1, 1)
+            grid.setColumnStretch(4, 1)
+            cl.addLayout(grid)
+        for sub in subgroups:
+            sub_name = sub.get_shortname() or sub.get_name()
+            sub_head = QLabel(rcfg_tr(sub_name))
+            sub_head.setObjectName("rcfgsub")
+            cl.addWidget(sub_head)
+            self._render_settings_items(cl, sub)
+
+    def _build_setting_editor(self, setting):
+        """Z jednoho RadioSetting udělá editační widget (podle typu hodnoty)."""
+        vals = setting.value
+        if not isinstance(vals, list):
+            vals = [vals]
+        widgets = [self._value_widget(v) for v in vals]
+        widgets = [x for x in widgets if x is not None]
+        if not widgets:
+            return None
+        if len(widgets) == 1:
+            return widgets[0]
+        box = QWidget()
+        hl = QHBoxLayout(box)
+        hl.setContentsMargins(0, 0, 0, 0)
+        hl.setSpacing(6)
+        for x in widgets:
+            hl.addWidget(x)
+        hl.addStretch(1)
+        return box
+
+    def _value_widget(self, v):
+        import chirp.settings as cs
+        mutable = True
+        try:
+            mutable = v.get_mutable()
+        except Exception:
+            pass
+        if isinstance(v, cs.RadioSettingValueBoolean):
+            cb = QCheckBox()
+            cb.setChecked(bool(v.get_value()))
+            cb.toggled.connect(lambda on, vv=v: self._set_rs(vv, bool(on)))
+            cb.setEnabled(mutable)
+            return cb
+        if isinstance(v, cs.RadioSettingValueList):   # i Map
+            combo = QComboBox()
+            opts = [str(o) for o in v.get_options()]
+            combo.addItems(opts)
+            cur = str(v.get_value())
+            if cur in opts:
+                combo.setCurrentIndex(opts.index(cur))
+            combo.setMinimumWidth(200)
+            combo.currentTextChanged.connect(
+                lambda txt, vv=v: self._set_rs(vv, txt))
+            combo.setEnabled(mutable)
+            return combo
+        if isinstance(v, cs.RadioSettingValueInteger):
+            sp = QSpinBox()
+            sp.setMinimum(int(v.get_min()))
+            sp.setMaximum(int(v.get_max()))
+            try:
+                sp.setSingleStep(int(v.get_step()) or 1)
+            except Exception:
+                pass
+            sp.setValue(int(v.get_value()))
+            sp.valueChanged.connect(lambda val, vv=v: self._set_rs(vv, int(val)))
+            sp.setEnabled(mutable)
+            return sp
+        if isinstance(v, cs.RadioSettingValueFloat):
+            ds = QDoubleSpinBox()
+            lo = v.get_min()
+            hi = v.get_max()
+            ds.setMinimum(float(lo) if lo is not None else -1e9)
+            ds.setMaximum(float(hi) if hi is not None else 1e9)
+            ds.setDecimals(4)
+            ds.setValue(float(v.get_value()))
+            ds.valueChanged.connect(
+                lambda val, vv=v: self._set_rs(vv, float(val)))
+            ds.setEnabled(mutable)
+            return ds
+        if isinstance(v, cs.RadioSettingValueString):
+            le = QLineEdit(str(v.get_value()).rstrip())
+            try:
+                le.setMaxLength(int(v.maxlength))
+            except Exception:
+                pass
+            le.setMinimumWidth(200)
+            le.editingFinished.connect(
+                lambda vv=v, wd=le: self._set_rs_str(vv, wd))
+            le.setEnabled(mutable)
+            return le
+        # neznámý typ – jen zobraz jako text
+        le = QLineEdit(str(v.get_value()))
+        le.setReadOnly(True)
+        return le
+
+    def _set_rs(self, v, newval):
+        try:
+            v.set_value(newval)
+        except Exception as exc:
+            self.notify(t("rcfg.invalid", err=exc))
+
+    def _set_rs_str(self, v, widget):
+        try:
+            v.set_value(widget.text())
+        except Exception as exc:
+            self.notify(t("rcfg.invalid", err=exc))
+            try:
+                widget.setText(str(v.get_value()).rstrip())
+            except Exception:
+                pass
+
+    def _apply_radio_settings(self):
+        rs = getattr(self, "_radio_settings", None)
+        if not rs or not self._radio_loaded():
+            return
+        try:
+            self.radio.set_settings(rs)
+        except Exception as exc:
+            traceback.print_exc()
+            self.notify(t("rcfg.save_err", err=exc))
+            return
+        self._autosave()
+        self.notify(t("rcfg.saved"))
+
     # ================= obrazovka: Nastavení =================
     def _show_settings(self):
         self.title.setText(t("nav.settings"))
         w = QWidget()
-        lay = QVBoxLayout(w)
-        lay.setContentsMargins(0, 0, 0, 0)
+        wrap = QVBoxLayout(w)
+        wrap.setContentsMargins(0, 0, 0, 0)
+        wrap.setSpacing(0)
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        area.setFrameShape(QFrame.NoFrame)
+        self._cur_scroll = area        # pro zachování pozice při změně jazyka/motivu
+        inner = QWidget()
+        lay = QVBoxLayout(inner)
+        lay.setContentsMargins(0, 0, 8, 0)
         lay.setSpacing(18)
+
+        # --- Připojení k rádiu (dřív samostatná sekce „Rádio") ---
+        lay.addWidget(self._settings_heading(t("settings.connection")))
+        lay.addWidget(self._build_conn_section())
+        sep = QFrame()
+        sep.setObjectName("hline")
+        sep.setFrameShape(QFrame.HLine)
+        lay.addWidget(sep)
 
         # --- Vzhled (světlý/tmavý režim) ---
         lay.addWidget(self._settings_heading(t("settings.appearance")))
@@ -2540,10 +4152,12 @@ class ChirpOKWindow(QMainWindow):
         theme_row.setSpacing(8)
         theme_row.addWidget(QLabel(t("settings.theme")))
         self.theme_combo = QComboBox()
+        self.theme_combo.addItem(t("settings.theme_auto"), "auto")
         self.theme_combo.addItem(t("settings.theme_light"), "light")
         self.theme_combo.addItem(t("settings.theme_dark"), "dark")
-        self.theme_combo.setCurrentIndex(1 if T.mode == "dark" else 0)
-        self.theme_combo.setFixedWidth(200)
+        _tci = {"auto": 0, "light": 1, "dark": 2}.get(T.pref, 0)
+        self.theme_combo.setCurrentIndex(_tci)
+        self.theme_combo.setFixedWidth(220)
         self.theme_combo.currentIndexChanged.connect(
             lambda i: self._set_theme(self.theme_combo.itemData(i)))
         theme_row.addWidget(self.theme_combo)
@@ -2556,18 +4170,67 @@ class ChirpOKWindow(QMainWindow):
         lang_row.setSpacing(8)
         lang_row.addWidget(QLabel(t("settings.language")))
         self.lang_combo = QComboBox()
+        self.lang_combo.addItem(t("settings.lang_auto"), "auto")
         for code, name in i18n.LANGS.items():
             self.lang_combo.addItem(name, code)
-        cur = list(i18n.LANGS).index(i18n.get_lang())
-        self.lang_combo.setCurrentIndex(cur)
-        self.lang_combo.setFixedWidth(200)
+        pref = i18n.get_lang_pref()
+        if pref == "auto":
+            self.lang_combo.setCurrentIndex(0)
+        else:
+            self.lang_combo.setCurrentIndex(1 + list(i18n.LANGS).index(pref))
+        self.lang_combo.setFixedWidth(220)
         self.lang_combo.currentIndexChanged.connect(
             lambda i: self._set_language(self.lang_combo.itemData(i)))
         lang_row.addWidget(self.lang_combo)
         lang_row.addStretch(1)
         lay.addLayout(lang_row)
 
+        # --- Rádio ---
+        lay.addWidget(self._settings_heading(t("settings.radio")))
+        self.confirm_rw_cb = QCheckBox(t("settings.confirm_rw"))
+        self.confirm_rw_cb.setChecked(get_flag(CFG_CONFIRM_RW, True))
+        self.confirm_rw_cb.toggled.connect(
+            lambda on: set_flag(CFG_CONFIRM_RW, bool(on)))
+        lay.addWidget(self.confirm_rw_cb)
+        hint = QLabel(t("settings.confirm_rw_hint"))
+        hint.setObjectName("dim")
+        hint.setWordWrap(True)
+        lay.addWidget(hint)
+
+        # --- Převaděče (RepeaterBook) ---
+        lay.addWidget(self._settings_heading(t("settings.repeaters")))
+        rbhint = QLabel(t("settings.rb_hint"))
+        rbhint.setObjectName("dim")
+        rbhint.setWordWrap(True)
+        rbhint.setTextFormat(Qt.RichText)
+        rbhint.setOpenExternalLinks(True)
+        lay.addWidget(rbhint)
+
+        rb_form = QGridLayout()
+        rb_form.setHorizontalSpacing(8)
+        rb_form.addWidget(QLabel(t("settings.rb_token")), 0, 0)
+        self.rb_token_edit = QLineEdit(get_cfg(CFG_RB_TOKEN))
+        self.rb_token_edit.setPlaceholderText("app_… / rbuapp_…")
+        self.rb_token_edit.setMinimumWidth(320)
+        self.rb_token_edit.editingFinished.connect(
+            lambda: set_cfg(CFG_RB_TOKEN, self.rb_token_edit.text()))
+        rb_form.addWidget(self.rb_token_edit, 0, 1)
+        rb_form.addWidget(QLabel(t("settings.rb_contact")), 1, 0)
+        self.rb_contact_edit = QLineEdit(get_cfg(CFG_RB_CONTACT))
+        self.rb_contact_edit.setPlaceholderText(t("settings.rb_contact_ph"))
+        self.rb_contact_edit.editingFinished.connect(
+            lambda: set_cfg(CFG_RB_CONTACT, self.rb_contact_edit.text()))
+        rb_form.addWidget(self.rb_contact_edit, 1, 1)
+        rb_form.setColumnStretch(1, 1)
+        lay.addLayout(rb_form)
+        rbhint2 = QLabel(t("settings.rb_hint2"))
+        rbhint2.setObjectName("faint")
+        rbhint2.setWordWrap(True)
+        lay.addWidget(rbhint2)
+
         lay.addStretch(1)
+        area.setWidget(inner)
+        wrap.addWidget(area, 1)
         self._set_body(w)
 
     def _settings_heading(self, text):
@@ -2576,9 +4239,9 @@ class ChirpOKWindow(QMainWindow):
         return lbl
 
     def _set_theme(self, mode):
-        if mode not in ("light", "dark") or mode == T.mode:
+        if mode not in ("auto", "light", "dark") or mode == T.pref:
             return
-        T.apply(mode)
+        T.set_pref(mode, self._system_color_scheme())
         T.save()
         self._rebuild()
 
@@ -2598,6 +4261,15 @@ class ChirpOKWindow(QMainWindow):
         lay = QVBoxLayout(inner)
         lay.setContentsMargins(0, 0, 8, 0)
         lay.setSpacing(4)
+
+        logo_path = os.path.join(os.path.dirname(__file__), "assets",
+                                 "icon_256.png")
+        if os.path.exists(logo_path):
+            logo = QLabel()
+            logo.setPixmap(QPixmap(logo_path).scaled(
+                96, 96, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            lay.addWidget(logo)
+            lay.addSpacing(8)
 
         head = QLabel(f"{APP_NAME} {APP_VERSION}")
         head.setStyleSheet("font-size:16px; font-weight:700;")
@@ -2631,6 +4303,41 @@ class ChirpOKWindow(QMainWindow):
             lbl.setObjectName("faint")
             lbl.setWordWrap(True)
             lay.addWidget(lbl)
+        lay.addSpacing(14)
+
+        # --- Log / diagnostika (skrytý; jen zkopírovat / uložit) ------------
+        loghead = QLabel(t("about.log"))
+        loghead.setStyleSheet("font-weight:600;")
+        lay.addWidget(loghead)
+        loghint = QLabel(t("about.log_hint"))
+        loghint.setObjectName("dim")
+        loghint.setWordWrap(True)
+        lay.addWidget(loghint)
+
+        logbtns = QHBoxLayout()
+        logbtns.setSpacing(10)
+        logbtns.addWidget(self._btn(t("about.log_copy"), self._copy_log))
+        logbtns.addWidget(self._btn(t("about.log_save"), self._save_log))
+        self.log_show_btn = self._btn(t("about.log_show"),
+                                      self._toggle_log_view)
+        logbtns.addWidget(self.log_show_btn)
+        logbtns.addSpacing(18)
+        dbg_cb = QCheckBox(t("about.log_debug"))
+        dbg_cb.setChecked(get_flag(CFG_DEBUG_LOG, False))
+        dbg_cb.toggled.connect(self._toggle_debug_log)
+        logbtns.addWidget(dbg_cb)
+        logbtns.addStretch(1)
+        lay.addLayout(logbtns)
+
+        # textové pole je skryté, zobrazí se až po „Zobrazit"
+        self.log_view = QPlainTextEdit()
+        self.log_view.setReadOnly(True)
+        self.log_view.setFont(QFont("monospace", 9))
+        self.log_view.setMinimumHeight(220)
+        self.log_view.setLineWrapMode(QPlainTextEdit.NoWrap)
+        self.log_view.setVisible(False)
+        lay.addWidget(self.log_view)
+
         lay.addStretch(1)
         area.setWidget(inner)
         outer.addWidget(area, 1)
@@ -2654,6 +4361,66 @@ class ChirpOKWindow(QMainWindow):
         # hned zkontroluj, zda beta verze není k dispozici
         self._start_update_check(manual=True)
 
+    # ---- log / diagnostika ----
+    def _refresh_log(self):
+        from chirp.okui import applog
+        if getattr(self, "log_view", None) is None:
+            return
+        self.log_view.setPlainText(applog.full_report())
+        # posuň na konec (nejnovější záznamy)
+        sb = self.log_view.verticalScrollBar()
+        sb.setValue(sb.maximum())
+
+    def _copy_log(self):
+        from chirp.okui import applog
+        QApplication.clipboard().setText(applog.full_report())
+        self.notify(t("about.log_copied", n=applog.line_count()))
+
+    def _save_log(self):
+        from chirp.okui import applog
+        import datetime
+        default = os.path.join(
+            os.path.expanduser("~"),
+            "kreeket-log-" + datetime.datetime.now().strftime("%Y%m%d-%H%M")
+            + ".txt")
+        path, _ = QFileDialog.getSaveFileName(
+            self, t("about.log_save"), default, "Text (*.txt);;Vše (*)")
+        if not path:
+            return
+        if not os.path.splitext(path)[1]:
+            path += ".txt"
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(applog.full_report())
+        except Exception as exc:
+            self.notify(t("about.log_save_err", err=exc))
+            return
+        self.notify(t("about.log_saved", file=os.path.basename(path)))
+
+    def _toggle_log_view(self):
+        v = getattr(self, "log_view", None)
+        if v is None:
+            return
+        show = not v.isVisible()
+        if show:
+            self._refresh_log()
+        v.setVisible(show)
+        if hasattr(self, "log_show_btn"):
+            self.log_show_btn.setText(
+                t("about.log_hide") if show else t("about.log_show"))
+
+    def _clear_log(self):
+        from chirp.okui import applog
+        applog.clear()
+        self._refresh_log()
+
+    def _toggle_debug_log(self, on):
+        from chirp.okui import applog
+        set_flag(CFG_DEBUG_LOG, bool(on))
+        applog.set_debug(bool(on))
+        if getattr(self, "log_view", None) is not None and self.log_view.isVisible():
+            self._refresh_log()
+
     # ================= zápis do radia =================
     def _apply_specs(self, specs, what):
         if not self._radio_loaded() or not self.loaded_path:
@@ -2661,7 +4428,7 @@ class ChirpOKWindow(QMainWindow):
             return
         try:
             written, warns = backend.apply_channels_to_radio(self.radio, specs)
-            backend.save_radio(self.radio, self.loaded_path)
+            self._autosave()
             self.channels, self.features = backend.read_channels(self.radio)
         except Exception as exc:
             traceback.print_exc()
@@ -2699,7 +4466,7 @@ class ChirpOKWindow(QMainWindow):
         path, _ = QFileDialog.getSaveFileName(
             self, t("app.save_image"), start, flt)
         if not path:
-            return
+            return False
         # doplň příponu, pokud chybí
         root, ext = os.path.splitext(path)
         if not ext:
@@ -2708,11 +4475,13 @@ class ChirpOKWindow(QMainWindow):
             backend.save_radio(self.radio, path)
             self.loaded_path = path
             self._is_new = False
+            self._dirty = False          # uloženo → žádné neuložené změny
         except Exception as exc:
             traceback.print_exc()
             self.notify(t("save.error", err=exc))
-            return
+            return False
         self._set_status(t("save.ok", file=os.path.basename(path)))
+        return True
 
     def load_image(self, path):
         if not path or not os.path.exists(path):
@@ -2723,6 +4492,7 @@ class ChirpOKWindow(QMainWindow):
             self.channels, self.features = backend.read_channels(self.radio)
             self.loaded_path = path
             self._is_new = False
+            self._dirty = False          # čerstvě načteno = beze změn
         except Exception as exc:
             traceback.print_exc()
             self.notify(t("act.load_error", err=exc))
@@ -2786,6 +4556,9 @@ class _SimpleModel(QAbstractTableModel):
 
 def main(argv=None):
     argv = list(sys.argv if argv is None else argv)
+    from chirp.okui import applog
+    applog.install()                    # záchyt logu pro sekci O programu
+    applog.set_debug(get_flag(CFG_DEBUG_LOG, False))   # podrobný log dle volby
     app = QApplication.instance() or QApplication(argv)
     app.setApplicationName(APP_NAME)
     app.setApplicationDisplayName(APP_NAME)

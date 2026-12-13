@@ -1,0 +1,25 @@
+# KREEKET - externí (komunitní) ovladače radiostanic
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Balíček s komunitními CHIRP ovladači, které nejsou součástí jádra CHIRP.
+
+Tyto ovladače se NEnačítají automaticky přes ``directory.import_drivers()``
+(ten prohledává jen ``chirp/drivers``). Importují se cíleně, až když jsou
+potřeba (viz ``chirp.okui.comm``), aby případná chyba importu nerozbila
+celou aplikaci.
+
+Obsah:
+
+* ``f4hwn_v7_0_0`` – oficiální CHIRP ovladač firmwaru **F4HWN v7.0.0** pro
+  Quansheng **UV-K1 / UV-K5 V3** (MCU PY32). Stažen z vydání projektu
+  https://github.com/armel/uv-k1-k5v3-firmware-custom (asset
+  ``f4hwn.chirp.v7.0.0.py``, release v7.0.0). GPLv2+ (c) Jacek Lipkowski
+  (SQ5BPF), EGZUMER, JOC2, F4HWN. Soubor je ponechán beze změny. Umí číst
+  i **zapisovat** do stanice s tímto firmwarem.
+
+* ``uvk10pro_f4wat`` – komunitní CHIRP ovladač pro Quansheng **UV-K10 Pro**
+  s **originálním** firmwarem. Stažen beze změny z
+  https://github.com/jdenoy/chirp-uvk10pro (``uvk10pro.py`` v0.2.1), GPLv3+
+  (c) Johan Denoyer (F4WAT). V registru „Quansheng UV-K10 Pro (F4WAT)". Umí
+  číst i **zapisovat** (diff jen do oblasti kanálů, s ověřením). Protokol je
+  reverzně odvozený, proto experimentální.
+"""

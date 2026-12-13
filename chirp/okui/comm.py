@@ -113,6 +113,86 @@ def _open_pipe(rclass, device: str, baud: Optional[int] = None) -> _Pipe:
 # Ovladač, který přečte UV-K5/K1 bez ohledu na (i cizí) firmware.
 UVK5_READ_IDENT = "Quansheng_UV-K5_unsupported"
 
+# Externí (komunitní) CHIRP ovladače pro konkrétní alternativní firmwary.
+# Klíč = podřetězec (malými písmeny) hlášeného firmwaru stanice; hodnota =
+# (modul v chirp.okui.drivers_ext, MODEL registrované třídy). Takový ovladač
+# umí do stanice i zapisovat, na rozdíl od read-only náhrady výše.
+# Importují se líně až v okamžiku potřeby (viz _load_ext_driver), aby chyba
+# v nich nerozbila celou aplikaci a aby se cizí kód nenačítal zbytečně.
+_EXT_FW_DRIVERS = {
+    "f4hwn": ("chirp.okui.drivers_ext.f4hwn_v7_0_0",
+              "UV-K1 & UV-K5 V3 (F4HWN)"),
+}
+_ext_cache: dict[str, Optional[str]] = {}
+
+# Externí ovladače pro *samostatné modely* (ne firmware varianty UV-K5).
+# Mají vlastní protokol i vlastní detekční sondu. Importují se, aby se model
+# objevil v seznamu modelů a šel ručně vybrat i detekovat.
+# Klíč -> (modul v chirp.okui.drivers_ext, MODEL registrované třídy).
+_EXT_MODEL_DRIVERS = {
+    "uvk10pro": ("chirp.okui.drivers_ext.uvk10pro_f4wat",
+                 "UV-K10 Pro (F4WAT)"),
+}
+_model_cache: dict[str, Optional[str]] = {}
+
+
+def _load_model_driver(key: str) -> Optional[str]:
+    """Líně naimportuje externí ovladač samostatného modelu a vrátí jeho ident
+    (nebo None). Narozdíl od _load_ext_driver nepotřebuje wx stub. Kešuje se."""
+    if key in _model_cache:
+        return _model_cache[key]
+    ident = None
+    try:
+        import importlib
+        module_path, model = _EXT_MODEL_DRIVERS[key]
+        importlib.import_module(module_path)   # @directory.register se spustí
+        for cand, cls in directory.DRV_TO_RADIO.items():
+            if getattr(cls, "MODEL", None) == model:
+                ident = cand
+                break
+        if ident is None:
+            LOG.warning("ovladač modelu %s se naimportoval, ale model %r "
+                        "nebyl v registru", module_path, model)
+    except Exception as e:
+        LOG.warning("ovladač modelu %r nelze načíst: %s", key, e)
+    _model_cache[key] = ident
+    return ident
+
+
+def register_ext_drivers() -> None:
+    """Zajistí, že se externí (komunitní) ovladače objeví v registru modelů,
+    aby je bylo vidět v seznamu modelů (sekce Rádio). Volá se při stavbě
+    seznamu. Chyba jednoho ovladače nerozbije ostatní."""
+    for key in _EXT_MODEL_DRIVERS:
+        _load_model_driver(key)
+    for key in _EXT_FW_DRIVERS:
+        _load_ext_driver(key)
+
+
+def _load_ext_driver(key: str) -> Optional[str]:
+    """Líně naimportuje externí ovladač a vrátí jeho ident do CHIRP registru
+    (nebo None, když ho nelze načíst). Výsledek se kešuje."""
+    if key in _ext_cache:
+        return _ext_cache[key]
+    ident = None
+    try:
+        import importlib
+        from chirp.okui import compat
+        compat.ensure_wx_stub()                # ovladač dělá `import wx`
+        module_path, model = _EXT_FW_DRIVERS[key]
+        importlib.import_module(module_path)   # @directory.register se spustí
+        for cand, cls in directory.DRV_TO_RADIO.items():
+            if getattr(cls, "MODEL", None) == model:
+                ident = cand
+                break
+        if ident is None:
+            LOG.warning("externí ovladač %s se naimportoval, ale model %r "
+                        "nebyl nalezen v registru", module_path, model)
+    except Exception as e:
+        LOG.warning("externí ovladač pro %r nelze načíst: %s", key, e)
+    _ext_cache[key] = ident
+    return ident
+
 
 def _probe_uvk5(device: str) -> Optional[Detection]:
     """Zkusí pozdravit radiostanici rodiny Quansheng UV-K5/K1 (i s cizím
@@ -138,16 +218,58 @@ def _probe_uvk5(device: str) -> Optional[Detection]:
                 pass
     if not fw:
         return None
-    label = "Quansheng UV-K5/K1"
-    if fw:
-        label += f" ({fw})"
-    return Detection(device=device, ident=UVK5_READ_IDENT, label=label,
+    # Pro známé alternativní firmwary použij plnohodnotný (zapisovatelný)
+    # ovladač; jinak zůstává read-only náhrada.
+    ident = UVK5_READ_IDENT
+    fw_low = fw.lower()
+    for key in _EXT_FW_DRIVERS:
+        if key in fw_low:
+            ext_ident = _load_ext_driver(key)
+            if ext_ident:
+                ident = ext_ident
+            break
+    label = f"Quansheng UV-K5/K1 ({fw})"
+    if ident == UVK5_READ_IDENT:
+        label += " – jen čtení"
+    return Detection(device=device, ident=ident, label=label,
                      firmware=fw, baud=38400)
+
+
+def _probe_uvk10(device: str) -> Optional[Detection]:
+    """Zkusí navázat spojení s Quansheng UV-K10 Pro (originální FW). Pošle
+    jeho CONN_REQ a čeká CONN_RSP – rychlý, nedestruktivní handshake."""
+    ident = _load_model_driver("uvk10pro")
+    if not ident:
+        return None
+    cls = _get_radio(ident)
+    pipe = None
+    info = None
+    try:
+        pipe = _open_pipe(cls, device, 38400)
+        radio = cls(None)
+        radio.pipe = pipe
+        info = radio._link()          # CONN_REQ -> CONN_RSP (parse_conn_rsp)
+    except Exception as e:
+        LOG.debug("UV-K10 Pro handshake na %s selhal: %s", device, e)
+        info = None
+    finally:
+        if pipe is not None:
+            try:
+                pipe.close()
+            except Exception:
+                pass
+    if not info:
+        return None
+    ver = (info.get("version") or "").strip()
+    label = f"Quansheng UV-K10 Pro ({ver})" if ver else "Quansheng UV-K10 Pro"
+    return Detection(device=device, ident=ident, label=label,
+                     firmware=ver, baud=38400)
 
 
 # Registr sond pro automatickou identifikaci. Každá sonda dostane device
 # a vrátí Detection nebo None. Lze přidávat další rodiny stanic.
-_PROBES: list[Callable[[str], Optional[Detection]]] = [_probe_uvk5]
+# UV-K5/K1 první (nejčastější), pak UV-K10 Pro.
+_PROBES: list[Callable[[str], Optional[Detection]]] = [_probe_uvk5, _probe_uvk10]
 
 
 def identify(devices: Optional[list[str]] = None,
@@ -178,14 +300,26 @@ def identify(devices: Optional[list[str]] = None,
 
 
 # ---- čtení pamětí ---------------------------------------------------------
+def _get_radio(ident: str):
+    """directory.get_radio(ident), ale když ident chybí (externí ovladač ještě
+    nenaregistrovaný – třeba po obnově posledního spojení), doregistruje je."""
+    try:
+        return directory.get_radio(ident)
+    except Exception:
+        register_ext_drivers()
+        return directory.get_radio(ident)
+
+
 def read_memories(ident: str, device: str, baud: Optional[int] = None,
                   progress: Optional[Callable[[object], None]] = None):
-    """Stáhne obsah stanice a vrátí (channels, info).
+    """Stáhne obsah stanice a vrátí (channels, info, radio).
 
-    channels: list backend.Channel; info: dict(firmware, model, vendor).
+    channels: list backend.Channel; info: dict(firmware, model, vendor);
+    radio: samotný objekt rádia CHIRP s načteným obrazem (pipe je už zavřená,
+    ale objekt lze dál editovat a uložit jako nativní .img).
     """
     from chirp.okui import backend
-    cls = directory.get_radio(ident)
+    cls = _get_radio(ident)
     pipe = _open_pipe(cls, device, baud)
     radio = cls(pipe)
     if progress:
@@ -204,11 +338,111 @@ def read_memories(ident: str, device: str, baud: Optional[int] = None,
         "firmware": (getattr(radio, "metadata", {}) or {}).get(
             "uvk5_firmware", ""),
     }
-    return channels, info
+    return channels, info, radio
+
+
+# zapamatovaná funkční BLE sériová dvojice (rx, tx) pro danou adresu –
+# aby zápis použil stejné charakteristiky jako úspěšné čtení
+_ble_pair_cache: dict = {}
+
+
+def read_memories_ble(ident: str, address: str,
+                      progress: Optional[Callable[[object], None]] = None):
+    """Jako read_memories, ale přes Bluetooth LE.
+
+    Rádio nemusí používat Nordic UART (UV-K10 Pro má vlastní vendor službu),
+    proto zkusíme kandidátské dvojice charakteristik write+notify postupně,
+    dokud ovladač nenaváže spojení. Vrací (channels, info, radio).
+    """
+    from chirp.okui import backend, ble
+    cls = _get_radio(ident)
+    pipe = ble.BlePipe(address)          # JEDNO připojení (bez reconnectů)
+    try:
+        pairs = pipe.candidate_pairs()
+        if not pairs:
+            pairs = [(pipe._rx_uuid, pipe._tx_uuid, "")]
+        last_exc = None
+        for i, (rx, tx, su) in enumerate(pairs):
+            if i > 0:
+                pipe.use_pair(rx, tx)    # jen přepni linku, zůstává připojeno
+            radio = cls(pipe)
+            # Přes BLE jede UV-K10 Pro protokol v PLAINTEXTU (bez XOR obfuskace)
+            # – ověřeno odposlechem originální appky. Ovladač to respektuje.
+            radio._obfuscate = False
+            if progress:
+                radio.status_fn = progress
+            try:
+                radio.sync_in()
+            except Exception as exc:     # tahle linka nefunguje, zkus další
+                last_exc = exc
+                LOG.info("BLE linka %s nefunguje (%s), zkouším další", su, exc)
+                continue
+            radio._ble_pair = (rx, tx)   # zapamatuj pro zápis
+            _ble_pair_cache[address] = (rx, tx)
+            channels, features = backend.read_channels(radio)
+            info = {
+                "vendor": getattr(radio, "VENDOR", ""),
+                "model": getattr(radio, "MODEL", ""),
+                "firmware": "",
+            }
+            return channels, info, radio
+        raise last_exc or RuntimeError(
+            "Přes BLE se nepodařilo navázat spojení s rádiem "
+            "(žádná sériová linka neodpověděla).")
+    finally:
+        try:
+            pipe.close()
+        except Exception:
+            pass
+
+
+def upload_radio_ble(radio, address: str,
+                     progress: Optional[Callable[[object], None]] = None) -> None:
+    """Jako upload_radio, ale přes Bluetooth LE (nahraje nativní obraz).
+
+    Použije stejnou dvojici charakteristik, jaká fungovala při čtení.
+    """
+    from chirp.okui import ble
+    pair = getattr(radio, "_ble_pair", None) or _ble_pair_cache.get(address)
+    rx, tx = pair if pair else (None, None)
+    pipe = ble.BlePipe(address, rx_uuid=rx, tx_uuid=tx)
+    radio.pipe = pipe
+    radio._obfuscate = False             # BLE = plaintext rámce (viz read)
+    if progress:
+        radio.status_fn = progress
+    try:
+        radio.sync_out()
+    finally:
+        try:
+            pipe.close()
+        except Exception:
+            pass
 
 
 class ReadOnlyRadio(Exception):
     """Rádio/firmware je jen pro čtení – zápis není možný."""
+
+
+def upload_radio(radio, device: str, baud=None,
+                 progress: Optional[Callable[[object], None]] = None) -> None:
+    """Nahraje do stanice přímo aktuální (editovaný) obraz daného radia.
+
+    Používá se, když je v programu načtený nativní obraz rádia (stejný model
+    jako připojené rádio) – nahraje se přesně to, co je v obraze, včetně
+    pozic a všech nastavení (jako CHIRP). Objekt rádia má zavřenou pipe
+    z předchozího čtení, tak mu dáme novou.
+    """
+    pipe = _open_pipe(type(radio), device, baud)
+    radio.pipe = pipe
+    if progress:
+        radio.status_fn = progress
+    try:
+        radio.sync_out()
+    finally:
+        try:
+            pipe.close()
+        except Exception:
+            pass
 
 
 def write_memories(ident: str, device: str, channels, baud=None,
@@ -221,7 +455,7 @@ def write_memories(ident: str, device: str, channels, baud=None,
     (jen pro čtení) vyhodí ReadOnlyRadio.
     """
     from chirp.okui import backend
-    cls = directory.get_radio(ident)
+    cls = _get_radio(ident)
     if getattr(cls, "VARIANT", "") == "unsupported":
         raise ReadOnlyRadio(
             "Rádio má nepodporovaný firmware – obraz je jen pro čtení.")

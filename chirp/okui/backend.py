@@ -17,8 +17,11 @@ from typing import Optional
 import os
 import re
 import shutil
+import unicodedata
 
 from chirp import directory, chirp_common
+from chirp.settings import (RadioSettingValueList, RadioSettingValueBoolean,
+                            RadioSettingValueInteger)
 from chirp.okui import compat
 
 
@@ -54,6 +57,9 @@ class Channel:
     power: str = ""
     comment: str = ""
     empty: bool = False
+    # per-kanálové „extra" volby ovladače (APRS, scan-list, scrambler…),
+    # zploštělé pro GUI: seznam dictů {name,label,kind,value,choices,min,max}.
+    extra: list = field(default_factory=list)
 
     @property
     def freq_mhz(self) -> str:
@@ -70,6 +76,9 @@ def list_radio_models() -> list[RadioModel]:
     """Seznam všech podporovaných modelů radií (seřazený)."""
     compat.ensure()
     directory.import_drivers()
+    # přidej i externí (komunitní) ovladače, aby byly v seznamu modelů
+    from chirp.okui import comm
+    comm.register_ext_drivers()
     seen: set[tuple] = set()
     out: list[RadioModel] = []
     for ident, cls in directory.DRV_TO_RADIO.items():
@@ -114,6 +123,38 @@ def _tmode_to_str(mem: chirp_common.Memory) -> str:
     return mem.tmode or ""
 
 
+def _extract_extra(mem) -> list[dict]:
+    """Zploští ``mem.extra`` (RadioSettingGroup ovladače) na seznam dictů,
+    se kterými GUI pohodlně pracuje (a lze je zapsat zpět). Prázdné, když
+    ovladač per-kanálové volby nemá (např. generic CSV)."""
+    group = getattr(mem, "extra", None)
+    if not group:
+        return []
+    out: list[dict] = []
+    for rs in group:
+        try:
+            v = rs.value
+        except Exception:
+            continue
+        item = {"name": rs.get_name(),
+                "label": rs.get_shortname() or rs.get_name()}
+        try:
+            if isinstance(v, RadioSettingValueList):
+                item.update(kind="list", value=str(v.get_value()),
+                            choices=list(v.get_options()))
+            elif isinstance(v, RadioSettingValueBoolean):
+                item.update(kind="bool", value=bool(v.get_value()))
+            elif isinstance(v, RadioSettingValueInteger):
+                item.update(kind="int", value=int(v.get_value()),
+                            min=v.get_min(), max=v.get_max())
+            else:
+                item.update(kind="str", value=str(v.get_value()))
+        except Exception:
+            continue
+        out.append(item)
+    return out
+
+
 def _mem_to_channel(mem, number: int | None = None) -> Channel:
     """Převede ``chirp_common.Memory`` na zploštělý :class:`Channel`."""
     num = mem.number if number is None else number
@@ -132,6 +173,7 @@ def _mem_to_channel(mem, number: int | None = None) -> Channel:
         mode=mem.mode or "",
         power=str(mem.power) if mem.power else "",
         comment=(getattr(mem, "comment", "") or "").strip(),
+        extra=_extract_extra(mem),
     )
 
 
@@ -201,7 +243,7 @@ def apply_channels_to_radio(radio, specs) -> tuple[int, list[str]]:
             mem = chirp_common.Memory()
             mem.number = slot
             mem.freq = int(spec.freq)
-            mem.name = (spec.name or "")[:name_len]
+            mem.name = ascii_name(spec.name, rf)[:name_len]
             mode = spec.mode or "FM"
             if valid_modes and mode not in valid_modes:
                 mode = "FM" if "FM" in valid_modes else next(iter(valid_modes))
@@ -227,6 +269,25 @@ def apply_channels_to_radio(radio, specs) -> tuple[int, list[str]]:
     return written, warnings
 
 
+def ascii_name(name, rf=None) -> str:
+    """Jméno kanálu pro zápis do rádia: VŽDY ASCII bez diakritiky a bez
+    znaků, které většina radiostanic neumí zobrazit.
+
+    Diakritiku rozloží a akcenty zahodí (á→a, č→c, ř→r, ě→e, š→s …),
+    ponechá jen tisknutelné ASCII a (když to rádio hlásí) jen znaky z jeho
+    povolené sady ``valid_characters``.
+    """
+    if not name:
+        return ""
+    s = unicodedata.normalize("NFKD", str(name))
+    s = s.encode("ascii", "ignore").decode("ascii")
+    s = "".join(ch for ch in s if 32 <= ord(ch) < 127)
+    valid = getattr(rf, "valid_characters", None) if rf is not None else None
+    if valid:
+        s = "".join(ch for ch in s if ch in valid)
+    return s
+
+
 def _write_spec(radio, rf, slot: int, spec) -> tuple[bool, str | None]:
     """Zapíše jednu předlohu kanálu do paměti `slot`. (ok, varování)."""
     name_len = getattr(rf, "valid_name_length", 8) or 8
@@ -235,7 +296,7 @@ def _write_spec(radio, rf, slot: int, spec) -> tuple[bool, str | None]:
         mem = chirp_common.Memory()
         mem.number = slot
         mem.freq = int(spec.freq)
-        mem.name = (getattr(spec, "name", "") or "")[:name_len]
+        mem.name = ascii_name(getattr(spec, "name", ""), rf)[:name_len]
         try:
             mem.comment = getattr(spec, "comment", "") or ""
         except Exception:
@@ -283,10 +344,80 @@ def place_channels_at(radio, specs, start: int) -> tuple[int, list[str]]:
     return written, warnings
 
 
+def _apply_extra_to_mem(mem, spec) -> None:
+    """Zapíše upravené per-kanálové „extra" hodnoty z UI zpět do živé
+    RadioSettingGroup paměti (když ovladač i spec nějaké extra mají)."""
+    group = getattr(mem, "extra", None)
+    items = getattr(spec, "extra", None)
+    if not group or not items:
+        return
+    for it in items:
+        name = it.get("name")
+        if not name:
+            continue
+        try:
+            val = group[name].value
+        except Exception:
+            continue
+        kind = it.get("kind")
+        try:
+            if kind == "bool":
+                val.set_value(bool(it.get("value")))
+            elif kind == "int":
+                val.set_value(int(it.get("value")))
+            else:                       # list / str
+                val.set_value(str(it.get("value")))
+        except Exception:
+            pass
+
+
 def set_channel(radio, number: int, spec) -> tuple[bool, str | None]:
-    """Upraví jeden konkrétní kanál (číslo paměti)."""
+    """Upraví jeden konkrétní kanál (číslo paměti).
+
+    Vychází z živé paměti rádia, takže zůstanou zachovány per-kanálové „extra"
+    volby i bajty, které UI nemodeluje; upravené extra hodnoty z UI se zapíší
+    zpět.
+    """
     rf = radio.get_features()
-    return _write_spec(radio, rf, number, spec)
+    name_len = getattr(rf, "valid_name_length", 8) or 8
+    valid_modes = set(getattr(rf, "valid_modes", []) or [])
+    try:
+        try:
+            mem = radio.get_memory(number)
+        except Exception:
+            mem = None
+        if mem is None or getattr(mem, "empty", False):
+            mem = chirp_common.Memory()
+            mem.number = number
+        mem.empty = False
+        mem.freq = int(spec.freq)
+        mem.name = ascii_name(getattr(spec, "name", ""), rf)[:name_len]
+        try:
+            mem.comment = getattr(spec, "comment", "") or ""
+        except Exception:
+            pass
+        mode = getattr(spec, "mode", "") or "FM"
+        if valid_modes and mode not in valid_modes:
+            mode = "FM" if "FM" in valid_modes else next(iter(valid_modes))
+        mem.mode = mode
+        mem.duplex = getattr(spec, "duplex", "") or ""
+        mem.offset = int(getattr(spec, "offset", 0) or 0)
+        tmode = getattr(spec, "tmode", "") or ""
+        mem.tmode = tmode
+        if tmode:
+            mem.rtone = getattr(spec, "rtone", 88.5) or 88.5
+            mem.ctone = getattr(spec, "ctone", 88.5) or 88.5
+        _apply_extra_to_mem(mem, spec)
+        msgs = radio.validate_memory(mem)
+        hard = [str(m) for m in msgs
+                if isinstance(m, chirp_common.ValidationError)
+                or not isinstance(m, chirp_common.ValidationWarning)]
+        if hard:
+            return False, f"{getattr(spec, 'name', '?')}: {'; '.join(hard)}"
+        radio.set_memory(mem)
+        return True, None
+    except Exception as exc:
+        return False, f"{getattr(spec, 'name', '?')}: {exc}"
 
 
 def delete_channel(radio, number: int) -> None:

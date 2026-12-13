@@ -23,6 +23,10 @@ dependencies = [
 ok = [
     'PySide6-Essentials>=6.6',
 ]
+ble = [
+    # bezdrátová komunikace s radiostanicemi přes Bluetooth LE (KREEKET)
+    'bleak>=0.22',
+]
 wx = [
     'wxPython==4.2.0 ; platform_system!="Linux" and python_version < "3.14"',
     'wxPython<=4.4; platform_system!="Linux" and python_version >= "3.14"',

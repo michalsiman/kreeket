@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 import os
+import re
 import shutil
 
 from chirp import directory, chirp_common
@@ -378,6 +379,66 @@ def erase_in_place(radio, numbers) -> None:
     """Vyprázdní vybrané paměti bez posunu zbytku."""
     for n in numbers:
         delete_channel(radio, n)
+
+
+_FREQ_RE = re.compile(
+    r"^[\s,;]*([0-9]+(?:[.,][0-9]+)?)\s*(?:mhz|MHz|Mhz|MHZ)?[\s,;]*(.*)$")
+
+
+def parse_freq_list(text: str) -> list[Channel]:
+    """Rozparsuje prostý textový seznam frekvencí/kanálů.
+
+    Každý řádek: frekvence (MHz nebo Hz) a volitelně název, oddělené mezerou,
+    čárkou, středníkem nebo tabulátorem. Řádky začínající #, ; nebo // jsou
+    komentáře. Název smí obsahovat i další pole – vezme se prvních pár slov.
+    """
+    out: list[Channel] = []
+    for line in text.splitlines():
+        s = line.strip()
+        if not s or s[0] in "#;" or s.startswith("//"):
+            continue
+        m = _FREQ_RE.match(s)
+        if not m:
+            continue
+        try:
+            val = float(m.group(1).replace(",", "."))
+        except ValueError:
+            continue
+        if val <= 0:
+            continue
+        # < 100000 => bereme jako MHz, jinak jako Hz
+        hz = int(round(val * 1_000_000)) if val < 100_000 else int(round(val))
+        if hz <= 0:
+            continue
+        name = m.group(2).strip()
+        # usekni případné další číselné sloupce za názvem na rozumnou délku
+        name = re.split(r"[\t,;]", name)[0].strip()[:16]
+        mode = "NFM" if hz >= 400_000_000 else "FM"
+        out.append(Channel(number=0, freq=hz, name=name, mode=mode))
+    return out
+
+
+def import_channels_file(path: str) -> tuple[list[Channel], str]:
+    """Načte kanály ze souboru pro dočasný seznam.
+
+    Vrací (channels, kind), kind je 'image' (CHIRP obraz/CSV) nebo
+    'freqlist' (prostý textový seznam frekvencí). Vrací jen neprázdné kanály.
+    """
+    ext = os.path.splitext(path)[1].lower()
+    # .txt bereme rovnou jako seznam frekvencí
+    if ext not in (".txt",):
+        try:
+            radio = open_image(path)
+            channels, _ = read_channels(radio)
+            used = [c for c in channels if not c.empty]
+            if used:
+                return used, "image"
+        except Exception:
+            pass  # zkusíme textový parser níže
+    # fallback / .txt: prostý seznam frekvencí
+    with open(path, "r", encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    return parse_freq_list(text), "freqlist"
 
 
 def save_radio(radio, path: str) -> None:

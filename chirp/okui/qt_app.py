@@ -184,6 +184,32 @@ def _folder_icon(color, px=18):
     return QIcon(pm)
 
 
+def _save_icon(color, px=18):
+    """Ikona 'uložit': šipka dolů do misky."""
+    pm = QPixmap(px, px)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing, True)
+    pen = QPen(QColor(color), max(1.2, px * 0.08))
+    pen.setJoinStyle(Qt.RoundJoin)
+    pen.setCapStyle(Qt.RoundCap)
+    p.setPen(pen)
+    p.setBrush(Qt.NoBrush)
+    cx = px * 0.5
+    # svislá šipka dolů
+    p.drawLine(QPointF(cx, px * 0.18), QPointF(cx, px * 0.58))
+    p.drawPolyline(QPolygonF([QPointF(px * 0.32, px * 0.42),
+                              QPointF(cx, px * 0.62),
+                              QPointF(px * 0.68, px * 0.42)]))
+    # miska (tácek)
+    p.drawPolyline(QPolygonF([QPointF(px * 0.20, px * 0.70),
+                              QPointF(px * 0.20, px * 0.82),
+                              QPointF(px * 0.80, px * 0.82),
+                              QPointF(px * 0.80, px * 0.70)]))
+    p.end()
+    return QIcon(pm)
+
+
 # ikony položek levého menu (pořadí: Paměti, Dočasný, Radia, Nastavení, O programu)
 NAV_GLYPHS = ["▤", "▦", "◉", "⚙", "ⓘ"]
 
@@ -1049,6 +1075,8 @@ class ChirpOKWindow(QMainWindow):
                                     _doc_plus_icon(T.TEXT), name="topaction"))
         lay.addWidget(self._toolbtn(t("app.open_image"), self._pick_file,
                                     _folder_icon(T.TEXT), name="topaction"))
+        lay.addWidget(self._toolbtn(t("app.save_image"), self._save_image,
+                                    _save_icon(T.TEXT), name="topaction"))
 
         # ovládání okna (bezrámové)
         lay.addSpacing(10)
@@ -1905,6 +1933,9 @@ class ChirpOKWindow(QMainWindow):
         rep_act.triggered.connect(lambda _=False: self._scratch_load_repeaters())
         load_btn.setMenu(lmenu)
         load.addWidget(load_btn)
+        import_btn = self._toolbtn(t("temp.import"), self._scratch_import,
+                                   _folder_icon(T.TEXT), name="topaction")
+        load.addWidget(import_btn)
         load.addWidget(self._btn(t("temp.clear"), self._scratch_clear))
         load.addStretch(1)
         self.scratch_count = QLabel("")
@@ -2025,6 +2056,27 @@ class ChirpOKWindow(QMainWindow):
 
     def _scratch_load_presets(self, items):
         self._scratch_add(self._preset_to_channel(p, 0) for p in items)
+
+    def _scratch_import(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, t("temp.import"), os.path.expanduser("~"),
+            "CHIRP / seznam (*.img *.csv *.txt);;Vše (*)")
+        if not path:
+            return
+        try:
+            channels, kind = backend.import_channels_file(path)
+        except Exception as exc:
+            traceback.print_exc()
+            self.notify(t("temp.import_err", err=exc))
+            return
+        if not channels:
+            self.notify(t("temp.import_empty"))
+            return
+        before = len(self.scratch)
+        self._scratch_add(channels)
+        if len(self.scratch) != before or not before:
+            self.notify(t("temp.import_ok", n=len(channels),
+                          file=os.path.basename(path)))
 
     def _scratch_load_repeaters(self):
         self._set_status(t("rep.downloading"))
@@ -2453,6 +2505,38 @@ class ChirpOKWindow(QMainWindow):
             "CHIRP (*.img *.csv);;Vše (*)")
         if path:
             self.load_image(path)
+
+    def _save_image(self):
+        if self.radio is None:
+            self.notify(t("save.nothing"))
+            return
+        # výchozí přípona podle typu radia (CSV vs binární obraz)
+        is_csv = self.loaded_path and self.loaded_path.lower().endswith(".csv")
+        is_csv = is_csv or self._is_new
+        default_ext = ".csv" if is_csv else ".img"
+        start = self.loaded_path or os.path.join(
+            os.path.expanduser("~"), "radio" + default_ext)
+        if is_csv:
+            flt = "CSV (*.csv);;CHIRP obraz (*.img);;Vše (*)"
+        else:
+            flt = "CHIRP obraz (*.img);;CSV (*.csv);;Vše (*)"
+        path, _ = QFileDialog.getSaveFileName(
+            self, t("app.save_image"), start, flt)
+        if not path:
+            return
+        # doplň příponu, pokud chybí
+        root, ext = os.path.splitext(path)
+        if not ext:
+            path += default_ext
+        try:
+            backend.save_radio(self.radio, path)
+            self.loaded_path = path
+            self._is_new = False
+        except Exception as exc:
+            traceback.print_exc()
+            self.notify(t("save.error", err=exc))
+            return
+        self._set_status(t("save.ok", file=os.path.basename(path)))
 
     def load_image(self, path):
         if not path or not os.path.exists(path):

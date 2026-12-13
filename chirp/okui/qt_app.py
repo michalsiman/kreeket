@@ -18,16 +18,16 @@ from dataclasses import replace
 
 from PySide6.QtCore import (Qt, QAbstractTableModel, QModelIndex, QObject,
                             QRunnable, QThreadPool, Signal, QItemSelectionModel,
-                            QSize)
+                            QSize, QPointF)
 from PySide6.QtGui import (QAction, QBrush, QColor, QFont, QIcon, QPixmap,
-                           QPainter)
+                           QPainter, QPen, QPolygonF)
 from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
                                QHBoxLayout, QLabel, QPushButton, QToolButton,
                                QMenu, QListWidget, QListWidgetItem, QTableView,
                                QHeaderView, QAbstractItemView, QCheckBox,
                                QLineEdit, QComboBox, QStyledItemDelegate,
                                QFileDialog, QStatusBar, QFrame, QSizePolicy,
-                               QGridLayout, QScrollArea, QSpinBox)
+                               QGridLayout, QScrollArea, QSpinBox, QMessageBox)
 
 from chirp.okui import (APP_NAME, APP_VERSION, backend, presets, repeaters,
                         updater, i18n)
@@ -99,6 +99,38 @@ def _glyph_icon(ch, color=None, px=18):
     f.setPixelSize(int(px * 0.82))
     p.setFont(f)
     p.drawText(pm.rect(), Qt.AlignCenter, ch)
+    p.end()
+    return QIcon(pm)
+
+
+def _menu_toggle_icon(collapsed, color, px=22):
+    """Ikona tlačítka menu: čtyři vodorovné čárky a malá šipka v rohu."""
+    pm = QPixmap(px, px)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing, True)
+    col = QColor(color)
+    pen = QPen(col, max(1.4, px * 0.085))
+    pen.setCapStyle(Qt.RoundCap)
+    p.setPen(pen)
+    n = 4
+    left, right = px * 0.16, px * 0.84
+    for i in range(n):
+        y = px * 0.20 + i * (px * 0.60 / (n - 1))
+        p.drawLine(QPointF(left, y), QPointF(right, y))
+    # malá vyplněná šipka v pravém dolním rohu (přes čárky)
+    p.setPen(Qt.NoPen)
+    p.setBrush(col)
+    cx, cy, s = px * 0.80, px * 0.80, px * 0.30
+    if collapsed:   # rozbalit → šipka doprava
+        tri = QPolygonF([QPointF(cx - s * 0.4, cy - s * 0.55),
+                         QPointF(cx + s * 0.55, cy),
+                         QPointF(cx - s * 0.4, cy + s * 0.55)])
+    else:           # sbalit → šipka doleva
+        tri = QPolygonF([QPointF(cx + s * 0.4, cy - s * 0.55),
+                         QPointF(cx - s * 0.55, cy),
+                         QPointF(cx + s * 0.4, cy + s * 0.55)])
+    p.drawPolygon(tri)
     p.end()
     return QIcon(pm)
 
@@ -738,7 +770,9 @@ class ChirpOKWindow(QMainWindow):
         tlay.setContentsMargins(12, 10, 16, 8)
         self.nav_toggle_btn = QToolButton()
         self.nav_toggle_btn.setObjectName("navtoggle")
-        self.nav_toggle_btn.setText("▶" if self._nav_collapsed else "◀")
+        self.nav_toggle_btn.setIconSize(QSize(22, 22))
+        self.nav_toggle_btn.setIcon(
+            _menu_toggle_icon(self._nav_collapsed, T.TEXT))
         self.nav_toggle_btn.setToolTip(t("app.toggle_menu"))
         self.nav_toggle_btn.clicked.connect(self._toggle_nav)
         tlay.addWidget(self.nav_toggle_btn)
@@ -869,7 +903,7 @@ class ChirpOKWindow(QMainWindow):
         for it, label in zip(self._nav_items, self._nav_labels):
             it.setText("" if collapsed else label)
         if getattr(self, "nav_toggle_btn", None) is not None:
-            self.nav_toggle_btn.setText("▶" if collapsed else "◀")
+            self.nav_toggle_btn.setIcon(_menu_toggle_icon(collapsed, T.TEXT))
 
     def _toggle_nav(self):
         self._nav_collapsed = not self._nav_collapsed
@@ -1418,11 +1452,44 @@ class ChirpOKWindow(QMainWindow):
             self.scratch_model.set_checked(keep or set())
         self._scratch_update_count()
 
-    def _scratch_load_presets(self, items):
-        base = len(self.scratch)
-        for i, p in enumerate(items):
-            self.scratch.append(self._preset_to_channel(p, base + i + 1))
+    def _ask_scratch_pos(self):
+        """Když už v seznamu něco je, zeptej se kam přidat nově načtené.
+        Vrací 'end', 'start' nebo None (zrušit)."""
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Question)
+        box.setWindowTitle(t("temp.add_title"))
+        box.setText(t("temp.add_q", n=len(self.scratch)))
+        end_btn = box.addButton(t("temp.add_end"), QMessageBox.AcceptRole)
+        start_btn = box.addButton(t("temp.add_start"), QMessageBox.AcceptRole)
+        box.addButton(t("temp.cancel"), QMessageBox.RejectRole)
+        box.setDefaultButton(end_btn)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is end_btn:
+            return "end"
+        if clicked is start_btn:
+            return "start"
+        return None
+
+    def _scratch_add(self, new_channels):
+        """Přidá položky; při neprázdném seznamu se zeptá na konec/začátek."""
+        new_channels = list(new_channels)
+        if not new_channels:
+            return
+        if self.scratch:
+            pos = self._ask_scratch_pos()
+            if pos is None:
+                return
+            if pos == "start":
+                self.scratch[:0] = new_channels
+            else:
+                self.scratch.extend(new_channels)
+        else:
+            self.scratch.extend(new_channels)
         self._scratch_refresh()
+
+    def _scratch_load_presets(self, items):
+        self._scratch_add(self._preset_to_channel(p, 0) for p in items)
 
     def _scratch_load_repeaters(self):
         self._set_status(t("rep.downloading"))
@@ -1436,11 +1503,8 @@ class ChirpOKWindow(QMainWindow):
 
         def done(res):
             if res.ok:
-                for ch in res.channels:
-                    self.scratch.append(ch)
                 self._set_status(t("rep.downloaded", n=len(res.channels)))
-                if self._nav == NAV_TEMP:
-                    self._scratch_refresh()
+                self._scratch_add(res.channels)
             else:
                 self.notify(t("rep.failed", err=res.error))
 

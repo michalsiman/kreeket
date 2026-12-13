@@ -74,9 +74,24 @@ STRINGS: dict[str, dict[str, str]] = {
     "temp.load_rep": {"cs": "Načíst repeatery (ČR)",
                       "sk": "Načítať prevádzače (ČR)",
                       "en": "Load repeaters (CZ)"},
-    "temp.clear": {"cs": "Vyčistit", "sk": "Vyčistiť", "en": "Clear"},
+    "temp.clear": {"cs": "Vymazat celý seznam", "sk": "Vymazať celý zoznam",
+                   "en": "Clear whole list"},
     "temp.count": {"cs": "Položek: {n}", "sk": "Položiek: {n}",
                    "en": "Items: {n}"},
+    "temp.add_title": {"cs": "Dočasný seznam není prázdný",
+                       "sk": "Dočasný zoznam nie je prázdny",
+                       "en": "Scratch list is not empty"},
+    "temp.add_q": {
+        "cs": "V dočasném seznamu už je {n} položek.\n"
+              "Kam přidat nově načtené?",
+        "sk": "V dočasnom zozname už je {n} položiek.\n"
+              "Kam pridať novo načítané?",
+        "en": "The scratch list already has {n} items.\n"
+              "Where should the new ones go?"},
+    "temp.add_end": {"cs": "Na konec", "sk": "Na koniec", "en": "At the end"},
+    "temp.add_start": {"cs": "Na začátek", "sk": "Na začiatok",
+                       "en": "At the start"},
+    "temp.cancel": {"cs": "Zrušit", "sk": "Zrušiť", "en": "Cancel"},
     "temp.empty": {"cs": "Dočasný seznam je prázdný – něco načtěte.",
                    "sk": "Dočasný zoznam je prázdny – niečo načítajte.",
                    "en": "The scratch list is empty – load something."},

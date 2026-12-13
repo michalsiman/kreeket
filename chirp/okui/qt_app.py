@@ -376,13 +376,29 @@ class ChannelModel(QAbstractTableModel):
             return base | Qt.ItemIsEditable
         return base
 
-    def set_checked(self, numbers):
-        self.checked = set(numbers)
+    def _emit_check_refresh(self):
         if self.visible:
             self.dataChanged.emit(
                 self.index(0, 0),
                 self.index(len(self.visible) - 1, len(CH_COLS) - 1),
                 [Qt.CheckStateRole, Qt.BackgroundRole])
+
+    def set_checked(self, numbers):
+        self.checked = set(numbers)
+        self._emit_check_refresh()
+
+    def toggle_checked(self, number):
+        if number in self.checked:
+            self.checked.discard(number)
+        else:
+            self.checked.add(number)
+        self._emit_check_refresh()
+        self.app._update_sel_label()
+
+    def add_checked(self, numbers):
+        self.checked |= set(numbers)
+        self._emit_check_refresh()
+        self.app._update_sel_label()
 
     def set_hover(self, row):
         if row == self._hover:
@@ -478,6 +494,7 @@ class ChannelView(QTableView):
     def __init__(self):
         super().__init__()
         self.setMouseTracking(True)
+        self._anchor = -1
 
     def leaveEvent(self, e):
         m = self.model()
@@ -491,6 +508,37 @@ class ChannelView(QTableView):
             idx = self.indexAt(e.pos())
             m.set_hover(idx.row() if idx.isValid() else -1)
         super().mouseMoveEvent(e)
+
+    def mousePressEvent(self, e):
+        m = self.model()
+        idx = self.indexAt(e.pos())
+        if (e.button() == Qt.LeftButton and isinstance(m, ChannelModel)
+                and idx.isValid()):
+            mods = e.modifiers()
+            if (mods & Qt.ShiftModifier) and self._anchor >= 0:
+                a, b = sorted((self._anchor, idx.row()))
+                m.add_checked({m.channel_at(r).number
+                               for r in range(a, b + 1)})
+                return
+            # jednoklik i Ctrl-klik = přepnout označení řádku
+            m.toggle_checked(m.channel_at(idx.row()).number)
+            self._anchor = idx.row()
+            self.setCurrentIndex(idx)
+            return
+        super().mousePressEvent(e)
+
+    def mouseDoubleClickEvent(self, e):
+        m = self.model()
+        idx = self.indexAt(e.pos())
+        if (e.button() == Qt.LeftButton and isinstance(m, ChannelModel)
+                and idx.isValid()):
+            # vrať zpět přepnutí z prvního kliku a otevři editor buňky
+            m.toggle_checked(m.channel_at(idx.row()).number)
+            if idx.flags() & Qt.ItemIsEditable:
+                self.setCurrentIndex(idx)
+                self.edit(idx)
+            return
+        super().mouseDoubleClickEvent(e)
 
 
 class ComboDelegate(QStyledItemDelegate):

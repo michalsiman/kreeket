@@ -133,9 +133,9 @@ STRINGS: dict[str, dict[str, str]] = {
                 "sk": "Klik = výber riadku · dvojklik = úprava",
                 "en": "Click = select row · double-click = edit"},
     "ed.hint_qt": {
-        "cs": "Zatrhni řádky vlevo pro výběr · dvojklik = úprava buňky",
-        "sk": "Zaškrtni riadky vľavo pre výber · dvojklik = úprava bunky",
-        "en": "Tick rows on the left to select · double-click = edit cell"},
+        "cs": "Klik = označit řádek · Ctrl/Shift = více · dvojklik = úprava",
+        "sk": "Klik = označiť riadok · Ctrl/Shift = viac · dvojklik = úprava",
+        "en": "Click = mark row · Ctrl/Shift = more · double-click = edit"},
     "ed.need_sel": {"cs": "Nejdřív vyberte řádek(y) kliknutím.",
                     "sk": "Najprv vyberte riadok(y) kliknutím.",
                     "en": "First select row(s) by clicking."},

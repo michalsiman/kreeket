@@ -129,6 +129,10 @@ STRINGS: dict[str, dict[str, str]] = {
     "ed.hint": {"cs": "Klik = výběr řádku · dvojklik = úprava",
                 "sk": "Klik = výber riadku · dvojklik = úprava",
                 "en": "Click = select row · double-click = edit"},
+    "ed.hint_qt": {
+        "cs": "Klik = výběr · Ctrl/Shift = více řádků · dvojklik = úprava",
+        "sk": "Klik = výber · Ctrl/Shift = viac riadkov · dvojklik = úprava",
+        "en": "Click = select · Ctrl/Shift = multiple · double-click = edit"},
     "ed.need_sel": {"cs": "Nejdřív vyberte řádek(y) kliknutím.",
                     "sk": "Najprv vyberte riadok(y) kliknutím.",
                     "en": "First select row(s) by clicking."},
@@ -173,6 +177,9 @@ STRINGS: dict[str, dict[str, str]] = {
     # ---- radia ----
     "radios.title": {"cs": "Podporovaná radia", "sk": "Podporované rádiá",
                      "en": "Supported radios"},
+    "radios.loading": {"cs": "Načítám seznam modelů…",
+                       "sk": "Načítavam zoznam modelov…",
+                       "en": "Loading model list…"},
     "radios.count": {"cs": "Celkem {n} modelů:", "sk": "Celkom {n} modelov:",
                      "en": "{n} models in total:"},
 

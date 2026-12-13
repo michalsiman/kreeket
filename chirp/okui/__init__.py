@@ -33,10 +33,8 @@ def run():
         return
     from chirp.okui import compat
     compat.ensure()
-    from chirp.okui.app import main
-    import flet as ft
-    assets = os.path.join(os.path.dirname(__file__), "assets")
+    from chirp.okui.qt_app import main
     try:
-        ft.run(main, assets_dir=assets)
+        main()
     finally:
         singleton.release()

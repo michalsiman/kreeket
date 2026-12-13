@@ -113,6 +113,27 @@ def _tmode_to_str(mem: chirp_common.Memory) -> str:
     return mem.tmode or ""
 
 
+def _mem_to_channel(mem, number: int | None = None) -> Channel:
+    """Převede ``chirp_common.Memory`` na zploštělý :class:`Channel`."""
+    num = mem.number if number is None else number
+    if getattr(mem, "empty", False):
+        return Channel(number=num, empty=True)
+    return Channel(
+        number=mem.number,
+        name=(mem.name or "").strip(),
+        freq=mem.freq,
+        duplex=mem.duplex or "",
+        offset=mem.offset,
+        tmode=_tmode_to_str(mem),
+        rtone=mem.rtone,
+        ctone=mem.ctone,
+        dtcs=mem.dtcs,
+        mode=mem.mode or "",
+        power=str(mem.power) if mem.power else "",
+        comment=(getattr(mem, "comment", "") or "").strip(),
+    )
+
+
 def read_channels(radio) -> tuple[list[Channel], object]:
     """Načte paměťové kanály z objektu radia.
 
@@ -126,24 +147,17 @@ def read_channels(radio) -> tuple[list[Channel], object]:
             mem = radio.get_memory(i)
         except Exception:
             continue
-        if getattr(mem, "empty", False):
-            channels.append(Channel(number=i, empty=True))
-            continue
-        channels.append(Channel(
-            number=mem.number,
-            name=(mem.name or "").strip(),
-            freq=mem.freq,
-            duplex=mem.duplex or "",
-            offset=mem.offset,
-            tmode=_tmode_to_str(mem),
-            rtone=mem.rtone,
-            ctone=mem.ctone,
-            dtcs=mem.dtcs,
-            mode=mem.mode or "",
-            power=str(mem.power) if mem.power else "",
-            comment=(getattr(mem, "comment", "") or "").strip(),
-        ))
+        channels.append(_mem_to_channel(mem, number=i))
     return channels, rf
+
+
+def read_one(radio, number: int) -> Channel:
+    """Načte jeden kanál (paměť) – levné obnovení po úpravě buňky."""
+    try:
+        mem = radio.get_memory(number)
+    except Exception:
+        return Channel(number=number, empty=True)
+    return _mem_to_channel(mem, number=number)
 
 
 # ---- zápis kanálů do radia a uložení ---------------------------------

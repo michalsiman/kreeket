@@ -21,7 +21,7 @@ dependencies = [
 ]
 [project.optional-dependencies]
 ok = [
-    'flet>=1.0',
+    'PySide6-Essentials>=6.6',
 ]
 wx = [
     'wxPython==4.2.0 ; platform_system!="Linux" and python_version < "3.14"',

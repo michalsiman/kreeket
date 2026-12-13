@@ -1608,14 +1608,24 @@ class ChirpOKWindow(QMainWindow):
 
         load = QHBoxLayout()
         load.setSpacing(4)
-        load.addWidget(self._btn(
-            t("temp.load_vhf"),
-            lambda: self._scratch_load_presets(presets.VHF_UHF_SHARED)))
-        load.addWidget(self._btn(
-            t("temp.load_pmr"),
-            lambda: self._scratch_load_presets(presets.PMR446)))
-        load.addWidget(self._btn(t("temp.load_rep"),
-                                 self._scratch_load_repeaters))
+        load_btn = QToolButton()
+        load_btn.setText("＋  " + t("temp.load_menu"))
+        load_btn.setObjectName("topaction")
+        load_btn.setPopupMode(QToolButton.InstantPopup)
+        lmenu = QMenu(load_btn)
+        for label, items in [
+            (t("temp.load_vhf"), presets.VHF_UHF_SHARED),
+            (t("temp.load_pmr"), presets.PMR446),
+            (t("temp.load_cb"), presets.CB_27MHZ),
+        ]:
+            act = lmenu.addAction(label)
+            act.triggered.connect(
+                lambda _=False, it=items: self._scratch_load_presets(it))
+        lmenu.addSeparator()
+        rep_act = lmenu.addAction(t("temp.load_rep"))
+        rep_act.triggered.connect(lambda _=False: self._scratch_load_repeaters())
+        load_btn.setMenu(lmenu)
+        load.addWidget(load_btn)
         load.addWidget(self._btn(t("temp.clear"), self._scratch_clear))
         load.addStretch(1)
         self.scratch_count = QLabel("")

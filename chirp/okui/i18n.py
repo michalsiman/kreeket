@@ -54,6 +54,16 @@ STRINGS: dict[str, dict[str, str]] = {
     "nav.about": {"cs": "O programu", "sk": "O programe", "en": "About"},
     "nav.temp": {"cs": "Dočasný seznam", "sk": "Dočasný zoznam",
                  "en": "Scratch list"},
+    "nav.settings": {"cs": "Nastavení", "sk": "Nastavenia",
+                     "en": "Settings"},
+
+    # ---- nastavení ----
+    "settings.appearance": {"cs": "Vzhled", "sk": "Vzhľad",
+                            "en": "Appearance"},
+    "settings.theme": {"cs": "Režim", "sk": "Režim", "en": "Theme"},
+    "settings.theme_light": {"cs": "Světlý", "sk": "Svetlý", "en": "Light"},
+    "settings.theme_dark": {"cs": "Tmavý", "sk": "Tmavý", "en": "Dark"},
+    "settings.language": {"cs": "Jazyk", "sk": "Jazyk", "en": "Language"},
 
     # ---- dočasný seznam ----
     "temp.title": {"cs": "Dočasný seznam kanálů", "sk": "Dočasný zoznam kanálov",
@@ -148,9 +158,12 @@ STRINGS: dict[str, dict[str, str]] = {
                 "sk": "Klik = výber riadku · dvojklik = úprava",
                 "en": "Click = select row · double-click = edit"},
     "ed.hint_qt": {
-        "cs": "Klik = označit řádek · Ctrl/Shift = více · dvojklik = úprava",
-        "sk": "Klik = označiť riadok · Ctrl/Shift = viac · dvojklik = úprava",
-        "en": "Click = mark row · Ctrl/Shift = more · double-click = edit"},
+        "cs": "Klik = vybrat řádek · Ctrl / zatržítko = přidat · "
+              "Shift = rozsah · dvojklik = úprava",
+        "sk": "Klik = vybrať riadok · Ctrl / zaškrtávatko = pridať · "
+              "Shift = rozsah · dvojklik = úprava",
+        "en": "Click = select row · Ctrl / checkbox = add · "
+              "Shift = range · double-click = edit"},
     "ed.need_sel": {"cs": "Nejdřív vyberte řádek(y) kliknutím.",
                     "sk": "Najprv vyberte riadok(y) kliknutím.",
                     "en": "First select row(s) by clicking."},

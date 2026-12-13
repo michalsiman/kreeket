@@ -34,7 +34,7 @@ from chirp.okui import (APP_NAME, APP_VERSION, backend, presets, repeaters,
 from chirp.okui import theme as T
 from chirp.okui.i18n import t
 
-NAV_KANALY, NAV_RADIA, NAV_TEMP, NAV_ABOUT = range(4)
+NAV_KANALY, NAV_RADIA, NAV_TEMP, NAV_SETTINGS, NAV_ABOUT = range(5)
 
 _PRESET_GROUP_KEY = {
     "Sdílené VKV/UKV": "presets.group.vhf",
@@ -135,8 +135,54 @@ def _menu_toggle_icon(collapsed, color, px=22):
     return QIcon(pm)
 
 
+def _doc_plus_icon(color, px=18):
+    """Ikona 'nový seznam': list papíru s ohnutým rohem a plus."""
+    pm = QPixmap(px, px)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing, True)
+    pen = QPen(QColor(color), max(1.2, px * 0.08))
+    pen.setJoinStyle(Qt.RoundJoin)
+    pen.setCapStyle(Qt.RoundCap)
+    p.setPen(pen)
+    p.setBrush(Qt.NoBrush)
+    x0, y0, w, h = px * 0.22, px * 0.13, px * 0.46, px * 0.62
+    fold = px * 0.16
+    poly = QPolygonF([QPointF(x0, y0), QPointF(x0 + w - fold, y0),
+                      QPointF(x0 + w, y0 + fold), QPointF(x0 + w, y0 + h),
+                      QPointF(x0, y0 + h)])
+    p.drawPolygon(poly)
+    p.drawLine(QPointF(x0 + w - fold, y0), QPointF(x0 + w - fold, y0 + fold))
+    p.drawLine(QPointF(x0 + w - fold, y0 + fold), QPointF(x0 + w, y0 + fold))
+    cx, cy, s = px * 0.75, px * 0.75, px * 0.15
+    p.drawLine(QPointF(cx - s, cy), QPointF(cx + s, cy))
+    p.drawLine(QPointF(cx, cy - s), QPointF(cx, cy + s))
+    p.end()
+    return QIcon(pm)
+
+
+def _folder_icon(color, px=18):
+    """Ikona 'otevřít': složka."""
+    pm = QPixmap(px, px)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing, True)
+    pen = QPen(QColor(color), max(1.2, px * 0.08))
+    pen.setJoinStyle(Qt.RoundJoin)
+    p.setPen(pen)
+    p.setBrush(Qt.NoBrush)
+    x0, y0, w, h = px * 0.15, px * 0.30, px * 0.70, px * 0.46
+    tab = px * 0.28
+    poly = QPolygonF([QPointF(x0, y0), QPointF(x0 + tab * 0.45, y0 - px * 0.11),
+                      QPointF(x0 + tab, y0), QPointF(x0 + w, y0),
+                      QPointF(x0 + w, y0 + h), QPointF(x0, y0 + h)])
+    p.drawPolygon(poly)
+    p.end()
+    return QIcon(pm)
+
+
 # ikony položek levého menu (jednoduché monochromatické symboly)
-NAV_GLYPHS = ["▤", "◉", "▦", "ⓘ"]
+NAV_GLYPHS = ["▤", "◉", "▦", "⚙", "ⓘ"]
 
 
 # ======================= stylesheet (QSS z palety) =======================
@@ -219,6 +265,10 @@ def qss() -> str:
                    background: transparent; }}
     QToolButton:hover {{ background: {T.HOVER}; color: {T.TEXT}; }}
     QToolButton::menu-indicator {{ image: none; }}
+    QToolButton#topaction {{ color: {T.TEXT}; border: 1px solid {T.LINE};
+        border-radius: {T.RADIUS}px; padding: 5px 10px; margin: 0 2px; }}
+    QToolButton#topaction:hover {{ background: {T.HOVER};
+        border-color: {T.ACCENT}; }}
     QToolButton#navtoggle {{ font-size: 16px; padding: 4px 8px; }}
     QToolButton#winctrl, QToolButton#winclose {{ color: {T.DIM};
         padding: 6px 11px; font-size: 13px; }}
@@ -430,6 +480,7 @@ class ChannelModel(QAbstractTableModel):
     def set_checked(self, numbers):
         self.checked = set(numbers)
         self._emit_check_refresh()
+        self.app._update_sel_label()
 
     def toggle_checked(self, number):
         if number in self.checked:
@@ -553,6 +604,7 @@ class ChannelView(QTableView):
         super().__init__()
         self.setMouseTracking(True)
         self._anchor = -1
+        self._presel = None
 
     def leaveEvent(self, e):
         m = self.model()
@@ -573,14 +625,26 @@ class ChannelView(QTableView):
         if (e.button() == Qt.LeftButton and isinstance(m, ChannelModel)
                 and idx.isValid()):
             mods = e.modifiers()
+            row = idx.row()
+            num = m.channel_at(row).number
+            # výběr před tímto kliknutím (pro případné vrácení při dvojkliku)
+            self._presel = set(m.checked)
+            # Shift = souvislý rozsah od kotvy
             if (mods & Qt.ShiftModifier) and self._anchor >= 0:
-                a, b = sorted((self._anchor, idx.row()))
+                a, b = sorted((self._anchor, row))
                 m.add_checked({m.channel_at(r).number
                                for r in range(a, b + 1)})
+                self.setCurrentIndex(idx)
                 return
-            # jednoklik i Ctrl-klik = přepnout označení řádku
-            m.toggle_checked(m.channel_at(idx.row()).number)
-            self._anchor = idx.row()
+            on_checkbox = (idx.column() == COL_NUM)
+            ctrl = bool(mods & Qt.ControlModifier)
+            # Ctrl, klik na zatrhávátko, nebo již víc vybraných -> přidávej/ubírej.
+            # Jinak (0–1 vybraných) jednoklik vybere jen tento řádek.
+            if ctrl or on_checkbox or len(m.checked) >= 2:
+                m.toggle_checked(num)
+            else:
+                m.set_checked({num})
+            self._anchor = row
             self.setCurrentIndex(idx)
             return
         super().mousePressEvent(e)
@@ -590,8 +654,9 @@ class ChannelView(QTableView):
         idx = self.indexAt(e.pos())
         if (e.button() == Qt.LeftButton and isinstance(m, ChannelModel)
                 and idx.isValid()):
-            # vrať zpět přepnutí z prvního kliku a otevři editor buňky
-            m.toggle_checked(m.channel_at(idx.row()).number)
+            # vrať výběr do stavu před kliknutím a otevři editor buňky
+            if self._presel is not None:
+                m.set_checked(self._presel)
             if idx.flags() & Qt.ItemIsEditable:
                 self.setCurrentIndex(idx)
                 self.edit(idx)
@@ -827,27 +892,13 @@ class ChirpOKWindow(QMainWindow):
         lay.addSpacing(12)
         lay.addStretch(1)
 
-        lay.addWidget(self._toolbtn(t("app.new"), self._new_list))
-        lay.addWidget(self._toolbtn(t("app.open_image"), self._pick_file))
-        theme_txt = ("☀  " + t("app.toggle_theme")) if T.mode == "dark" \
-            else ("🌙  " + t("app.toggle_theme"))
-        lay.addWidget(self._toolbtn(theme_txt, self._toggle_theme))
-
-        lang_btn = QToolButton()
-        lang_btn.setText("🌐  " + i18n.get_lang().upper())
-        lang_btn.setToolTip(t("app.language"))
-        lang_btn.setPopupMode(QToolButton.InstantPopup)
-        menu = QMenu(lang_btn)
-        for code, name in i18n.LANGS.items():
-            act = QAction(name, menu)
-            act.triggered.connect(lambda checked=False, c=code:
-                                  self._set_language(c))
-            menu.addAction(act)
-        lang_btn.setMenu(menu)
-        lay.addWidget(lang_btn)
+        lay.addWidget(self._toolbtn(t("app.new"), self._new_list,
+                                    _doc_plus_icon(T.TEXT), name="topaction"))
+        lay.addWidget(self._toolbtn(t("app.open_image"), self._pick_file,
+                                    _folder_icon(T.TEXT), name="topaction"))
 
         # ovládání okna (bezrámové)
-        lay.addSpacing(6)
+        lay.addSpacing(10)
         lay.addWidget(self._win_ctrl("—", self.showMinimized))
         lay.addWidget(self._win_ctrl("☐", self._toggle_max))
         lay.addWidget(self._win_ctrl("✕", self.close, close=True))
@@ -866,9 +917,15 @@ class ChirpOKWindow(QMainWindow):
         else:
             self.showMaximized()
 
-    def _toolbtn(self, text, cb):
+    def _toolbtn(self, text, cb, icon=None, name=None):
         b = QToolButton()
         b.setText(text)
+        if name:
+            b.setObjectName(name)
+        if icon is not None:
+            b.setIcon(icon)
+            b.setIconSize(QSize(18, 18))
+            b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         b.clicked.connect(lambda: cb())
         return b
 
@@ -885,7 +942,7 @@ class ChirpOKWindow(QMainWindow):
         self.nav.setFrameShape(QFrame.NoFrame)
         self.nav.setIconSize(QSize(18, 18))
         self._nav_labels = [t("nav.channels"), t("nav.radios"),
-                            t("nav.temp"), t("nav.about")]
+                            t("nav.temp"), t("nav.settings"), t("nav.about")]
         self._nav_items = []
         for label, glyph in zip(self._nav_labels, NAV_GLYPHS):
             it = QListWidgetItem(_glyph_icon(glyph, T.DIM), label, self.nav)
@@ -990,6 +1047,8 @@ class ChirpOKWindow(QMainWindow):
             self._show_radios()
         elif index == NAV_TEMP:
             self._show_scratch()
+        elif index == NAV_SETTINGS:
+            self._show_settings()
         else:
             self._show_about()
         self._update_status_right()
@@ -1683,6 +1742,62 @@ class ChirpOKWindow(QMainWindow):
         worker.signals.error.connect(
             lambda msg: self.notify(t("rep.failed", err=msg)))
         self._start(worker)
+
+    # ================= obrazovka: Nastavení =================
+    def _show_settings(self):
+        self.title.setText(t("nav.settings"))
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(18)
+
+        # --- Vzhled (světlý/tmavý režim) ---
+        lay.addWidget(self._settings_heading(t("settings.appearance")))
+        theme_row = QHBoxLayout()
+        theme_row.setSpacing(8)
+        theme_row.addWidget(QLabel(t("settings.theme")))
+        self.theme_combo = QComboBox()
+        self.theme_combo.addItem(t("settings.theme_light"), "light")
+        self.theme_combo.addItem(t("settings.theme_dark"), "dark")
+        self.theme_combo.setCurrentIndex(1 if T.mode == "dark" else 0)
+        self.theme_combo.setFixedWidth(200)
+        self.theme_combo.currentIndexChanged.connect(
+            lambda i: self._set_theme(self.theme_combo.itemData(i)))
+        theme_row.addWidget(self.theme_combo)
+        theme_row.addStretch(1)
+        lay.addLayout(theme_row)
+
+        # --- Jazyk ---
+        lay.addWidget(self._settings_heading(t("settings.language")))
+        lang_row = QHBoxLayout()
+        lang_row.setSpacing(8)
+        lang_row.addWidget(QLabel(t("settings.language")))
+        self.lang_combo = QComboBox()
+        for code, name in i18n.LANGS.items():
+            self.lang_combo.addItem(name, code)
+        cur = list(i18n.LANGS).index(i18n.get_lang())
+        self.lang_combo.setCurrentIndex(cur)
+        self.lang_combo.setFixedWidth(200)
+        self.lang_combo.currentIndexChanged.connect(
+            lambda i: self._set_language(self.lang_combo.itemData(i)))
+        lang_row.addWidget(self.lang_combo)
+        lang_row.addStretch(1)
+        lay.addLayout(lang_row)
+
+        lay.addStretch(1)
+        self._set_body(w)
+
+    def _settings_heading(self, text):
+        lbl = QLabel(text)
+        lbl.setStyleSheet("font-size:14px; font-weight:700;")
+        return lbl
+
+    def _set_theme(self, mode):
+        if mode not in ("light", "dark") or mode == T.mode:
+            return
+        T.apply(mode)
+        T.save()
+        self._rebuild()
 
     # ================= obrazovka: O programu =================
     def _show_about(self):

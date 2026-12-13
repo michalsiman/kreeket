@@ -2060,7 +2060,15 @@ class ChirpOKWindow(QMainWindow):
         self.pool.start(worker)
 
     def _comm_busy(self, on, direction=""):
-        """Zobrazí/skryje ukazatel komunikace s rádiem (↓ čtení / ↑ zápis)."""
+        """Zobrazí/skryje ukazatel komunikace s rádiem (↓ čtení / ↑ zápis).
+        Během operace zakáže přepínání sekcí, ať se nerozbíhá/neruší UI uprostřed
+        čtení nebo zápisu (jinak může dojít ke smazání widgetů a nedokončení)."""
+        nav = getattr(self, "nav", None)
+        if nav is not None:
+            try:
+                nav.setEnabled(not on)
+            except RuntimeError:
+                pass
         bar = getattr(self, "comm_bar", None)
         lbl = getattr(self, "comm_busy_lbl", None)
         if bar is None:
@@ -2882,10 +2890,14 @@ class ChirpOKWindow(QMainWindow):
             channels, info, radio = result
             self._ble_address = address      # pro případný zápis přes BLE
             self._conn_is_ble = True         # zápis půjde také přes BLE
-            # nastav model připojeného rádia (jinak zůstane starý/prázdný)
-            self._conn_set_model(ident, label)
-            self._save_conn_state()
+            # NEJDŘÍV načti data (hlavní výsledek) – ať se zobrazí i kdyby
+            # uživatel mezitím přepnul sekci a widgety indikátoru byly zrušeny
             self._conn_load_into_memories(channels, info, label, radio)
+            try:
+                self._conn_set_model(ident, label)
+                self._save_conn_state()
+            except RuntimeError:
+                pass
 
         worker.signals.done.connect(done)
         worker.signals.error.connect(
@@ -3080,12 +3092,19 @@ class ChirpOKWindow(QMainWindow):
         self.conn_ident = ident
         self.conn_label = label
         self.conn_baud = baud
-        if hasattr(self, "conn_model_lbl"):
-            self.conn_model_lbl.setText(label or t("conn.model_none"))
-            self.conn_model_lbl.setObjectName("" if ident else "dim")
-            self.conn_model_lbl.setStyleSheet(
-                "" if ident else "")
-        self._update_conn_indicator()
+        # widgety indikátoru mohly být zrušeny (přepnutí sekce) – stale reference
+        # projde hasattr, ale volání metody spadne na RuntimeError → ošetřit
+        try:
+            if hasattr(self, "conn_model_lbl"):
+                self.conn_model_lbl.setText(label or t("conn.model_none"))
+                self.conn_model_lbl.setObjectName("" if ident else "dim")
+                self.conn_model_lbl.setStyleSheet("")
+        except RuntimeError:
+            pass
+        try:
+            self._update_conn_indicator()
+        except RuntimeError:
+            pass
         self._save_conn_state()
 
     def _conn_pick_model(self, m):

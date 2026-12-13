@@ -886,9 +886,6 @@ class ChirpOKWindow(QMainWindow):
         mark = QLabel(APP_NAME)
         mark.setObjectName("mark")
         lay.addWidget(mark)
-        ver = QLabel(f"v{APP_VERSION}")
-        ver.setObjectName("ver")
-        lay.addWidget(ver)
         lay.addSpacing(12)
         lay.addStretch(1)
 

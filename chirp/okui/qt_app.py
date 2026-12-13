@@ -27,14 +27,14 @@ from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
                                QHeaderView, QAbstractItemView, QCheckBox,
                                QLineEdit, QComboBox, QStyledItemDelegate,
                                QFileDialog, QStatusBar, QFrame, QSizePolicy,
-                               QGridLayout, QScrollArea)
+                               QGridLayout, QScrollArea, QSpinBox)
 
 from chirp.okui import (APP_NAME, APP_VERSION, backend, presets, repeaters,
                         updater, i18n)
 from chirp.okui import theme as T
 from chirp.okui.i18n import t
 
-NAV_KANALY, NAV_RADIA, NAV_PREDVOLBY, NAV_REPEATERY, NAV_ABOUT = range(5)
+NAV_KANALY, NAV_RADIA, NAV_TEMP, NAV_ABOUT = range(4)
 
 _PRESET_GROUP_KEY = {
     "Sdílené VKV/UKV": "presets.group.vhf",
@@ -88,21 +88,23 @@ def _parse_mhz(s):
     return int(round(float(s) * 1_000_000))
 
 
-def _glyph_icon(ch, px=18):
-    """Vyrenderuje znak (emoji/symbol) do průhledné ikony pro menu."""
+def _glyph_icon(ch, color=None, px=18):
+    """Vyrenderuje znak do průhledné ikony; monochromatické glyfy obarví."""
     pm = QPixmap(px, px)
     pm.fill(Qt.transparent)
     p = QPainter(pm)
+    if color:
+        p.setPen(QColor(color))
     f = QFont()
-    f.setPixelSize(int(px * 0.85))
+    f.setPixelSize(int(px * 0.82))
     p.setFont(f)
     p.drawText(pm.rect(), Qt.AlignCenter, ch)
     p.end()
     return QIcon(pm)
 
 
-# ikony položek levého menu (znak + barva nezávislé na tématu)
-NAV_GLYPHS = ["🗂", "📻", "⭐", "📡", "ℹ"]
+# ikony položek levého menu (jednoduché monochromatické symboly)
+NAV_GLYPHS = ["▤", "◉", "▦", "ⓘ"]
 
 
 # ======================= stylesheet (QSS z palety) =======================
@@ -212,10 +214,14 @@ def qss() -> str:
 # ======================= model tabulky kanálů =======================
 
 class ChannelModel(QAbstractTableModel):
-    def __init__(self, app, channels=None):
+    def __init__(self, app, channels=None, inplace=False):
         super().__init__()
         self.app = app
-        self.all: list[backend.Channel] = list(channels or [])
+        self.inplace = inplace    # True = dočasný seznam (edituje jen v paměti)
+        if inplace and channels is not None:
+            self.all: list[backend.Channel] = channels   # stejná reference
+        else:
+            self.all = list(channels or [])
         self.show_empty = True
         self._hover = -1
         self.checked: set = set()      # vybraná čísla pamětí (zatržená)
@@ -280,6 +286,12 @@ class ChannelModel(QAbstractTableModel):
     def set_show_empty(self, value):
         self.beginResetModel()
         self.show_empty = bool(value)
+        self.visible = self._rebuild_visible()
+        self.endResetModel()
+
+    def refresh_inplace(self):
+        """Překreslí po změně self.all (dočasný seznam) beze změny reference."""
+        self.beginResetModel()
         self.visible = self._rebuild_visible()
         self.endResetModel()
 
@@ -460,6 +472,20 @@ class ChannelModel(QAbstractTableModel):
             app.notify(t("ed.bad_freq"))
             return False
 
+        if self.inplace:
+            # dočasný seznam – uprav jen v paměti, žádný zápis do radia
+            new.empty = new.freq is None
+            new.number = num
+            for i, x in enumerate(self.all):
+                if x is c:
+                    self.all[i] = new
+                    break
+            self.visible[index.row()] = new
+            self.dataChanged.emit(
+                self.index(index.row(), 0),
+                self.index(index.row(), len(CH_COLS) - 1))
+            return True
+
         if new.freq is None:
             if not c.empty:
                 backend.delete_channel(app.radio, num)
@@ -539,6 +565,20 @@ class ChannelView(QTableView):
                 self.edit(idx)
             return
         super().mouseDoubleClickEvent(e)
+
+    def contextMenuEvent(self, e):
+        m = self.model()
+        idx = self.indexAt(e.pos())
+        if (isinstance(m, ChannelModel) and not m.inplace and idx.isValid()
+                and m.app.scratch):
+            num = m.channel_at(idx.row()).number
+            menu = QMenu(self)
+            act = menu.addAction(t("ctx.insert_here"))
+            act.triggered.connect(
+                lambda _=False, n=num: m.app._insert_scratch_at(n))
+            menu.exec(e.globalPos())
+            return
+        super().contextMenuEvent(e)
 
 
 class ComboDelegate(QStyledItemDelegate):
@@ -639,6 +679,8 @@ class ChirpOKWindow(QMainWindow):
         self.channels: list[backend.Channel] = []
         self.loaded_path: str | None = None
         self.repeater_channels: list[backend.Channel] = []
+        self.scratch: list[backend.Channel] = []   # dočasný seznam pamětí
+        self.scratch_model: ChannelModel | None = None
         self._all_models: list[backend.RadioModel] | None = None
         self._radio_filter = ""
         self._radio_vendor: str | None = None
@@ -672,6 +714,7 @@ class ChirpOKWindow(QMainWindow):
     # ---- sestavení skeletu ----
     def _build_ui(self):
         self.setWindowTitle(f"{APP_NAME} – {t('app.subtitle')}")
+        self.nav_toggle_btn = None
         central = QWidget()
         root = QVBoxLayout(central)
         root.setContentsMargins(0, 0, 0, 0)
@@ -692,7 +735,14 @@ class ChirpOKWindow(QMainWindow):
         titlebar = QFrame()
         titlebar.setObjectName("titlebar")
         tlay = QHBoxLayout(titlebar)
-        tlay.setContentsMargins(16, 12, 16, 10)
+        tlay.setContentsMargins(12, 10, 16, 8)
+        self.nav_toggle_btn = QToolButton()
+        self.nav_toggle_btn.setObjectName("navtoggle")
+        self.nav_toggle_btn.setText("▶" if self._nav_collapsed else "◀")
+        self.nav_toggle_btn.setToolTip(t("app.toggle_menu"))
+        self.nav_toggle_btn.clicked.connect(self._toggle_nav)
+        tlay.addWidget(self.nav_toggle_btn)
+        tlay.addSpacing(8)
         self.title = QLabel("")
         self.title.setObjectName("title")
         tlay.addWidget(self.title)
@@ -793,30 +843,18 @@ class ChirpOKWindow(QMainWindow):
         frame.setObjectName("sidebar")
         self.sidebar_frame = frame
         lay = QVBoxLayout(frame)
-        lay.setContentsMargins(0, 6, 0, 8)
+        lay.setContentsMargins(0, 8, 0, 8)
         lay.setSpacing(2)
-
-        th = QHBoxLayout()
-        th.setContentsMargins(8, 0, 6, 2)
-        toggle = QToolButton()
-        toggle.setObjectName("navtoggle")
-        toggle.setText("☰")
-        toggle.setToolTip(t("app.toggle_menu"))
-        toggle.clicked.connect(self._toggle_nav)
-        th.addWidget(toggle)
-        th.addStretch(1)
-        lay.addLayout(th)
 
         self.nav = QListWidget()
         self.nav.setObjectName("nav")
         self.nav.setFrameShape(QFrame.NoFrame)
         self.nav.setIconSize(QSize(18, 18))
         self._nav_labels = [t("nav.channels"), t("nav.radios"),
-                            t("nav.presets"), t("nav.repeaters"),
-                            t("nav.about")]
+                            t("nav.temp"), t("nav.about")]
         self._nav_items = []
         for label, glyph in zip(self._nav_labels, NAV_GLYPHS):
-            it = QListWidgetItem(_glyph_icon(glyph), label, self.nav)
+            it = QListWidgetItem(_glyph_icon(glyph, T.DIM), label, self.nav)
             it.setToolTip(label)
             self._nav_items.append(it)
         self.nav.setCurrentRow(self._nav)
@@ -830,6 +868,8 @@ class ChirpOKWindow(QMainWindow):
         self.sidebar_frame.setFixedWidth(52 if collapsed else 180)
         for it, label in zip(self._nav_items, self._nav_labels):
             it.setText("" if collapsed else label)
+        if getattr(self, "nav_toggle_btn", None) is not None:
+            self.nav_toggle_btn.setText("▶" if collapsed else "◀")
 
     def _toggle_nav(self):
         self._nav_collapsed = not self._nav_collapsed
@@ -914,10 +954,8 @@ class ChirpOKWindow(QMainWindow):
             self._show_channels()
         elif index == NAV_RADIA:
             self._show_radios()
-        elif index == NAV_PREDVOLBY:
-            self._show_presets()
-        elif index == NAV_REPEATERY:
-            self._show_repeaters()
+        elif index == NAV_TEMP:
+            self._show_scratch()
         else:
             self._show_about()
         self._update_status_right()
@@ -1279,6 +1317,193 @@ class ChirpOKWindow(QMainWindow):
     def _radio_back(self):
         self._radio_vendor = None
         self._render_radios_view()
+
+    # ================= obrazovka: Dočasný seznam =================
+    @staticmethod
+    def _preset_to_channel(p, num):
+        dup = "off" if getattr(p, "rx_only", False) else (p.duplex or "")
+        return backend.Channel(
+            number=num, name=p.name, freq=p.freq, duplex=dup,
+            offset=p.offset or 0, mode=p.mode or "FM",
+            tmode=p.tmode or "", rtone=p.rtone, ctone=p.rtone,
+            comment=p.note or "")
+
+    def _renumber_scratch(self):
+        for i, c in enumerate(self.scratch):
+            c.number = i + 1
+
+    def _show_scratch(self):
+        self.title.setText(t("temp.title"))
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(8)
+
+        intro = QLabel(t("temp.intro"))
+        intro.setObjectName("dim")
+        intro.setWordWrap(True)
+        lay.addWidget(intro)
+
+        load = QHBoxLayout()
+        load.setSpacing(4)
+        load.addWidget(self._btn(
+            t("temp.load_vhf"),
+            lambda: self._scratch_load_presets(presets.VHF_UHF_SHARED)))
+        load.addWidget(self._btn(
+            t("temp.load_pmr"),
+            lambda: self._scratch_load_presets(presets.PMR446)))
+        load.addWidget(self._btn(t("temp.load_rep"),
+                                 self._scratch_load_repeaters))
+        load.addWidget(self._btn(t("temp.clear"), self._scratch_clear))
+        load.addStretch(1)
+        self.scratch_count = QLabel("")
+        self.scratch_count.setObjectName("dim")
+        load.addWidget(self.scratch_count)
+        lay.addLayout(load)
+
+        # vložení do hlavního seznamu
+        ins = QHBoxLayout()
+        ins.setSpacing(6)
+        if self._radio_loaded():
+            ins.addWidget(QLabel(t("temp.insert")))
+            self.scratch_pos = QSpinBox()
+            hi = 999
+            try:
+                lo, hi = self.features.memory_bounds
+                self.scratch_pos.setMinimum(lo)
+            except Exception:
+                self.scratch_pos.setMinimum(0)
+            self.scratch_pos.setMaximum(hi)
+            ins.addWidget(self.scratch_pos)
+            ins.addWidget(self._primary_btn(t("temp.insert_btn"),
+                                            self._scratch_insert_at_pos))
+        else:
+            note = QLabel(t("temp.need_main"))
+            note.setObjectName("warn")
+            ins.addWidget(note)
+        ins.addStretch(1)
+        lay.addLayout(ins)
+
+        # lišta úprav dočasného seznamu
+        tb = QHBoxLayout()
+        tb.setSpacing(4)
+        tb.addWidget(self._btn("↑ " + t("ed.move_up"),
+                               lambda: self._scratch_move(-1)))
+        tb.addWidget(self._btn("↓ " + t("ed.move_down"),
+                               lambda: self._scratch_move(1)))
+        tb.addWidget(self._btn(t("ed.delete"), self._scratch_delete))
+        tb.addStretch(1)
+        hint = QLabel(t("ed.hint_qt"))
+        hint.setObjectName("faint")
+        tb.addWidget(hint)
+        lay.addLayout(tb)
+
+        self.scratch_model = ChannelModel(self, self.scratch, inplace=True)
+        self.scratch_table = ChannelView()
+        self.scratch_table.setModel(self.scratch_model)
+        self._configure_table(self.scratch_table)
+        lay.addWidget(self.scratch_table, 1)
+
+        self._set_body(w)
+        self._scratch_update_count()
+
+    def _scratch_update_count(self):
+        if hasattr(self, "scratch_count"):
+            self.scratch_count.setText(t("temp.count", n=len(self.scratch)))
+
+    def _scratch_refresh(self, keep=None):
+        self._renumber_scratch()
+        if self.scratch_model is not None:
+            self.scratch_model.refresh_inplace()
+            self.scratch_model.set_checked(keep or set())
+        self._scratch_update_count()
+
+    def _scratch_load_presets(self, items):
+        base = len(self.scratch)
+        for i, p in enumerate(items):
+            self.scratch.append(self._preset_to_channel(p, base + i + 1))
+        self._scratch_refresh()
+
+    def _scratch_load_repeaters(self):
+        self._set_status(t("rep.downloading"))
+
+        def job(sig):
+            return repeaters.fetch_czech_repeaters(
+                progress=lambda s, p: sig.progress.emit(f"{s} ({p}%)"))
+
+        worker = _Worker(job)
+        worker.signals.progress.connect(self._set_status)
+
+        def done(res):
+            if res.ok:
+                for ch in res.channels:
+                    self.scratch.append(ch)
+                self._set_status(t("rep.downloaded", n=len(res.channels)))
+                if self._nav == NAV_TEMP:
+                    self._scratch_refresh()
+            else:
+                self.notify(t("rep.failed", err=res.error))
+
+        worker.signals.done.connect(done)
+        worker.signals.error.connect(
+            lambda msg: self.notify(t("rep.failed", err=msg)))
+        self._start(worker)
+
+    def _scratch_clear(self):
+        self.scratch.clear()
+        self._scratch_refresh()
+
+    def _scratch_selected(self):
+        if self.scratch_model is None:
+            return set()
+        return set(self.scratch_model.checked)
+
+    def _scratch_move(self, delta):
+        sel = self._scratch_selected()
+        if not sel:
+            self.notify(t("ed.need_sel"))
+            return
+        idxs = sorted(n - 1 for n in sel)   # čísla 1..N -> indexy 0..N-1
+        if delta < 0 and idxs[0] <= 0:
+            return
+        if delta > 0 and idxs[-1] >= len(self.scratch) - 1:
+            return
+        for i in sorted(idxs, reverse=(delta > 0)):
+            self.scratch[i], self.scratch[i + delta] = \
+                self.scratch[i + delta], self.scratch[i]
+        self._scratch_refresh(keep={i + delta + 1 for i in idxs})
+
+    def _scratch_delete(self):
+        sel = self._scratch_selected()
+        if not sel:
+            self.notify(t("ed.need_sel"))
+            return
+        self.scratch[:] = [c for c in self.scratch if c.number not in sel]
+        self._scratch_refresh()
+
+    def _scratch_insert_at_pos(self):
+        if hasattr(self, "scratch_pos"):
+            self._insert_scratch_at(self.scratch_pos.value())
+
+    def _insert_scratch_at(self, start):
+        if not self._radio_loaded() or not self.loaded_path:
+            self.notify(t("temp.need_main"))
+            return
+        if not self.scratch:
+            self.notify(t("temp.empty"))
+            return
+        try:
+            written, warns = backend.place_channels_at(
+                self.radio, self.scratch, start)
+            backend.save_radio(self.radio, self.loaded_path)
+            self.channels, self.features = backend.read_channels(self.radio)
+        except Exception as exc:
+            traceback.print_exc()
+            self.notify(t("act.write_error", err=exc))
+            return
+        self.notify(t("temp.inserted", n=written, pos=start))
+        if self._nav == NAV_KANALY:
+            self._show_channels()
 
     # ================= obrazovka: Předvolby =================
     def _show_presets(self):

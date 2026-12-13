@@ -272,6 +272,13 @@ def qss() -> str:
     QFrame#hline {{ border: 0; border-top: 1px solid {T.LINE};
                     max-height: 1px; }}
 
+    QPushButton#cancelbtn {{ background: {T.HOVER}; color: {T.TEXT};
+                             border: 1px solid {T.LINE};
+                             border-radius: {T.RADIUS}px; padding: 6px 14px; }}
+    QPushButton#cancelbtn:hover {{ background: {T.LINE};
+                                   border-color: {T.DIM}; }}
+    QPushButton#cancelbtn:pressed {{ background: {T.ELEV}; }}
+
     QCheckBox {{ color: {T.DIM}; spacing: 6px; }}
     QCheckBox::indicator {{ width: 15px; height: 15px;
                             border: 1px solid {T.LINE};
@@ -825,11 +832,17 @@ class ChannelEditDialog(QDialog):
         form.addRow(t("ch.col.ctcss"), self.e_ctc)
         form.addRow(t("ch.col.note"), self.e_comment)
 
-        bb = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
-        bb.button(QDialogButtonBox.Save).setText(t("edit.save"))
-        bb.button(QDialogButtonBox.Cancel).setText(t("edit.cancel"))
-        bb.accepted.connect(self.accept)
-        bb.rejected.connect(self.reject)
+        bb = QHBoxLayout()
+        bb.addStretch(1)
+        save = QPushButton(t("edit.save"))
+        save.setObjectName("primary")
+        save.setDefault(True)
+        save.clicked.connect(self.accept)
+        cancel = QPushButton(t("edit.cancel"))
+        cancel.setObjectName("cancelbtn")   # podbarvené a poslední
+        cancel.clicked.connect(self.reject)
+        bb.addWidget(save)
+        bb.addWidget(cancel)
         form.addRow(bb)
 
     @staticmethod
@@ -1195,6 +1208,24 @@ class ChirpOKWindow(QMainWindow):
         b = QPushButton(text)
         b.clicked.connect(lambda: cb())
         return b
+
+    def _cancel_btn(self, text, cb):
+        """Tlačítko Zrušit – podbarvené a určené k umístění jako poslední."""
+        b = QPushButton(text)
+        b.setObjectName("cancelbtn")
+        b.clicked.connect(lambda: cb())
+        return b
+
+    @staticmethod
+    def _style_cancel(btn):
+        """Dá existujícímu tlačítku (např. v QMessageBoxu) vzhled Zrušit."""
+        if btn is None:
+            return
+        btn.setObjectName("cancelbtn")
+        st = btn.style()
+        if st is not None:
+            st.unpolish(btn)
+            st.polish(btn)
 
     # ---- navigace ----
     def _select_nav(self, index):
@@ -1893,7 +1924,11 @@ class ChirpOKWindow(QMainWindow):
             self.scratch_pos.setMinimumWidth(260)
             for c in self.channels:
                 nm = c.name if (not c.empty and c.name) else t("temp.pos_empty")
-                self.scratch_pos.addItem(f"{c.number} — {nm}", c.number)
+                fr = c.freq_mhz
+                label = f"{c.number} — {nm}"
+                if fr:
+                    label += f"  ·  {fr} MHz"
+                self.scratch_pos.addItem(label, c.number)
             # našeptávač s vyhledáváním podle libovolné části (číslo i název)
             comp = self.scratch_pos.completer()
             if comp is not None:
@@ -1948,14 +1983,16 @@ class ChirpOKWindow(QMainWindow):
 
     def _ask_scratch_pos(self):
         """Když už v seznamu něco je, zeptej se kam přidat nově načtené.
-        Vrací 'end', 'start' nebo None (zrušit)."""
+        Vrací 'end', 'start', 'replace' nebo None (zrušit)."""
         box = QMessageBox(self)
         box.setIcon(QMessageBox.Question)
         box.setWindowTitle(t("temp.add_title"))
         box.setText(t("temp.add_q", n=len(self.scratch)))
         end_btn = box.addButton(t("temp.add_end"), QMessageBox.AcceptRole)
         start_btn = box.addButton(t("temp.add_start"), QMessageBox.AcceptRole)
-        box.addButton(t("temp.cancel"), QMessageBox.RejectRole)
+        repl_btn = box.addButton(t("temp.add_replace"), QMessageBox.AcceptRole)
+        cancel_btn = box.addButton(t("temp.cancel"), QMessageBox.RejectRole)
+        self._style_cancel(cancel_btn)
         box.setDefaultButton(end_btn)
         box.exec()
         clicked = box.clickedButton()
@@ -1963,6 +2000,8 @@ class ChirpOKWindow(QMainWindow):
             return "end"
         if clicked is start_btn:
             return "start"
+        if clicked is repl_btn:
+            return "replace"
         return None
 
     def _scratch_add(self, new_channels):
@@ -1974,7 +2013,9 @@ class ChirpOKWindow(QMainWindow):
             pos = self._ask_scratch_pos()
             if pos is None:
                 return
-            if pos == "start":
+            if pos == "replace":
+                self.scratch[:] = new_channels
+            elif pos == "start":
                 self.scratch[:0] = new_channels
             else:
                 self.scratch.extend(new_channels)
@@ -2015,8 +2056,10 @@ class ChirpOKWindow(QMainWindow):
         box.setWindowTitle(t("temp.clear_title"))
         box.setText(t("temp.clear_confirm", n=len(self.scratch)))
         yes = box.addButton(t("temp.clear_yes"), QMessageBox.DestructiveRole)
-        box.addButton(t("temp.cancel"), QMessageBox.RejectRole)
-        box.setDefaultButton(box.buttons()[-1])  # výchozí = Zrušit
+        cancel = box.addButton(t("temp.cancel"), QMessageBox.RejectRole)
+        self._style_cancel(cancel)
+        box.setDefaultButton(cancel)       # výchozí = Zrušit
+        box.setEscapeButton(cancel)
         box.exec()
         if box.clickedButton() is not yes:
             return
@@ -2108,7 +2151,9 @@ class ChirpOKWindow(QMainWindow):
         shift_btn = box.addButton(t("temp.opt_shift"), QMessageBox.AcceptRole)
         over_btn = box.addButton(t("temp.opt_overwrite"),
                                  QMessageBox.DestructiveRole)
-        box.addButton(t("temp.opt_nothing"), QMessageBox.RejectRole)
+        cancel = box.addButton(t("temp.opt_nothing"), QMessageBox.RejectRole)
+        self._style_cancel(cancel)
+        box.setEscapeButton(cancel)
         box.setDefaultButton(shift_btn)
         box.exec()
         clicked = box.clickedButton()

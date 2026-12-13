@@ -106,6 +106,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "en": "The scratch list already has {n} items.\n"
               "Where should the new ones go?"},
     "temp.add_end": {"cs": "Na konec", "sk": "Na koniec", "en": "At the end"},
+    "temp.add_replace": {"cs": "Nahradit celý seznam",
+                         "sk": "Nahradiť celý zoznam",
+                         "en": "Replace whole list"},
     "temp.add_start": {"cs": "Na začátek", "sk": "Na začiatok",
                        "en": "At the start"},
     "temp.cancel": {"cs": "Zrušit", "sk": "Zrušiť", "en": "Cancel"},

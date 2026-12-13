@@ -702,10 +702,14 @@ class ChannelView(QTableView):
             item(t("ed.insert"), app._insert_sel)
             item(t("ed.delete"), app._delete_sel)
             item(t("ed.erase"), app._erase_sel)
-            if app.scratch:
-                menu.addSeparator()
-                item(t("ctx.insert_here"),
+            menu.addSeparator()
+            n_scr = len(app.scratch)
+            if n_scr:
+                item(t("ctx.insert_here", n=n_scr),
                      lambda n=num: app._insert_scratch_at(n))
+            else:
+                empty_act = menu.addAction(t("ctx.insert_here_empty"))
+                empty_act.setEnabled(False)
             menu.addSeparator()
             item(t("ed.clear_sel"), app._clear_sel)
 

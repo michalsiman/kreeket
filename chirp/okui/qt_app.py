@@ -2770,13 +2770,16 @@ class ChirpOKWindow(QMainWindow):
 
     # ================= BLE (bezdrátově) =================
     def _ble_scan(self):
-        from chirp.okui import ble
+        from chirp.okui import ble, comm
+        if not self.conn_ident or not comm.ble_capable(self.conn_ident):
+            self.notify(t("conn.ble_need_model"))
+            return
         if not ble.available():
             QMessageBox.information(self, t("conn.ble_title"),
                                     t("conn.ble_no_bleak"))
             return
         self._set_status(t("conn.ble_scanning"))
-        worker = _Worker(lambda sig: ble.scan(10.0))
+        worker = _Worker(lambda sig: ble.scan())
         worker.signals.done.connect(self._ble_pick)
         worker.signals.error.connect(
             lambda m: self.notify(t("conn.ble_err", err=m)))
@@ -2901,14 +2904,22 @@ class ChirpOKWindow(QMainWindow):
         return "".join(full[min(level, k)] if k <= level else "·"
                        for k in range(4))
 
+    def _ble_model(self):
+        """(ident, label) vybraného modelu pro BLE. Když není vybraný model
+        s podporou BLE, zobrazí hlášku a vrátí (None, None)."""
+        from chirp.okui import comm
+        ident = self.conn_ident
+        if not ident or not comm.ble_capable(ident):
+            self.notify(t("conn.ble_need_model"))
+            return None, None
+        return ident, (self.conn_label or t("conn.model"))
+
     def _ble_read(self, address):
         from chirp.okui import comm
-        ident = comm._load_model_driver("uvk10pro")
+        ident, label = self._ble_model()
         if not ident:
-            self.notify(t("conn.ble_no_driver"))
             return
         self._set_status(t("conn.ble_reading_mem"))
-        label = "Quansheng UV-K10 Pro (BLE)"
 
         def job(sig):
             def prog(status):
@@ -2947,17 +2958,16 @@ class ChirpOKWindow(QMainWindow):
         """Jen se připojí k BLE rádiu a ověří spojení – BEZ stahování pamětí.
         Pak jde přes „Zapsat do rádia" nahrát aktuálně načtený obraz."""
         from chirp.okui import comm
-        ident = comm._load_model_driver("uvk10pro")
+        ident, label = self._ble_model()
         if not ident:
-            self.notify(t("conn.ble_no_driver"))
             return
         self._set_status(t("conn.ble_connecting"))
 
-        def done(label):
+        def done(_ver_label):
             self._ble_address = address      # zápis půjde přes BLE
             self._conn_is_ble = True
             try:
-                self._conn_set_model(ident, "Quansheng UV-K10 Pro (BLE)")
+                self._conn_set_model(ident, label)
                 self._save_conn_state()
             except RuntimeError:
                 pass
@@ -3043,15 +3053,18 @@ class ChirpOKWindow(QMainWindow):
         row3.addStretch(1)
         v.addLayout(row3)
 
-        # řádek: bezdrátově (BLE) – zatím průzkum (sken + GATT UUID)
-        rowb = QHBoxLayout()
+        # řádek: bezdrátově (BLE) – jen pro vybraný model s podporou BLE
+        self.ble_row_w = QWidget()
+        rowb = QHBoxLayout(self.ble_row_w)
+        rowb.setContentsMargins(0, 0, 0, 0)
         self.ble_btn = self._btn("🔵 " + t("conn.ble_scan"), self._ble_scan)
         rowb.addWidget(self.ble_btn)
         bhint = QLabel(t("conn.ble_hint"))
         bhint.setObjectName("faint")
         bhint.setWordWrap(True)
         rowb.addWidget(bhint, 1)
-        v.addLayout(rowb)
+        v.addWidget(self.ble_row_w)
+        self.ble_row_w.setVisible(comm.ble_capable(self.conn_ident))
 
         hint = QLabel(t("conn.hint"))
         hint.setObjectName("dim")
@@ -3168,6 +3181,13 @@ class ChirpOKWindow(QMainWindow):
             pass
         try:
             self._update_conn_indicator()
+        except RuntimeError:
+            pass
+        # BLE hledání nabídni jen pro model, který BLE umí
+        try:
+            from chirp.okui import comm as _comm
+            if hasattr(self, "ble_row_w"):
+                self.ble_row_w.setVisible(_comm.ble_capable(ident))
         except RuntimeError:
             pass
         self._save_conn_state()

@@ -300,6 +300,17 @@ def identify(devices: Optional[list[str]] = None,
 
 
 # ---- čtení pamětí ---------------------------------------------------------
+def ble_capable(ident: Optional[str]) -> bool:
+    """True, když ovladač daného modelu umí komunikovat přes Bluetooth LE
+    (má HAS_BLE=True). Podle toho se v UI nabízí (ne)nabízí hledání BLE."""
+    if not ident:
+        return False
+    try:
+        return bool(getattr(_get_radio(ident), "HAS_BLE", False))
+    except Exception:
+        return False
+
+
 def _get_radio(ident: str):
     """directory.get_radio(ident), ale když ident chybí (externí ovladač ještě
     nenaregistrovaný – třeba po obnově posledního spojení), doregistruje je."""
@@ -426,7 +437,8 @@ def connect_ble(ident: str, address: str) -> str:
                 continue
             _ble_pair_cache[address] = (rx, tx)   # pro pozdější zápis
             ver = info.get("version", "") if isinstance(info, dict) else ""
-            label = "Quansheng UV-K10 Pro (BLE)"
+            label = ("%s %s" % (getattr(cls, "VENDOR", ""),
+                                getattr(cls, "MODEL", ""))).strip() or ident
             return (label + ("  " + ver if ver else "")).strip()
         raise last_exc or RuntimeError(
             "Přes BLE se nepodařilo navázat spojení s rádiem "

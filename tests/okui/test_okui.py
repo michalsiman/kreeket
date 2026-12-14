@@ -285,3 +285,29 @@ def test_ble_fast_read_falls_back_on_reject():
     assert r._ble_fast_read is False                        # přepnuto
     for i, a in enumerate(range(0, 128 * 5, 128)):
         assert data[i * 128:i * 128 + 128] == struct.pack("<I", a) * 32
+
+
+# ------------------- výběr modelu / BLE jen pro BLE model -------------------
+def test_ble_capable_flag():
+    uv = comm._load_model_driver("uvk10pro")
+    assert comm.ble_capable(uv) is True
+    assert comm.ble_capable(None) is False
+    other = next(i for i in directory.DRV_TO_RADIO if i != uv)
+    assert comm.ble_capable(other) is False
+
+
+def test_ble_row_visible_only_for_ble_model():
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication
+    from chirp.okui import qt_app
+    QApplication.instance() or QApplication([])
+    uv = comm._load_model_driver("uvk10pro")
+    other = next(i for i in directory.DRV_TO_RADIO if i != uv)
+    w = qt_app.ChirpOKWindow()
+    w._show_settings()
+    assert w.ble_row_w.isHidden() is True          # bez modelu se BLE nenabízí
+    w._conn_set_model(uv, "UV-K10 Pro")
+    assert w.ble_row_w.isHidden() is False         # model s BLE → nabídne se
+    w._conn_set_model(other, "jiné")
+    assert w.ble_row_w.isHidden() is True          # model bez BLE → skryje se

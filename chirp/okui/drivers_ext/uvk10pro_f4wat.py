@@ -717,6 +717,7 @@ class UVK10Pro(chirp_common.CloneModeRadio):
     MODEL = "UV-K10 Pro (F4WAT)"
     BAUD_RATE = 38400
     NEEDS_COMPAT_SERIAL = False
+    HAS_BLE = True          # umí komunikovat i bezdrátově přes Bluetooth LE
 
     # Rámce: True = XOR obfuskace (jak to má komunitní ovladač pro USB),
     # False = plaintext. Reverzním odposlechem originální Android appky přes

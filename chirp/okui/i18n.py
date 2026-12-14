@@ -634,6 +634,13 @@ STRINGS: dict[str, dict[str, str]] = {
     "conn.ble_no_driver": {"cs": "Ovladač UV-K10 Pro se nepodařilo načíst.",
                            "sk": "Ovládač UV-K10 Pro sa nepodarilo načítať.",
                            "en": "Could not load the UV-K10 Pro driver."},
+    "conn.ble_need_model": {
+        "cs": "Nejdřív vyber model rádia (sekce Rádio), který podporuje "
+              "Bluetooth. Teprve pak lze hledat a připojit se přes BLE.",
+        "sk": "Najprv vyber model rádia (sekcia Rádio), ktorý podporuje "
+              "Bluetooth. Až potom možno hľadať a pripojiť sa cez BLE.",
+        "en": "First pick a radio model (Radio section) that supports "
+              "Bluetooth. Only then can you scan and connect over BLE."},
     "conn.read_running": {"cs": "Čtu z rádia… ({dev})",
                           "sk": "Čítam z rádia… ({dev})",
                           "en": "Reading from radio… ({dev})"},

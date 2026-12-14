@@ -478,6 +478,13 @@ STRINGS: dict[str, dict[str, str]] = {
         "cs": "Nový prázdný obraz pro {model} ({n} pamětí)",
         "sk": "Nový prázdny obraz pre {model} ({n} pamätí)",
         "en": "New empty image for {model} ({n} memories)"},
+    "act.new_model_unsupported": {
+        "cs": "{model} nemá prázdný obraz (proměnná velikost) – vytvořen "
+              "univerzální seznam. Pro tento model radši „Načíst z rádia\".",
+        "sk": "{model} nemá prázdny obraz (premenná veľkosť) – vytvorený "
+              "univerzálny zoznam. Pre tento model radšej „Načítať z rádia\".",
+        "en": "{model} has no blank image (variable size) – created a generic "
+              "list instead. For this model prefer “Read from radio”."},
 
     # ---- radia ----
     "radios.title": {"cs": "Rádio – připojení a modely",

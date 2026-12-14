@@ -2549,6 +2549,7 @@ class ChirpOKWindow(QMainWindow):
         # počet pamětí i nastavení). Když model prázdný obraz neumí nebo není
         # vybraný, spadni na univerzální generic CSV.
         made_for_model = False
+        model_fallback = False       # byl vybrán model, ale prázdný obraz nejde
         try:
             if self.conn_ident:
                 radio = backend.new_radio(self.conn_ident)
@@ -2565,6 +2566,7 @@ class ChirpOKWindow(QMainWindow):
                 name = "Untitled.csv"
         except Exception as exc:
             LOG.info("nový obraz pro model selhal (%s) – generic CSV", exc)
+            model_fallback = bool(self.conn_ident)
             try:
                 self.radio = backend.new_csv()
                 self.channels, self.features = backend.read_channels(self.radio)
@@ -2581,6 +2583,9 @@ class ChirpOKWindow(QMainWindow):
         if made_for_model:
             self.notify(t("act.new_for_model", model=self.conn_label,
                           n=len(self.channels)))
+        elif model_fallback:
+            self.notify(t("act.new_model_unsupported",
+                          model=self.conn_label))
         else:
             self.notify(t("act.new_created",
                           file=os.path.basename(self.loaded_path)))

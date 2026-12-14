@@ -56,7 +56,22 @@ wxPython GUI, so updates from CHIRP upstream stay easy to merge.
 - **10 languages** — Czech, Slovak, English, German, Polish, French, Croatian,
   Serbian, Montenegrin and Ukrainian.
 
-## Install
+## Download (ready-to-run)
+
+Prebuilt bundles are attached to each
+[**Release**](https://github.com/michalsiman/kreeket/releases) — no Python
+needed:
+
+- **Windows** — download `kreeket-windows-x86_64.zip`, unzip it anywhere, run
+  `kreeket.exe`.
+- **Linux** — download `kreeket-linux-x86_64.tar.gz`, extract it
+  (`tar -xzf kreeket-linux-x86_64.tar.gz`), run `./kreeket/kreeket`. For USB
+  cable access add yourself to the `dialout` group (see below).
+
+> These are early development builds — unsigned, so Windows SmartScreen or your
+> antivirus may warn on first run.
+
+## Install from source
 
 KREEKET needs **Python 3.10 or newer**.
 
@@ -93,8 +108,6 @@ sudo usermod -aG dialout "$USER"   # then log out and back in
    chirpok
    ```
 
-> Prebuilt, one-click downloads for Windows and Linux are planned. Until then,
-> please install from source as shown above.
 
 ## Supported radios
 

@@ -3046,12 +3046,7 @@ class ChirpOKWindow(QMainWindow):
         row2.addWidget(self.conn_model_lbl, 1)
         v.addLayout(row2)
 
-        # řádek: načíst paměti
-        row3 = QHBoxLayout()
-        self.conn_read_btn = self._btn(t("conn.read"), self._conn_read)
-        row3.addWidget(self.conn_read_btn)
-        row3.addStretch(1)
-        v.addLayout(row3)
+        # (čtení pamětí z rádia je jen v sekci Paměti – „Načíst z rádia")
 
         # řádek: bezdrátově (BLE) – jen pro vybraný model s podporou BLE
         self.ble_row_w = QWidget()
@@ -3231,54 +3226,6 @@ class ChirpOKWindow(QMainWindow):
         worker.signals.done.connect(done)
         worker.signals.error.connect(err)
         self._start(worker, comm=True, direction=t("comm.dir_detect"))
-
-    def _conn_read(self):
-        from chirp.okui import comm
-        if not self.conn_ident:
-            self.conn_status.setText(t("conn.need_model"))
-            return
-        dev = self._conn_sel_port()
-        if not dev:
-            self.conn_status.setText(t("conn.need_port"))
-            return
-        self.conn_device = dev
-        ident = self.conn_ident
-        label = self.conn_label
-        baud = self.conn_baud
-        self.conn_status.setText(t("conn.read_running", dev=dev))
-        self.conn_read_btn.setEnabled(False)
-
-        def job(sig):
-            def prog(status):
-                try:
-                    sig.progress.emit(t("conn.read_progress",
-                                        cur=status.cur, max=status.max))
-                    _m = getattr(status, "max", 0) or 0
-                    sig.progress_pct.emit(
-                        int(status.cur * 100 / _m) if _m else -1)
-                except Exception:
-                    pass
-            return comm.read_memories(ident, dev, baud, progress=prog)
-
-        worker = _Worker(job)
-
-        def on_prog(text):
-            self.conn_status.setText(text)
-
-        def done(result):
-            self.conn_read_btn.setEnabled(True)
-            channels, info, radio = result
-            self._conn_is_ble = False        # čteno po kabelu
-            self._conn_load_into_memories(channels, info, label, radio)
-
-        def err(msg):
-            self.conn_read_btn.setEnabled(True)
-            self.conn_status.setText(t("conn.read_err", err=msg))
-
-        worker.signals.progress.connect(on_prog)
-        worker.signals.done.connect(done)
-        worker.signals.error.connect(err)
-        self._start(worker, comm=True, direction=t("comm.dir_read"))
 
     def _conn_say(self, msg):
         """Zpětná vazba viditelná z obou sekcí: stavový řádek + toast, a když

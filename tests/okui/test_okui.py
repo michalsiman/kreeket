@@ -306,6 +306,7 @@ def test_ble_row_visible_only_for_ble_model():
     other = next(i for i in directory.DRV_TO_RADIO if i != uv)
     w = qt_app.ChirpOKWindow()
     w._show_settings()
+    w._conn_set_model(None, "")                    # explicitně bez modelu
     assert w.ble_row_w.isHidden() is True          # bez modelu se BLE nenabízí
     w._conn_set_model(uv, "UV-K10 Pro")
     assert w.ble_row_w.isHidden() is False         # model s BLE → nabídne se

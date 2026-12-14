@@ -600,6 +600,30 @@ STRINGS: dict[str, dict[str, str]] = {
     "conn.ble_read_btn": {"cs": "Načíst z rádia (BLE)",
                           "sk": "Načítať z rádia (BLE)",
                           "en": "Read from radio (BLE)"},
+    "conn.ble_connect_btn": {"cs": "Jen připojit (bez čtení)",
+                             "sk": "Len pripojiť (bez čítania)",
+                             "en": "Connect only (don't read)"},
+    "conn.ble_pick_hint": {
+        "cs": "Načíst z rádia = stáhne obsah rádia do programu (přepíše seznam). "
+              "Jen připojit = ověří spojení bez stahování; potom můžeš přes "
+              "„Zapsat do rádia\" nahrát svůj načtený obraz.",
+        "sk": "Načítať z rádia = stiahne obsah rádia do programu (prepíše "
+              "zoznam). Len pripojiť = overí spojenie bez sťahovania; potom "
+              "môžeš cez „Zapísať do rádia\" nahrať svoj načítaný obraz.",
+        "en": "Read from radio = download the radio's contents into the app "
+              "(overwrites the list). Connect only = verify the link without "
+              "downloading; then use “Write to radio” to upload your loaded "
+              "image."},
+    "conn.ble_connecting": {"cs": "Připojuji k rádiu přes BLE…",
+                            "sk": "Pripájam sa k rádiu cez BLE…",
+                            "en": "Connecting to the radio over BLE…"},
+    "conn.ble_connected": {
+        "cs": "Připojeno, spojení ověřeno. Teď můžeš „Zapsat do rádia\" – nahraje "
+              "se aktuálně načtený obraz (z rádia se nic nestáhlo).",
+        "sk": "Pripojené, spojenie overené. Teraz môžeš „Zapísať do rádia\" – "
+              "nahrá sa aktuálne načítaný obraz (z rádia sa nič nestiahlo).",
+        "en": "Connected and link verified. Now use “Write to radio” to upload "
+              "the currently loaded image (nothing was downloaded)."},
     "conn.ble_reading_mem": {"cs": "Čtu paměti z rádia přes BLE…",
                              "sk": "Čítam pamäte z rádia cez BLE…",
                              "en": "Reading memories from radio over BLE…"},

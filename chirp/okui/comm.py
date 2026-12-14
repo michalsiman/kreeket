@@ -396,6 +396,48 @@ def read_memories_ble(ident: str, address: str,
             pass
 
 
+def connect_ble(ident: str, address: str) -> str:
+    """Jen naváže a OVĚŘÍ BLE spojení s rádiem (CONN handshake) – BEZ čtení
+    pamětí. Zjistí funkční dvojici charakteristik (write+notify) a zapamatuje
+    ji (``_ble_pair_cache``) pro pozdější zápis. Vrací štítek s verzí firmwaru;
+    při neúspěchu vyhodí výjimku.
+
+    Použití: uživatel má v programu načtený vlastní obraz a chce ho jen nahrát
+    do rádia přes BLE, aniž by nejdřív stahoval obsah rádia.
+    """
+    from chirp.okui import ble
+    cls = _get_radio(ident)
+    pipe = ble.BlePipe(address)          # JEDNO připojení (bez reconnectů)
+    try:
+        pairs = pipe.candidate_pairs()
+        if not pairs:
+            pairs = [(pipe._rx_uuid, pipe._tx_uuid, "")]
+        last_exc = None
+        for i, (rx, tx, su) in enumerate(pairs):
+            if i > 0:
+                pipe.use_pair(rx, tx)    # jen přepni linku, zůstává připojeno
+            radio = cls(pipe)
+            radio._obfuscate = False     # BLE = plaintext rámce (viz read)
+            try:
+                info = radio._link()     # jen handshake (CONN), NEčte paměti
+            except Exception as exc:     # tahle linka neodpověděla, zkus další
+                last_exc = exc
+                LOG.info("BLE linka %s neodpověděla na handshake (%s)", su, exc)
+                continue
+            _ble_pair_cache[address] = (rx, tx)   # pro pozdější zápis
+            ver = info.get("version", "") if isinstance(info, dict) else ""
+            label = "Quansheng UV-K10 Pro (BLE)"
+            return (label + ("  " + ver if ver else "")).strip()
+        raise last_exc or RuntimeError(
+            "Přes BLE se nepodařilo navázat spojení s rádiem "
+            "(žádná sériová linka neodpověděla).")
+    finally:
+        try:
+            pipe.close()
+        except Exception:
+            pass
+
+
 def upload_radio_ble(radio, address: str,
                      progress: Optional[Callable[[object], None]] = None) -> None:
     """Jako upload_radio, ale přes Bluetooth LE (nahraje nativní obraz).

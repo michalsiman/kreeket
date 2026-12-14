@@ -2830,15 +2830,27 @@ class ChirpOKWindow(QMainWindow):
                 dlg.accept()
                 self._ble_read(addr)
 
+        def connect_only():
+            addr = sel_addr()
+            if addr:
+                dlg.accept()
+                self._ble_connect_only(addr)
+
         def rescan():
             dlg.accept()
             self._ble_scan()
 
         lst.itemDoubleClicked.connect(lambda _it: read_ble())
 
+        pick_hint = QLabel(t("conn.ble_pick_hint"))
+        pick_hint.setObjectName("dim")
+        pick_hint.setWordWrap(True)
+        lay.addWidget(pick_hint)
+
         bar = QHBoxLayout()
         bar.setSpacing(8)
         bar.addWidget(self._primary_btn(t("conn.ble_read_btn"), read_ble))
+        bar.addWidget(self._btn(t("conn.ble_connect_btn"), connect_only))
         bar.addWidget(self._btn(t("conn.ble_rescan"), rescan))
         bar.addWidget(self._btn(t("conn.ble_gatt_btn"), gatt))
         bar.addWidget(self._btn(
@@ -2934,6 +2946,32 @@ class ChirpOKWindow(QMainWindow):
             except RuntimeError:
                 pass
 
+        worker.signals.done.connect(done)
+        worker.signals.error.connect(
+            lambda m: self.notify(t("conn.ble_err", err=m)))
+        self._start(worker, comm=True, direction=t("conn.ble_dir"))
+
+    def _ble_connect_only(self, address):
+        """Jen se připojí k BLE rádiu a ověří spojení – BEZ stahování pamětí.
+        Pak jde přes „Zapsat do rádia" nahrát aktuálně načtený obraz."""
+        from chirp.okui import comm
+        ident = comm._load_model_driver("uvk10pro")
+        if not ident:
+            self.notify(t("conn.ble_no_driver"))
+            return
+        self._set_status(t("conn.ble_connecting"))
+
+        def done(label):
+            self._ble_address = address      # zápis půjde přes BLE
+            self._conn_is_ble = True
+            try:
+                self._conn_set_model(ident, "Quansheng UV-K10 Pro (BLE)")
+                self._save_conn_state()
+            except RuntimeError:
+                pass
+            self.notify(t("conn.ble_connected"))
+
+        worker = _Worker(lambda sig: comm.connect_ble(ident, address))
         worker.signals.done.connect(done)
         worker.signals.error.connect(
             lambda m: self.notify(t("conn.ble_err", err=m)))

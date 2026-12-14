@@ -119,6 +119,31 @@ def new_csv():
     return generic_csv.CSVRadio(None)
 
 
+def new_radio(ident: str):
+    """Vytvoří nový PRÁZDNÝ obraz pro konkrétní model (jako „New" pro dané
+    rádio) – počet pamětí i nastavení odpovídají tomu modelu. Vrací objekt
+    radia; vyhodí, když model prázdný obraz nepodporuje (volající pak spadne
+    na generic CSV).
+
+    Klonovací rádia potřebují paměťovou mapu; prázdnou vyrobíme jako 0xFF
+    (vymazaný flash – stejně jako inicializuje čtení z rádia).
+    """
+    compat.ensure()
+    directory.import_drivers()
+    from chirp.okui import comm
+    comm.register_ext_drivers()
+    cls = directory.get_radio(ident)
+    radio = cls(None)
+    if getattr(radio, "_mmap", None) in (None, b""):
+        size = getattr(cls, "_memsize", 0) or 0
+        if not size:
+            raise ValueError("model %s nepodporuje prázdný obraz" % ident)
+        from chirp import memmap
+        radio._mmap = memmap.MemoryMapBytes(b"\xff" * size)
+        radio.process_mmap()
+    return radio
+
+
 def _tmode_to_str(mem: chirp_common.Memory) -> str:
     return mem.tmode or ""
 

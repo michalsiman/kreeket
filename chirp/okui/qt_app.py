@@ -2545,20 +2545,45 @@ class ChirpOKWindow(QMainWindow):
         self._reload_channels(select=nums)
 
     def _new_list(self):
+        # Když je vybraný konkrétní model, vytvoř prázdný obraz PRO NĚJ (jeho
+        # počet pamětí i nastavení). Když model prázdný obraz neumí nebo není
+        # vybraný, spadni na univerzální generic CSV.
+        made_for_model = False
         try:
-            self.radio = backend.new_csv()
-            self.channels, self.features = backend.read_channels(self.radio)
-            self._is_new = True
-            self._dirty = False          # nový prázdný seznam = beze změn
-            d = os.path.expanduser("~/ChirpOK")
-            os.makedirs(d, exist_ok=True)
-            self.loaded_path = os.path.join(d, "Untitled.csv")
+            if self.conn_ident:
+                radio = backend.new_radio(self.conn_ident)
+                channels, features = backend.read_channels(radio)
+                if not channels:
+                    raise ValueError("model nevrátil žádné paměti")
+                self.radio, self.channels, self.features = \
+                    radio, channels, features
+                name = "Untitled.img"
+                made_for_model = True
+            else:
+                self.radio = backend.new_csv()
+                self.channels, self.features = backend.read_channels(self.radio)
+                name = "Untitled.csv"
         except Exception as exc:
-            traceback.print_exc()
-            self.notify(t("act.load_error", err=exc))
-            return
-        self.notify(t("act.new_created",
-                      file=os.path.basename(self.loaded_path)))
+            LOG.info("nový obraz pro model selhal (%s) – generic CSV", exc)
+            try:
+                self.radio = backend.new_csv()
+                self.channels, self.features = backend.read_channels(self.radio)
+                name = "Untitled.csv"
+            except Exception as exc2:
+                traceback.print_exc()
+                self.notify(t("act.load_error", err=exc2))
+                return
+        self._is_new = True
+        self._dirty = False              # nový prázdný seznam = beze změn
+        d = os.path.expanduser("~/ChirpOK")
+        os.makedirs(d, exist_ok=True)
+        self.loaded_path = os.path.join(d, name)
+        if made_for_model:
+            self.notify(t("act.new_for_model", model=self.conn_label,
+                          n=len(self.channels)))
+        else:
+            self.notify(t("act.new_created",
+                          file=os.path.basename(self.loaded_path)))
         self._select_nav(NAV_KANALY)
 
     # ========== čtení/zápis z rádia (sekce Paměti) ==========

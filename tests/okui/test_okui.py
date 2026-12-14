@@ -312,3 +312,31 @@ def test_ble_row_visible_only_for_ble_model():
     assert w.ble_row_w.isHidden() is False         # model s BLE → nabídne se
     w._conn_set_model(other, "jiné")
     assert w.ble_row_w.isHidden() is True          # model bez BLE → skryje se
+
+
+# ------------------- nový obraz pro vybraný model -------------------
+def test_new_radio_for_model():
+    uv = comm._load_model_driver("uvk10pro")
+    radio = backend.new_radio(uv)
+    chans, feats = backend.read_channels(radio)
+    assert len(chans) == 999                       # počet pamětí modelu
+    assert all(c.empty for c in chans)             # prázdný obraz
+    assert len(radio.get_settings()) > 0           # nastavení modelu dostupná
+
+
+def test_new_list_uses_selected_model():
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication
+    from chirp.okui import qt_app
+    QApplication.instance() or QApplication([])
+    uv = comm._load_model_driver("uvk10pro")
+    w = qt_app.ChirpOKWindow()
+    w.conn_ident, w.conn_label = uv, "UV-K10 Pro"
+    w._new_list()
+    assert len(w.channels) == 999                  # dle modelu
+    assert type(w.radio).__name__ == "UVK10Pro"
+    assert w.loaded_path.endswith(".img")
+    w.conn_ident = None                            # bez modelu → generic CSV
+    w._new_list()
+    assert w.loaded_path.endswith(".csv")

@@ -474,6 +474,10 @@ STRINGS: dict[str, dict[str, str]] = {
     "act.new_created": {"cs": "Nový prázdný seznam vytvořen ({file})",
                         "sk": "Nový prázdny zoznam vytvorený ({file})",
                         "en": "New empty list created ({file})"},
+    "act.new_for_model": {
+        "cs": "Nový prázdný obraz pro {model} ({n} pamětí)",
+        "sk": "Nový prázdny obraz pre {model} ({n} pamätí)",
+        "en": "New empty image for {model} ({n} memories)"},
 
     # ---- radia ----
     "radios.title": {"cs": "Rádio – připojení a modely",

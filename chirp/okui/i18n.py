@@ -762,12 +762,6 @@ STRINGS: dict[str, dict[str, str]] = {
     "conn.need_port": {"cs": "Není vybrán žádný port.",
                        "sk": "Nie je vybraný žiadny port.",
                        "en": "No port selected."},
-    "conn.hint": {"cs": "Čtení je bezpečné (do rádia se nic nezapisuje). "
-                        "Pro UV-K5/K1 funguje i s alternativním firmwarem.",
-                  "sk": "Čítanie je bezpečné (do rádia sa nič nezapisuje). "
-                        "Pre UV-K5/K1 funguje aj s alternatívnym firmvérom.",
-                  "en": "Reading is safe (nothing is written to the radio). "
-                        "For UV-K5/K1 it works with custom firmware too."},
     "conn.test_btn": {"cs": "🔌 Vyzkoušet spojení",
                       "sk": "🔌 Vyskúšať spojenie",
                       "en": "🔌 Test connection"},

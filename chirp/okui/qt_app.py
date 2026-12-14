@@ -3134,11 +3134,6 @@ class ChirpOKWindow(QMainWindow):
         v.addWidget(self.ble_row_w)
         self.ble_row_w.setVisible(comm.ble_capable(self.conn_ident))
 
-        hint = QLabel(t("conn.hint"))
-        hint.setObjectName("dim")
-        hint.setWordWrap(True)
-        v.addWidget(hint)
-
         self.conn_status = QLabel("")
         self.conn_status.setWordWrap(True)
         v.addWidget(self.conn_status)

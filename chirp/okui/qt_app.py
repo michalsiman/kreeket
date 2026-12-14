@@ -2824,12 +2824,6 @@ class ChirpOKWindow(QMainWindow):
                 dlg.accept()
                 self._ble_dump(addr)
 
-        def read_ble():
-            addr = sel_addr()
-            if addr:
-                dlg.accept()
-                self._ble_read(addr)
-
         def connect_only():
             addr = sel_addr()
             if addr:
@@ -2840,7 +2834,7 @@ class ChirpOKWindow(QMainWindow):
             dlg.accept()
             self._ble_scan()
 
-        lst.itemDoubleClicked.connect(lambda _it: read_ble())
+        lst.itemDoubleClicked.connect(lambda _it: connect_only())
 
         pick_hint = QLabel(t("conn.ble_pick_hint"))
         pick_hint.setObjectName("dim")
@@ -2849,8 +2843,7 @@ class ChirpOKWindow(QMainWindow):
 
         bar = QHBoxLayout()
         bar.setSpacing(8)
-        bar.addWidget(self._primary_btn(t("conn.ble_read_btn"), read_ble))
-        bar.addWidget(self._btn(t("conn.ble_connect_btn"), connect_only))
+        bar.addWidget(self._primary_btn(t("conn.ble_connect_btn"), connect_only))
         bar.addWidget(self._btn(t("conn.ble_rescan"), rescan))
         bar.addWidget(self._btn(t("conn.ble_gatt_btn"), gatt))
         bar.addWidget(self._btn(

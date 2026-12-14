@@ -600,30 +600,31 @@ STRINGS: dict[str, dict[str, str]] = {
     "conn.ble_read_btn": {"cs": "Načíst z rádia (BLE)",
                           "sk": "Načítať z rádia (BLE)",
                           "en": "Read from radio (BLE)"},
-    "conn.ble_connect_btn": {"cs": "Jen připojit (bez čtení)",
-                             "sk": "Len pripojiť (bez čítania)",
-                             "en": "Connect only (don't read)"},
+    "conn.ble_connect_btn": {"cs": "Připojit k rádiu",
+                             "sk": "Pripojiť k rádiu",
+                             "en": "Connect to radio"},
     "conn.ble_pick_hint": {
-        "cs": "Načíst z rádia = stáhne obsah rádia do programu (přepíše seznam). "
-              "Jen připojit = ověří spojení bez stahování; potom můžeš přes "
-              "„Zapsat do rádia\" nahrát svůj načtený obraz.",
-        "sk": "Načítať z rádia = stiahne obsah rádia do programu (prepíše "
-              "zoznam). Len pripojiť = overí spojenie bez sťahovania; potom "
-              "môžeš cez „Zapísať do rádia\" nahrať svoj načítaný obraz.",
-        "en": "Read from radio = download the radio's contents into the app "
-              "(overwrites the list). Connect only = verify the link without "
-              "downloading; then use “Write to radio” to upload your loaded "
-              "image."},
+        "cs": "Vyber rádio a klikni Připojit – naváže a ověří spojení (nic se "
+              "nestahuje). Čtení a zápis pak dělej na kartě Paměti tlačítky "
+              "„Načíst z rádia\" / „Zapsat do rádia\", stejně jako přes kabel.",
+        "sk": "Vyber rádio a klikni Pripojiť – naviaže a overí spojenie (nič sa "
+              "nesťahuje). Čítanie a zápis potom rob na karte Pamäte tlačidlami "
+              "„Načítať z rádia\" / „Zapísať do rádia\", rovnako ako cez kábel.",
+        "en": "Pick a radio and click Connect — it establishes and verifies the "
+              "link (nothing is downloaded). Then read and write from the "
+              "Memories tab with “Read from radio” / “Write to radio”, just like "
+              "over a cable."},
     "conn.ble_connecting": {"cs": "Připojuji k rádiu přes BLE…",
                             "sk": "Pripájam sa k rádiu cez BLE…",
                             "en": "Connecting to the radio over BLE…"},
     "conn.ble_connected": {
-        "cs": "Připojeno, spojení ověřeno. Teď můžeš „Zapsat do rádia\" – nahraje "
-              "se aktuálně načtený obraz (z rádia se nic nestáhlo).",
-        "sk": "Pripojené, spojenie overené. Teraz môžeš „Zapísať do rádia\" – "
-              "nahrá sa aktuálne načítaný obraz (z rádia sa nič nestiahlo).",
-        "en": "Connected and link verified. Now use “Write to radio” to upload "
-              "the currently loaded image (nothing was downloaded)."},
+        "cs": "Připojeno, spojení ověřeno. Na kartě Paměti teď můžeš „Načíst z "
+              "rádia\" nebo „Zapsat do rádia\" (přes BLE) – stejně jako u kabelu.",
+        "sk": "Pripojené, spojenie overené. Na karte Pamäte teraz môžeš „Načítať "
+              "z rádia\" alebo „Zapísať do rádia\" (cez BLE) – ako pri kábli.",
+        "en": "Connected and link verified. From the Memories tab you can now "
+              "“Read from radio” or “Write to radio” over BLE — just like a "
+              "cable."},
     "conn.ble_reading_mem": {"cs": "Čtu paměti z rádia přes BLE…",
                              "sk": "Čítam pamäte z rádia cez BLE…",
                              "en": "Reading memories from radio over BLE…"},

@@ -2326,6 +2326,10 @@ class ChirpOKWindow(QMainWindow):
         lay.addLayout(tb)
 
         self.model = ChannelModel(self, self.channels)
+        # obnov zaškrtnuté přepínače (jinak checkbox zůstane zaškrtnutý, ale
+        # model se po návratu do sekce postaví s výchozím stavem → nesoulad)
+        self.model.set_show_extra(getattr(self, "_show_extra_cols", False))
+        self.model.set_show_empty(getattr(self, "_show_empty", True))
         self.table = ChannelView()
         self.table.setModel(self.model)
         self._configure_table(self.table)
@@ -2354,6 +2358,8 @@ class ChirpOKWindow(QMainWindow):
         hh.setHighlightSections(False)
         hh.setFixedHeight(32)
         hh.setDefaultSectionSize(92)      # výchozí šířka i pro extra sloupce
+        hh.setSectionsMovable(True)       # přesouvání sloupců tažením hlavičky
+        hh.setSectionsClickable(True)     # klik na hlavičku = řazení
         # jeden delegát pro celý pohled: rozhoduje podle sloupce (combo / spin /
         # text), takže zahrne i CTCSS a dynamické extra sloupce
         view.setItemDelegate(ComboDelegate(self, view))
@@ -2364,23 +2370,16 @@ class ChirpOKWindow(QMainWindow):
 
     def _apply_col_widths(self, view):
         hh = view.horizontalHeader()
-        model = view.model()
-        extra_on = (bool(getattr(model, "show_extra", False))
-                    and bool(getattr(model, "extra_cols", [])))
-        # pevné šířky pro jinak roztahovací sloupce, když jsou vidět extra
-        # sloupce (jinak by se Stretch sloupce – Název, Poznámka – smrskly na 0)
-        fallback = {COL_NAME: 180, COL_COMMENT: 160}
+        # Všechny sloupce ručně měnitelné (Interactive) – uživatel si tahá šířku
+        # i přehazuje pořadí. Roztahovací (None) sloupce dostanou rozumnou
+        # výchozí šířku; poslední volné místo vyplní poslední sloupec.
+        hh.setStretchLastSection(True)
+        default_w = {COL_NAME: 200, COL_COMMENT: 180}
         for col, spec in enumerate(CH_COLS):
+            hh.setSectionResizeMode(col, QHeaderView.Interactive)
             width = spec[3]
-            if width is None:
-                if extra_on:
-                    hh.setSectionResizeMode(col, QHeaderView.Interactive)
-                    view.setColumnWidth(col, fallback.get(col, 140))
-                else:
-                    hh.setSectionResizeMode(col, QHeaderView.Stretch)
-            else:
-                hh.setSectionResizeMode(col, QHeaderView.Interactive)
-                view.setColumnWidth(col, width)
+            view.setColumnWidth(col, width if width is not None
+                                else default_w.get(col, 140))
 
     def _on_toggle_empty(self, value):
         self._show_empty = bool(value)

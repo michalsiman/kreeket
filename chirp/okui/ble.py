@@ -102,12 +102,25 @@ def available() -> bool:
 async def _scan(seconds: float) -> list[dict]:
     from bleak import BleakScanner
     seen: dict[str, tuple] = {}
+    found = asyncio.Event()
 
     def cb(dev, adv):
         seen[dev.address] = (dev, adv)
+        # jakmile uvidíme pravděpodobné rádio (jméno nebo NUS služba),
+        # skončíme dřív – nečekáme zbytečně celou dobu `seconds`
+        name = (dev.name or getattr(adv, "local_name", None) or "").lower()
+        uuids_low = [str(u).lower()
+                     for u in (adv.service_uuids or [])] if adv else []
+        if any(k in name for k in LIKELY) or NUS_SERVICE in uuids_low:
+            found.set()
 
     async with BleakScanner(cb):
-        await asyncio.sleep(seconds)
+        try:
+            # vyskoč hned po nalezení rádia; jinak doskenuj celou dobu
+            await asyncio.wait_for(found.wait(), timeout=seconds)
+            await asyncio.sleep(0.4)     # krátké doběhnutí pro další zařízení
+        except asyncio.TimeoutError:
+            pass
 
     out: list[dict] = []
     for addr, (dev, adv) in seen.items():
@@ -130,7 +143,7 @@ async def _scan(seconds: float) -> list[dict]:
     return out
 
 
-def scan(seconds: float = 10.0) -> list[dict]:
+def scan(seconds: float = 8.0) -> list[dict]:
     """Proskenuje okolí a vrátí seznam zařízení (a zaloguje je)."""
     devs = asyncio.run(_scan(seconds))
     LOG.info("BLE sken: nalezeno %d zařízení", len(devs))

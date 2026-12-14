@@ -115,3 +115,24 @@ def test_insert_rx_only_preset():
     item = presets.MARINE_VHF[0]        # rx_only, duplex 'off'
     written, warns = backend.place_channels_at(radio, [item], empty)
     assert written == 1, warns
+
+
+@pytest.mark.skipif(_first_image() is None, reason="chybí testovací obraz")
+def test_memories_toggles_persist_after_rebuild():
+    """Přepínače „další sloupce" a „skrýt prázdné řádky" musí po návratu do
+    sekce Paměti dál fungovat, ne jen zůstat zaškrtnuté (regrese)."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication
+    from chirp.okui import qt_app
+    QApplication.instance() or QApplication([])
+    w = qt_app.ChirpOKWindow()
+    radio = backend.open_image(_first_image())
+    chans, feats = backend.read_channels(radio)
+    w.radio, w.channels, w.features, w.conn_label = radio, chans, feats, "test"
+    w._show_extra_cols = True
+    w._show_empty = False
+    w._show_channels()          # první postavení sekce
+    w._show_channels()          # návrat do sekce (přestavění)
+    assert w.model.show_extra is True
+    assert w.model.show_empty is False

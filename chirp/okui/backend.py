@@ -144,6 +144,66 @@ def new_radio(ident: str):
     return radio
 
 
+def _cls_can_blank(cls) -> bool:
+    """True, když pro třídu ovladače lze vyrobit prázdný obraz (pevná velikost
+    + process_mmap projde). Odpovídá tomu, co zvládne new_radio()."""
+    size = getattr(cls, "_memsize", 0) or 0
+    if not size:
+        return False
+    try:
+        from chirp import memmap
+        r = cls(None)
+        r._mmap = memmap.MemoryMapBytes(b"\xff" * size)
+        r.process_mmap()
+        return True
+    except Exception:
+        return False
+
+
+def model_blankable(ident: str) -> bool:
+    """True, když pro daný model lze vytvořit prázdný obraz bez čtení z rádia.
+    Přesné (ověří i process_mmap) – jeden ovladač, rychlé."""
+    try:
+        compat.ensure()
+        directory.import_drivers()
+        from chirp.okui import comm
+        comm.register_ext_drivers()
+        return _cls_can_blank(directory.get_radio(ident))
+    except Exception:
+        return False
+
+
+def _driver_signature() -> str:
+    """Otisk sady registrovaných ovladačů – pro bezpečné cacheování seznamu
+    blankovatelných modelů mezi spuštěními (změní se při přidání/úbytku)."""
+    import hashlib
+    idents = sorted(directory.DRV_TO_RADIO.keys())
+    return hashlib.sha1("\n".join(idents).encode("utf-8")).hexdigest()[:16]
+
+
+def blankable_signature() -> str:
+    compat.ensure()
+    directory.import_drivers()
+    from chirp.okui import comm
+    comm.register_ext_drivers()
+    return _driver_signature()
+
+
+def blankable_idents() -> tuple[str, list[str]]:
+    """Vrátí (signature, idents) – identy modelů, pro které lze vytvořit prázdný
+    obraz bez čtení z rádia. POMALÉ (projde všechny ovladače) – volat na pozadí
+    a výsledek cacheovat podle signature."""
+    compat.ensure()
+    directory.import_drivers()
+    from chirp.okui import comm
+    comm.register_ext_drivers()
+    sig = _driver_signature()
+    out = [ident for ident, cls in directory.DRV_TO_RADIO.items()
+           if _cls_can_blank(cls)]
+    out.sort()
+    return sig, out
+
+
 def _tmode_to_str(mem: chirp_common.Memory) -> str:
     return mem.tmode or ""
 

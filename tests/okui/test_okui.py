@@ -340,3 +340,75 @@ def test_new_list_uses_selected_model():
     w.conn_ident = None                            # bez modelu → generic CSV
     w._new_list()
     assert w.loaded_path.endswith(".csv")
+
+
+# ------------------- „lze bez rádia" (prázdný obraz) -------------------
+def test_model_blankable():
+    # pevná velikost → prázdný obraz jde udělat
+    assert backend.model_blankable("Baofeng_UV-5R") is True
+    assert backend.model_blankable(comm._load_model_driver("uvk10pro")) is True
+    # proměnná velikost obrazu → nejde (nutno číst z rádia)
+    assert backend.model_blankable("Quansheng_UV-K5") is False
+    # _memsize>0, ale process_mmap padá → poctivě False (ne jen podle velikosti)
+    assert backend.model_blankable("Alinco_DJ-G7T") is False
+    assert backend.model_blankable(None) is False
+
+
+def test_connect_cable_verified(monkeypatch):
+    uv = comm._load_model_driver("uvk10pro")
+    cls = directory.get_radio(uv)
+    monkeypatch.setattr(comm, "_open_pipe",
+                        lambda *a, **k: type("P", (), {"close": lambda s: None})())
+    monkeypatch.setattr(cls, "_link", lambda self: {"version": "9.9"},
+                        raising=False)
+    verified, label = comm.connect_cable(uv, "/dev/null")
+    assert verified is True
+    assert "9.9" in label
+
+
+def test_connect_cable_port_only(monkeypatch):
+    # model s pevnou velikostí, ale bez lehkého testu komunikace → verified False
+    monkeypatch.setattr(comm, "_open_pipe",
+                        lambda *a, **k: type("P", (), {"close": lambda s: None})())
+    verified, label = comm.connect_cable("Baofeng_UV-5R", "/dev/null")
+    assert verified is False
+    assert "UV-5R" in label
+
+
+def test_models_list_marks_blankable():
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication
+    from chirp.okui import qt_app
+    QApplication.instance() or QApplication([])
+    w = qt_app.ChirpOKWindow()
+    models = backend.list_radio_models()
+    m_yes = next(m for m in models if m.ident == "Baofeng_UV-5R")
+    m_no = next(m for m in models if m.ident == "Quansheng_UV-K5")
+    w._blankable_idents = {"Baofeng_UV-5R"}
+    lst = w._models_list([m_yes, m_no])
+    assert "✓" in lst.item(0).text()
+    assert "✓" not in lst.item(1).text()
+
+
+def test_settings_auto_blank_for_fixed_model():
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication
+    from chirp.okui import qt_app
+    QApplication.instance() or QApplication([])
+    uv = comm._load_model_driver("uvk10pro")
+    w = qt_app.ChirpOKWindow()
+    w.radio = None                                 # nic načteno
+    w.conn_ident, w.conn_label = uv, "UV-K10 Pro"  # přímo, bez zápisu configu
+    assert w._radio_loaded() is False
+    assert w._ensure_model_image() is True         # pevná velikost → vytvoří se
+    assert w._radio_loaded() is True
+    assert len(w.channels) == 999
+    assert w._auto_blank_model is True
+    # proměnná velikost → nevytvoří nic
+    w2 = qt_app.ChirpOKWindow()
+    w2.radio = None
+    w2.conn_ident, w2.conn_label = "Quansheng_UV-K5", "UV-K5"
+    assert w2._ensure_model_image() is False
+    assert w2._radio_loaded() is False

@@ -450,6 +450,53 @@ def connect_ble(ident: str, address: str) -> str:
             pass
 
 
+def connect_cable(ident: str, device: str,
+                  baud: Optional[int] = None) -> tuple[bool, str]:
+    """Jen OVĚŘÍ spojení s vybraným modelem na daném portu – BEZ stažení pamětí
+    a bez zápisu. Vrací (verified, label):
+
+    * verified=True  – rádio odpovědělo na rychlý handshake (máme i firmware),
+    * verified=False – port se povedlo otevřít, ale tento model rychlý test
+      komunikace nemá (skutečné spojení ověří až „Načíst z rádia").
+
+    Při nedostupném portu (neexistuje, obsazený, bez práv) vyhodí výjimku.
+    """
+    cls = _get_radio(ident)
+    vendor = getattr(cls, "VENDOR", "")
+    model = getattr(cls, "MODEL", "")
+    base = ("%s %s" % (vendor, model)).strip() or ident
+    pipe = _open_pipe(cls, device, baud or 38400)   # vyhodí při nedostupném portu
+    try:
+        # UV-K10 Pro (a příbuzné s lehkým CONN handshake)
+        if hasattr(cls, "_link"):
+            radio = cls(None)
+            radio.pipe = pipe
+            info = radio._link()
+            ver = ((info.get("version", "") if isinstance(info, dict) else "")
+                   or "").strip()
+            return True, (base + ("  " + ver if ver else "")).strip()
+        # UV-K5/K1 rodina (včetně alternativních firmwarů): _sayhello
+        try:
+            from chirp.drivers import uvk5
+            is_uvk5 = issubclass(cls, uvk5.UVK5RadioBase)
+        except Exception:
+            uvk5 = None
+            is_uvk5 = False
+        if is_uvk5 and uvk5 is not None:
+            fw = uvk5._sayhello(pipe)
+            if fw:
+                return True, (base + "  " + str(fw)).strip()
+            raise RuntimeError(
+                "Rádio na portu neodpovědělo – zkontroluj kabel a zapnuté rádio.")
+        # ostatní modely: umíme ověřit jen dostupnost portu
+        return False, base
+    finally:
+        try:
+            pipe.close()
+        except Exception:
+            pass
+
+
 def upload_radio_ble(radio, address: str,
                      progress: Optional[Callable[[object], None]] = None) -> None:
     """Jako upload_radio, ale přes Bluetooth LE (nahraje nativní obraz).

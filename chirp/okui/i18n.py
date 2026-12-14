@@ -99,6 +99,13 @@ STRINGS: dict[str, dict[str, str]] = {
               "možno zobraziť a meniť jeho nastavenia.",
         "en": "Load a radio image first (from the radio or a file) – only then "
               "can its settings be shown and changed."},
+    "rcfg.auto_blank": {
+        "cs": "Prázdný obraz pro {model}. Nastavení i paměti můžeš upravovat "
+              "rovnou; změny ulož a nahraj do rádia (sekce Paměti).",
+        "sk": "Prázdny obraz pre {model}. Nastavenia aj pamäte môžeš upravovať "
+              "rovno; zmeny ulož a nahraj do rádia (sekcia Pamäte).",
+        "en": "Blank image for {model}. You can edit settings and memories right "
+              "away; save and write them to the radio (Memories section)."},
     "rcfg.unsupported": {
         "cs": "Tento model nemá v ovladači žádné obecné nastavení "
               "(jen paměti kanálů).",
@@ -506,6 +513,17 @@ STRINGS: dict[str, dict[str, str]] = {
                     "en": "Back to brands"},
     "radios.count": {"cs": "Celkem {n} modelů:", "sk": "Celkom {n} modelov:",
                      "en": "{n} models in total:"},
+    "radios.blankable_hint": {
+        "cs": "{label} – pro tento model lze vytvořit prázdný obraz (nastavení "
+              "i paměti upravíš i bez čtení z rádia).",
+        "sk": "{label} – pre tento model možno vytvoriť prázdny obraz (nastavenia "
+              "aj pamäte upravíš aj bez čítania z rádia).",
+        "en": "{label} – a blank image can be created for this model (edit "
+              "settings and memories without reading from the radio)."},
+    "radios.blankable_legend": {
+        "cs": "✓ = lze začít bez rádia (prázdný obraz)",
+        "sk": "✓ = možno začať bez rádia (prázdny obraz)",
+        "en": "✓ = can start without the radio (blank image)"},
     # ---- připojení k rádiu ----
     "conn.heading": {"cs": "Připojené rádio", "sk": "Pripojené rádio",
                      "en": "Connected radio"},
@@ -735,12 +753,12 @@ STRINGS: dict[str, dict[str, str]] = {
                           "en": "This radio cannot be written to – it has "
                                 "unsupported (custom) firmware; CHIRP can "
                                 "only read it."},
-    "conn.picked": {"cs": "Vybráno: {label}. Klikni na „Načíst paměti "
-                          "z rádia“.",
-                    "sk": "Vybrané: {label}. Klikni na „Načítať pamäte "
-                          "z rádia“.",
-                    "en": "Selected: {label}. Click “Read memories from "
-                          "radio”."},
+    "conn.picked": {"cs": "Vybráno: {label}. Paměti stáhneš v sekci Paměti "
+                          "tlačítkem „Načíst z rádia“.",
+                    "sk": "Vybrané: {label}. Pamäte stiahneš v sekcii Pamäte "
+                          "tlačidlom „Načítať z rádia“.",
+                    "en": "Selected: {label}. Download memories in the Memories "
+                          "section with “Read from radio”."},
     "conn.need_port": {"cs": "Není vybrán žádný port.",
                        "sk": "Nie je vybraný žiadny port.",
                        "en": "No port selected."},
@@ -750,6 +768,35 @@ STRINGS: dict[str, dict[str, str]] = {
                         "Pre UV-K5/K1 funguje aj s alternatívnym firmvérom.",
                   "en": "Reading is safe (nothing is written to the radio). "
                         "For UV-K5/K1 it works with custom firmware too."},
+    "conn.test_btn": {"cs": "🔌 Vyzkoušet spojení",
+                      "sk": "🔌 Vyskúšať spojenie",
+                      "en": "🔌 Test connection"},
+    "conn.test_hint": {
+        "cs": "Jen ověří komunikaci na vybraném portu – nic nestahuje ani "
+              "nezapisuje.",
+        "sk": "Len overí komunikáciu na vybranom porte – nič nesťahuje ani "
+              "nezapisuje.",
+        "en": "Only checks communication on the selected port – reads nothing "
+              "and writes nothing."},
+    "conn.test_need_port": {"cs": "Nejdřív vyber port (nebo připoj rádio).",
+                            "sk": "Najprv vyber port (alebo pripoj rádio).",
+                            "en": "Select a port first (or connect the radio)."},
+    "conn.test_running": {"cs": "Zkouším spojení na {port}…",
+                          "sk": "Skúšam spojenie na {port}…",
+                          "en": "Testing connection on {port}…"},
+    "conn.test_ok": {"cs": "Spojení OK: {label}",
+                     "sk": "Spojenie OK: {label}",
+                     "en": "Connection OK: {label}"},
+    "conn.test_ok_port": {
+        "cs": "Port {port} je dostupný, ale {label} nemá rychlý test "
+              "komunikace – spojení ověříš až „Načíst z rádia“.",
+        "sk": "Port {port} je dostupný, ale {label} nemá rýchly test "
+              "komunikácie – spojenie overíš až „Načítať z rádia“.",
+        "en": "Port {port} is available, but {label} has no quick comms test "
+              "– verify the link with “Read from radio”."},
+    "conn.test_err": {"cs": "Spojení se nezdařilo: {err}",
+                      "sk": "Spojenie sa nepodarilo: {err}",
+                      "en": "Connection failed: {err}"},
 
     # ---- předvolby ----
     "presets.title": {"cs": "Předvolby – sdílené kanály",

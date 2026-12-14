@@ -166,6 +166,9 @@ CFG_CONN_DEVICE = "chirpok_conn_device"
 CFG_CONN_BAUD = "chirpok_conn_baud"
 CFG_CONN_BLE = "chirpok_conn_ble"
 CFG_CONN_IS_BLE = "chirpok_conn_is_ble"   # poslední spojení bylo přes BLE?
+# cache seznamu „blankovatelných" modelů (prázdný obraz bez čtení z rádia)
+CFG_BLANK_SIG = "chirpok_blank_sig"       # otisk sady ovladačů (platnost cache)
+CFG_BLANK_IDENTS = "chirpok_blank_idents"  # identy oddělené \n
 
 _PRESET_GROUP_KEY = {
     "Sdílené VKV/UKV": "presets.group.vhf",
@@ -1712,6 +1715,9 @@ class ChirpOKWindow(QMainWindow):
         # zapamatovaný stav seznamů (označení + odrolování) pro přepínání sekcí
         self._view_state: dict[int, dict] = {}
         self._all_models: list[backend.RadioModel] | None = None
+        # identy modelů, pro které lze udělat prázdný obraz bez čtení z rádia
+        # (dopočítává se na pozadí, cache mezi spuštěními) – None = ještě neznámo
+        self._blankable_idents: set[str] | None = None
         self._radio_filter = ""
         self._radio_vendor: str | None = None
         self.conn_ident: str | None = None   # ident ovladače vybraného rádia
@@ -2591,6 +2597,33 @@ class ChirpOKWindow(QMainWindow):
                           file=os.path.basename(self.loaded_path)))
         self._select_nav(NAV_KANALY)
 
+    def _ensure_model_image(self):
+        """Když je vybraný model s pevnou velikostí obrazu a nic není načteno,
+        vytvoří pro něj prázdný obraz (aby šlo rovnou zobrazit nastavení/paměti
+        bez čtení z rádia). Nepřepisuje už načtený obraz. Vrací True, je-li po
+        návratu obraz k dispozici."""
+        if self._radio_loaded():
+            return True
+        ident = self.conn_ident
+        if not ident or not backend.model_blankable(ident):
+            return False
+        try:
+            radio = backend.new_radio(ident)
+            channels, features = backend.read_channels(radio)
+            if not channels:
+                raise ValueError("model nevrátil žádné paměti")
+        except Exception as exc:
+            LOG.info("auto prázdný obraz pro %s selhal: %s", ident, exc)
+            return False
+        self.radio, self.channels, self.features = radio, channels, features
+        self._is_new = True
+        self._dirty = False
+        self._auto_blank_model = True
+        d = os.path.expanduser("~/ChirpOK")
+        os.makedirs(d, exist_ok=True)
+        self.loaded_path = os.path.join(d, "Untitled.img")
+        return True
+
     # ========== čtení/zápis z rádia (sekce Paměti) ==========
     def _confirm(self, title, text, yes_label=None, danger=False,
                  remember_flag=None):
@@ -3076,6 +3109,16 @@ class ChirpOKWindow(QMainWindow):
         row2.addWidget(self.conn_model_lbl, 1)
         v.addLayout(row2)
 
+        # řádek: kabelem – jen vyzkoušet komunikaci na vybraném portu
+        rowt = QHBoxLayout()
+        self.conn_test_btn = self._btn(t("conn.test_btn"), self._conn_test_cable)
+        rowt.addWidget(self.conn_test_btn)
+        thint = QLabel(t("conn.test_hint"))
+        thint.setObjectName("faint")
+        thint.setWordWrap(True)
+        rowt.addWidget(thint, 1)
+        v.addLayout(rowt)
+
         # (čtení pamětí z rádia je jen v sekci Paměti – „Načíst z rádia")
 
         # řádek: bezdrátově (BLE) – jen pro vybraný model s podporou BLE
@@ -3222,6 +3265,48 @@ class ChirpOKWindow(QMainWindow):
         self._conn_set_model(m.ident, m.label)
         self.conn_status.setText(t("conn.picked", label=m.label))
 
+    def _conn_test_cable(self):
+        """Jen vyzkouší komunikaci s vybraným modelem na zvoleném portu – nic
+        nestahuje ani nezapisuje. (U BLE slouží k tomu tlačítko „Připojit".)"""
+        from chirp.okui import comm
+        dev = self._conn_sel_port()
+        if not dev:
+            self.notify(t("conn.test_need_port"))
+            return
+        ident = self.conn_ident
+        if not ident:
+            # bez vybraného modelu zkus rovnou automatickou identifikaci portu
+            self._conn_autodetect()
+            return
+        baud = self.conn_baud
+        self._set_status(t("conn.test_running", port=self._short_port(dev)))
+        self.conn_test_btn.setEnabled(False)
+
+        def done(res):
+            self.conn_test_btn.setEnabled(True)
+            verified, label = res
+            if verified:
+                self._conn_is_ble = False      # komunikace jede po kabelu
+                self.conn_device = dev
+                self._save_conn_state()
+                self._set_status(t("conn.test_ok", label=label))
+                self.notify(t("conn.test_ok", label=label))
+            else:
+                self._set_status(t("conn.test_ok_port",
+                                   port=self._short_port(dev), label=label))
+                self.notify(t("conn.test_ok_port",
+                             port=self._short_port(dev), label=label))
+
+        def err(m):
+            self.conn_test_btn.setEnabled(True)
+            self._set_status(t("conn.test_err", err=m))
+            self.notify(t("conn.test_err", err=m))
+
+        worker = _Worker(lambda sig: comm.connect_cable(ident, dev, baud))
+        worker.signals.done.connect(done)
+        worker.signals.error.connect(err)
+        self._start(worker, comm=True, direction=t("comm.dir_read"))
+
     def _conn_autodetect(self):
         from chirp.okui import comm
         dev = self._conn_sel_port()
@@ -3356,10 +3441,43 @@ class ChirpOKWindow(QMainWindow):
             self._all_models = models
             if self._nav == NAV_SETTINGS:
                 self._render_radios_view()
+            # značky „lze bez rádia" dopočítej zvlášť (může trvat) – seznam
+            # modelů se tím nezdržuje
+            self._load_blankable_async()
 
         worker.signals.done.connect(done)
         worker.signals.error.connect(
             lambda msg: self.radio_count.setText(msg))
+        self._start(worker)
+
+    def _load_blankable_async(self):
+        """Na pozadí zjistí, pro které modely lze vytvořit prázdný obraz bez
+        čtení z rádia. Výsledek se cacheuje mezi spuštěními (podle otisku sady
+        ovladačů), takže poprvé to chvíli trvá, pak je to hned."""
+        if self._blankable_idents is not None:
+            return
+
+        def job(sig):
+            cur = backend.blankable_signature()
+            cached_sig = get_cfg(CFG_BLANK_SIG)
+            if cached_sig and cached_sig == cur:
+                raw = get_cfg(CFG_BLANK_IDENTS)
+                idents = {x for x in raw.split("\n") if x}
+                return idents
+            cur, lst = backend.blankable_idents()
+            set_cfg(CFG_BLANK_SIG, cur)
+            set_cfg(CFG_BLANK_IDENTS, "\n".join(lst))
+            return set(lst)
+
+        worker = _Worker(job)
+
+        def done(idents):
+            self._blankable_idents = idents
+            if self._nav == NAV_SETTINGS:
+                self._render_radios_view()
+
+        worker.signals.done.connect(done)
+        worker.signals.error.connect(lambda *_: None)
         self._start(worker)
 
     def _on_radio_search(self, text):
@@ -3396,6 +3514,7 @@ class ChirpOKWindow(QMainWindow):
             models = [m for m in self._all_models
                       if all(w in m.label.lower() for w in terms)]
             self.radio_count.setText(t("radios.count", n=len(models)))
+            self._add_blankable_legend(models)
             self.radio_holder_lay.addWidget(self._models_list(models), 1)
         elif self._radio_vendor:
             models = [m for m in self._all_models
@@ -3408,6 +3527,7 @@ class ChirpOKWindow(QMainWindow):
             hb.addWidget(head)
             hb.addStretch(1)
             self.radio_holder_lay.addLayout(hb)
+            self._add_blankable_legend(models)
             self.radio_holder_lay.addWidget(self._models_list(models), 1)
         else:
             vendors = sorted({m.vendor for m in self._all_models},
@@ -3415,14 +3535,30 @@ class ChirpOKWindow(QMainWindow):
             self.radio_count.setText(t("radios.brand_count", n=len(vendors)))
             self.radio_holder_lay.addWidget(self._brands_grid(vendors), 1)
 
+    def _add_blankable_legend(self, models):
+        """Když je mezi zobrazenými modely aspoň jeden „blankovatelný", přidá
+        nad seznam drobnou legendu k symbolu ✓."""
+        blank = self._blankable_idents or set()
+        if not any(m.ident in blank for m in models):
+            return
+        lbl = QLabel(t("radios.blankable_legend"))
+        lbl.setObjectName("faint")
+        self.radio_holder_lay.addWidget(lbl)
+
     def _models_list(self, models):
         lst = QListWidget()
         lst.setObjectName("list")
         lst.setAlternatingRowColors(True)
+        blank = self._blankable_idents or set()
         for m in models:
-            it = QListWidgetItem(m.label, lst)
+            can_blank = m.ident in blank
+            text = (m.label + "   ✓") if can_blank else m.label
+            it = QListWidgetItem(text, lst)
             it.setData(Qt.UserRole, m)
-            it.setToolTip(t("conn.model") + " " + m.label)
+            if can_blank:
+                it.setToolTip(t("radios.blankable_hint", label=m.label))
+            else:
+                it.setToolTip(t("conn.model") + " " + m.label)
         lst.itemClicked.connect(self._on_model_clicked)
         return lst
 
@@ -3973,6 +4109,9 @@ class ChirpOKWindow(QMainWindow):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(10)
 
+        # vybraný model s pevnou velikostí: ukaž nastavení hned (vytvoř prázdný
+        # obraz), ať uživatel nemusí nejdřív číst z rádia
+        self._ensure_model_image()
         if not self._radio_loaded():
             msg = QLabel(t("rcfg.need_image"))
             msg.setObjectName("dim")
@@ -4004,6 +4143,12 @@ class ChirpOKWindow(QMainWindow):
             self._set_body(w)
             return
 
+        if self._is_new and getattr(self, "_auto_blank_model", False):
+            note = QLabel(t("rcfg.auto_blank",
+                            model=self.conn_label or t("conn.model")))
+            note.setObjectName("dim")
+            note.setWordWrap(True)
+            outer.addWidget(note)
         intro = QLabel(t("rcfg.intro"))
         intro.setObjectName("dim")
         intro.setWordWrap(True)

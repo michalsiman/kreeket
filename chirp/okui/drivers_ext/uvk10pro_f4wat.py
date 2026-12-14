@@ -911,6 +911,28 @@ class UVK10Pro(chirp_common.CloneModeRadio):
                     send_one()
         return b"".join(chunks[a] for a in addrs)
 
+    def _set_ble_no_resp(self, on):
+        """Dočasně (vy)nutí „Write Command" na BLE rouře pro čtecí dotazy."""
+        try:
+            self.pipe._force_no_resp = bool(on)
+        except Exception:
+            pass
+
+    def _ble_fast_fallback(self, exc):
+        """Rychlé čtení (Write Command) se nepovedlo – přepni pro zbytek sezení
+        na „zápis s odpovědí". Přepne jen DOKUD se čtení ani jednou nepovedlo
+        (když už jednou prošlo, pozdější glitch neshazuje rychlý režim, jen se
+        normálně opakuje). Vrací True, pokud se přepnulo (→ opakuj blok)."""
+        if (getattr(self, "_ble_fast_read", True)
+                and not getattr(self, "_ble_fast_ok", False)):
+            LOG.warning("rychlé BLE čtení (Write Command) selhalo (%s) – "
+                        "přepínám na zápis s odpovědí", exc)
+            self._ble_fast_read = False
+            self._set_ble_no_resp(False)
+            self._drain()
+            return True
+        return False
+
     def _read(self, addr, n, on_block=None):
         # Přes BLE (plaintext) firmware UV-K10 Pro odpovídá JEN na čtení po
         # 128 B blocích zarovnaných na 128 (ověřeno odposlechem originální
@@ -939,22 +961,40 @@ class UVK10Pro(chirp_common.CloneModeRadio):
                     self._drain()
             raw = b""
             a = start
-            while a < end:
-                for attempt in range(3):
-                    try:
-                        raw += parse_read_rsp(
-                            self._xfer(msg_read_req(a, 128, self._magic),
-                                       expect=(READ_RSP,)),
-                            a, 128)
-                        break
-                    except (errors.RadioError, FrameError):
-                        if attempt == 2:
-                            raise errors.RadioError(
-                                "read failed at 0x%05X" % a)
-                        time.sleep(0.05)
-                if on_block:
-                    on_block()
-                a += 128
+            # Experiment A: čtecí dotaz posílat jako „Write Command" (bez ATT
+            # odpovědi) → ušetří jedno kolo na blok (~2× rychlejší čtení).
+            # Když to rádio/BlueZ nebere (výjimka u zápisu nebo žádná odpověď),
+            # přepni pro zbytek sezení na „zápis s odpovědí" (self-healing).
+            if getattr(self, "_ble_fast_read", True):
+                self._set_ble_no_resp(True)
+            try:
+                while a < end:
+                    got = None
+                    for attempt in range(3):
+                        try:
+                            got = parse_read_rsp(
+                                self._xfer(msg_read_req(a, 128, self._magic),
+                                           expect=(READ_RSP,)), a, 128)
+                            break
+                        except (errors.RadioError, FrameError) as exc:
+                            if self._ble_fast_fallback(exc):
+                                continue
+                            if attempt == 2:
+                                raise errors.RadioError(
+                                    "read failed at 0x%05X" % a)
+                            time.sleep(0.05)
+                        except Exception as exc:   # BlueZ odmítl Write Command
+                            if self._ble_fast_fallback(exc):
+                                continue
+                            raise
+                    raw += got
+                    if getattr(self, "_ble_fast_read", True):
+                        self._ble_fast_ok = True   # rychlé čtení potvrzeno
+                    if on_block:
+                        on_block()
+                    a += 128
+            finally:
+                self._set_ble_no_resp(False)
             return raw[off:off + n]
         out = b""
         a = addr

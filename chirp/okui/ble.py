@@ -236,6 +236,10 @@ class BlePipe:
         self._rx_uuid = rx_uuid
         self._tx_uuid = tx_uuid
         self._write_no_resp = True
+        # dočasné vynucení „Write Command" (bez ATT odpovědi) i na charakteristice,
+        # která ho v properties nehlásí – experiment pro rychlejší čtení; ovladač
+        # si ho zapíná/vypíná sám a při neúspěchu vrací zpět
+        self._force_no_resp = False
         self._pairs = []
         self.timeout = 0.2
         self.write_timeout = 5.0
@@ -388,6 +392,8 @@ class BlePipe:
         except Exception:
             size = 244
         resp = not self._write_no_resp
+        if self._force_no_resp:          # experiment: vynuť Write Command
+            resp = False
         for i in range(0, len(data), size):
             await self._client.write_gatt_char(
                 self._rx_uuid, data[i:i + size], response=resp)

@@ -250,3 +250,36 @@ def test_ble_read_falls_back_to_sequential():
     import struct
     for i, a in enumerate(range(0x0000, 128 * 6, 128)):
         assert data[i * 128:i * 128 + 128] == struct.pack("<I", a) * 32
+
+
+class _NoCmdPipe(_FakePipe):
+    """Rádio/BlueZ odmítne „Write Command" (vyhodí); se „zápisem s odpovědí"
+    funguje normálně."""
+    def write(self, data):
+        if getattr(self, "_force_no_resp", False):
+            raise RuntimeError("write-without-response not supported")
+        return super().write(data)
+
+
+def test_ble_fast_read_write_command_ok():
+    """Když rádio Write Command přijme, čte se v rychlém režimu a data sedí."""
+    import struct
+    r, uv = _mk_radio()
+    r.pipe = _FakePipe(uv)
+    data = r._read(0x0000, 128 * 5)
+    assert getattr(r, "_ble_fast_read", True) is True      # zůstalo zapnuté
+    assert getattr(r, "_ble_fast_ok", False) is True
+    for i, a in enumerate(range(0, 128 * 5, 128)):
+        assert data[i * 128:i * 128 + 128] == struct.pack("<I", a) * 32
+
+
+def test_ble_fast_read_falls_back_on_reject():
+    """Když rádio Write Command odmítne, přepne se na zápis s odpovědí a
+    přesto vrátí správná data."""
+    import struct
+    r, uv = _mk_radio()
+    r.pipe = _NoCmdPipe(uv)
+    data = r._read(0x0000, 128 * 5)
+    assert r._ble_fast_read is False                        # přepnuto
+    for i, a in enumerate(range(0, 128 * 5, 128)):
+        assert data[i * 128:i * 128 + 128] == struct.pack("<I", a) * 32

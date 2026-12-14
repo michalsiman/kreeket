@@ -924,7 +924,11 @@ class UVK10Pro(chirp_common.CloneModeRadio):
             off = addr - start
             # Rychlé pipelined čtení; když ho firmware nezvládne, spadni na
             # sekvenční a pro zbytek sezení ho vypni (self-healing).
-            if getattr(self, "_ble_pipeline", True) and (end - start) > 128:
+            # Default VYPNUTO: UV-K10 Pro frontu dotazů nemá (ověřeno – odpoví
+            # jen na poslední z dávky), takže pipelining stejně spadne na
+            # sekvenční. Ponecháno jako přepínač (_ble_pipeline) pro případné
+            # budoucí modely, které frontu mají.
+            if getattr(self, "_ble_pipeline", False) and (end - start) > 128:
                 try:
                     raw = self._read_pipelined(start, end, on_block)
                     return raw[off:off + n]

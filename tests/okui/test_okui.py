@@ -242,6 +242,7 @@ def test_ble_pipelined_addr_mismatch_raises():
 
 def test_ble_read_falls_back_to_sequential():
     r, uv = _mk_radio()
+    r._ble_pipeline = True                 # pro tento model jinak default vyp.
     r._ble_pipeline_timeout = 0.3          # ať test netrvá 3 s
     r.pipe = _SeqOnlyPipe(uv)
     data = r._read(0x0000, 128 * 6)        # projde přes _read (pipeline→fallback)

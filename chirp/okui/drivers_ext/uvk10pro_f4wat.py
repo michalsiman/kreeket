@@ -836,6 +836,81 @@ class UVK10Pro(chirp_common.CloneModeRadio):
         end = (addr + n + 0x7F) & ~0x7F
         return (end - start) // 128
 
+    def _drain(self, quiet=0.2, maxwait=2.0):
+        """Vyčte a zahodí vše, co ještě chodí (po přerušené pipeline), aby
+        zůstatkové odpovědi neušpinily následné sekvenční čtení."""
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < maxwait:
+            navail = getattr(self.pipe, "in_waiting", 0)
+            if navail:
+                self.pipe.read(navail)
+            else:
+                time.sleep(quiet)
+                if getattr(self.pipe, "in_waiting", 0) == 0:
+                    break
+        try:
+            self.pipe.reset_input_buffer()
+        except Exception:
+            pass
+
+    def _read_pipelined(self, start, end, on_block):
+        """128B čtení [start, end) s „oknem" až `depth` neodbavených dotazů:
+        pošle víc READ_REQ napřed a sbírá odpovědi, takže se latence BLE
+        round-tripů překrývá (mnohem rychlejší než sekvenční čtení).
+
+        Odpovědi se párují PŘÍSNĚ podle adresy (FIFO) – při jakémkoli nesouladu
+        nebo timeoutu vyhodí výjimku a volající spadne na bezpečné sekvenční
+        čtení. Vrací bajty celého zarovnaného rozsahu [start, end)."""
+        obf = getattr(self, "_obfuscate", True)
+        addrs = list(range(start, end, 128))
+        depth = max(1, min(getattr(self, "_ble_pipeline_depth", 6), len(addrs)))
+        try:
+            self.pipe.reset_input_buffer()
+        except Exception:
+            pass
+        chunks = {}
+        pending = []            # FIFO odeslaných, zatím nepotvrzených adres
+        nxt = 0
+
+        def send_one():
+            nonlocal nxt
+            a = addrs[nxt]
+            nxt += 1
+            self.pipe.write(frame(msg_read_req(a, 128, self._magic), obf))
+            pending.append(a)
+
+        while nxt < len(addrs) and len(pending) < depth:
+            send_one()
+        buf = b""
+        timeout = getattr(self, "_ble_pipeline_timeout", 3.0)
+        t_last = time.monotonic()
+        while pending:
+            navail = getattr(self.pipe, "in_waiting", 0)
+            part = self.pipe.read(navail if navail > 0 else 1)
+            if part:
+                buf += part
+                t_last = time.monotonic()
+            elif time.monotonic() - t_last > timeout:
+                raise errors.RadioError(
+                    "pipelined read timeout at 0x%05X" % pending[0])
+            while True:
+                try:
+                    pl, endf = next_frame(buf, obf)
+                except FrameError:
+                    break
+                buf = buf[endf:]
+                typ = struct.unpack_from("<H", pl)[0] if len(pl) >= 2 else -1
+                if typ != READ_RSP:
+                    continue        # nevyžádaný rámec (status/maják) – přeskoč
+                exp = pending[0]
+                chunks[exp] = parse_read_rsp(pl, exp, 128)  # nesoulad → FrameError
+                pending.pop(0)
+                if on_block:
+                    on_block()
+                if nxt < len(addrs):
+                    send_one()
+        return b"".join(chunks[a] for a in addrs)
+
     def _read(self, addr, n, on_block=None):
         # Přes BLE (plaintext) firmware UV-K10 Pro odpovídá JEN na čtení po
         # 128 B blocích zarovnaných na 128 (ověřeno odposlechem originální
@@ -846,6 +921,18 @@ class UVK10Pro(chirp_common.CloneModeRadio):
         if not getattr(self, "_obfuscate", True):
             start = addr & ~0x7F
             end = (addr + n + 0x7F) & ~0x7F
+            off = addr - start
+            # Rychlé pipelined čtení; když ho firmware nezvládne, spadni na
+            # sekvenční a pro zbytek sezení ho vypni (self-healing).
+            if getattr(self, "_ble_pipeline", True) and (end - start) > 128:
+                try:
+                    raw = self._read_pipelined(start, end, on_block)
+                    return raw[off:off + n]
+                except (errors.RadioError, FrameError) as exc:
+                    LOG.warning("pipelined BLE čtení selhalo (%s) – přepínám "
+                                "na sekvenční", exc)
+                    self._ble_pipeline = False
+                    self._drain()
             raw = b""
             a = start
             while a < end:
@@ -864,7 +951,6 @@ class UVK10Pro(chirp_common.CloneModeRadio):
                 if on_block:
                     on_block()
                 a += 128
-            off = addr - start
             return raw[off:off + n]
         out = b""
         a = addr

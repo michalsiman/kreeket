@@ -136,3 +136,116 @@ def test_memories_toggles_persist_after_rebuild():
     w._show_channels()          # návrat do sekce (přestavění)
     assert w.model.show_extra is True
     assert w.model.show_empty is False
+
+
+# ------------------- BLE pipelined čtení (bez HW) -------------------
+def _mk_radio():
+    from chirp.okui.drivers_ext import uvk10pro_f4wat as uv
+    r = uv.UVK10Pro.__new__(uv.UVK10Pro)
+    r._magic = 0x1234
+    r._obfuscate = False          # BLE = plaintext
+    return r, uv
+
+
+class _FakePipe:
+    """Rádio podporující pipelining: na každý READ_REQ odpoví framed READ_RSP.
+    `order`: 'fifo' (správně) nebo 'wrong_addr' (nesoulad → fallback)."""
+    def __init__(self, uv, order="fifo"):
+        self.uv = uv
+        self.order = order
+        self._wbuf = b""
+        self._out = b""
+
+    def _data_for(self, a):
+        import struct
+        return struct.pack("<I", a) * 32        # 128 B, jednoznačné pro adresu
+
+    def _respond(self, a):
+        import struct
+        ra = a ^ 0x80 if self.order == "wrong_addr" else a
+        payload = struct.pack("<HHIHH", self.uv.READ_RSP, 0, ra, 128, 0) \
+            + self._data_for(a)
+        self._out += self.uv.frame(payload, False)
+
+    def write(self, data):
+        import struct
+        self._wbuf += bytes(data)
+        while True:
+            try:
+                pl, end = self.uv.next_frame(self._wbuf, False)
+            except self.uv.FrameError:
+                break
+            self._wbuf = self._wbuf[end:]
+            _t, _n, addr = struct.unpack_from("<HHI", pl)
+            self._respond(addr)
+        return len(data)
+
+    @property
+    def in_waiting(self):
+        return len(self._out)
+
+    def read(self, n=1):
+        chunk, self._out = self._out[:n], self._out[n:]
+        return chunk
+
+    def reset_input_buffer(self):
+        self._out = b""
+
+
+class _SeqOnlyPipe(_FakePipe):
+    """Rádio BEZ fronty: odpoví jen na dotaz, když zrovna žádný nečeká na
+    odpověď (pipelining → timeout; sekvenční čtení funguje)."""
+    def __init__(self, uv):
+        super().__init__(uv, order="fifo")
+        self._busy = False
+
+    def write(self, data):
+        import struct
+        self._wbuf += bytes(data)
+        while True:
+            try:
+                pl, end = self.uv.next_frame(self._wbuf, False)
+            except self.uv.FrameError:
+                break
+            self._wbuf = self._wbuf[end:]
+            if self._busy:
+                continue              # další dotaz ve frontě ignoruje
+            _t, _n, addr = struct.unpack_from("<HHI", pl)
+            self._busy = True
+            self._respond(addr)
+        return len(data)
+
+    def read(self, n=1):
+        chunk = super().read(n)
+        if not self._out:
+            self._busy = False        # odpověď odebrána → může přijmout další
+        return chunk
+
+
+def test_ble_pipelined_read_correct():
+    r, uv = _mk_radio()
+    r.pipe = _FakePipe(uv)
+    start, end = 0x0000, 0x0000 + 128 * 10
+    raw = r._read_pipelined(start, end, None)
+    assert len(raw) == end - start
+    import struct
+    for i, a in enumerate(range(start, end, 128)):
+        assert raw[i * 128:i * 128 + 128] == struct.pack("<I", a) * 32
+
+
+def test_ble_pipelined_addr_mismatch_raises():
+    r, uv = _mk_radio()
+    r.pipe = _FakePipe(uv, order="wrong_addr")
+    with pytest.raises((uv.FrameError, Exception)):
+        r._read_pipelined(0x0000, 0x0000 + 128 * 4, None)
+
+
+def test_ble_read_falls_back_to_sequential():
+    r, uv = _mk_radio()
+    r._ble_pipeline_timeout = 0.3          # ať test netrvá 3 s
+    r.pipe = _SeqOnlyPipe(uv)
+    data = r._read(0x0000, 128 * 6)        # projde přes _read (pipeline→fallback)
+    assert r._ble_pipeline is False        # pipelining se sám vypnul
+    import struct
+    for i, a in enumerate(range(0x0000, 128 * 6, 128)):
+        assert data[i * 128:i * 128 + 128] == struct.pack("<I", a) * 32

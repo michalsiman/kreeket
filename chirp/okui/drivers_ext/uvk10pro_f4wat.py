@@ -923,7 +923,7 @@ class UVK10Pro(chirp_common.CloneModeRadio):
         na „zápis s odpovědí". Přepne jen DOKUD se čtení ani jednou nepovedlo
         (když už jednou prošlo, pozdější glitch neshazuje rychlý režim, jen se
         normálně opakuje). Vrací True, pokud se přepnulo (→ opakuj blok)."""
-        if (getattr(self, "_ble_fast_read", True)
+        if (getattr(self, "_ble_fast_read", False)
                 and not getattr(self, "_ble_fast_ok", False)):
             LOG.warning("rychlé BLE čtení (Write Command) selhalo (%s) – "
                         "přepínám na zápis s odpovědí", exc)
@@ -962,10 +962,10 @@ class UVK10Pro(chirp_common.CloneModeRadio):
             raw = b""
             a = start
             # Experiment A: čtecí dotaz posílat jako „Write Command" (bez ATT
-            # odpovědi) → ušetří jedno kolo na blok (~2× rychlejší čtení).
-            # Když to rádio/BlueZ nebere (výjimka u zápisu nebo žádná odpověď),
-            # přepni pro zbytek sezení na „zápis s odpovědí" (self-healing).
-            if getattr(self, "_ble_fast_read", True):
+            # odpovědi). Default VYPNUTO: na UV-K10 Pro ověřeno, že brzdou není
+            # ATT potvrzení, ale connection interval/latence odpovědi – Write
+            # Command nic nezrychlil. Ponecháno jako přepínač (_ble_fast_read).
+            if getattr(self, "_ble_fast_read", False):
                 self._set_ble_no_resp(True)
             try:
                 while a < end:
@@ -988,7 +988,7 @@ class UVK10Pro(chirp_common.CloneModeRadio):
                                 continue
                             raise
                     raw += got
-                    if getattr(self, "_ble_fast_read", True):
+                    if getattr(self, "_ble_fast_read", False):
                         self._ble_fast_ok = True   # rychlé čtení potvrzeno
                     if on_block:
                         on_block()

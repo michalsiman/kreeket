@@ -265,6 +265,7 @@ def test_ble_fast_read_write_command_ok():
     """Když rádio Write Command přijme, čte se v rychlém režimu a data sedí."""
     import struct
     r, uv = _mk_radio()
+    r._ble_fast_read = True                                # default jinak vyp.
     r.pipe = _FakePipe(uv)
     data = r._read(0x0000, 128 * 5)
     assert getattr(r, "_ble_fast_read", True) is True      # zůstalo zapnuté
@@ -278,6 +279,7 @@ def test_ble_fast_read_falls_back_on_reject():
     přesto vrátí správná data."""
     import struct
     r, uv = _mk_radio()
+    r._ble_fast_read = True                                 # default jinak vyp.
     r.pipe = _NoCmdPipe(uv)
     data = r._read(0x0000, 128 * 5)
     assert r._ble_fast_read is False                        # přepnuto

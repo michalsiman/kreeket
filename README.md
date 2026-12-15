@@ -62,7 +62,7 @@ flowchart LR
     L["🧩 Block library<br/>(GitHub)"] --> S["📋 Scratch list"]
     F["📄 Block from file<br/>.img / .csv / .txt import"] --> S
     S -->|insert at position| M["💾 Memories<br/>(radio image)"]
-    R[("📻 Radio")] -- "read" --> M
+    R[("📻 Radio")] -->|read| M
     M -->|write| R
     M <-->|open / save| I[".img file<br/>(CHIRP compatible)"]
 ```

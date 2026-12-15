@@ -62,7 +62,7 @@ flowchart LR
     L["🧩 Knihovna bloků<br/>(GitHub)"] --> S["📋 Dočasný seznam"]
     F["📄 Blok ze souboru<br/>import .img / .csv / .txt"] --> S
     S -->|vložit od pozice| M["💾 Paměti<br/>(obraz rádia)"]
-    R[("📻 Rádio")] -- "načíst" --> M
+    R[("📻 Rádio")] -->|načíst| M
     M -->|zapsat| R
     M <-->|otevřít / uložit| I["soubor .img<br/>(kompatibilní s CHIRPem)"]
 ```

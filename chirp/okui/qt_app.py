@@ -656,6 +656,7 @@ def qss() -> str:
     QFrame#topbar {{ background: {T.HEADER};
                      border-bottom: 1px solid {T.LINE}; }}
     QFrame#titlebar {{ border-bottom: 1px solid {T.LINE}; }}
+    QFrame#hsep {{ background: {T.LINE}; border: none; }}
     QDialog#framed {{ border: 1px solid {T.LINE}; }}
 
     QListWidget#nav {{ background: {T.PANEL}; border: none; outline: 0; }}
@@ -5017,6 +5018,15 @@ class ChirpOKWindow(QMainWindow):
         lay.addStretch(1)
         area.setWidget(inner)
         outer.addWidget(area, 1)
+
+        # oddělení spodní lišty od rolovaného obsahu (jinak tlačítka logu
+        # a „Zkontrolovat aktualizace" leží těsně na sobě)
+        outer.addSpacing(10)
+        sep = QFrame()
+        sep.setObjectName("hsep")
+        sep.setFixedHeight(1)
+        outer.addWidget(sep)
+        outer.addSpacing(10)
 
         # malé tlačítko aktualizace dole + volba beta verzí
         bottom = QHBoxLayout()

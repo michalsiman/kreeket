@@ -17,6 +17,7 @@ blocks from GitHub and an interface in **18 languages**.
 <a href="https://github.com/michalsiman/kreeket/actions/workflows/build.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/michalsiman/kreeket/build.yml?branch=chirpok&label=build"></a>
 <a href="COPYING"><img alt="License GPLv3" src="https://img.shields.io/badge/license-GPLv3-blue"></a>
 <a href="SECURITY.md"><img alt="Signed updates" src="https://img.shields.io/badge/updates-signed%20Ed25519-6E40C9?logo=letsencrypt&logoColor=white"></a>
+<a href="https://michalsiman.github.io/kreeket/"><img alt="Web" src="https://img.shields.io/badge/web-try%20in%20browser-2FD4BF?logo=webassembly&logoColor=white"></a>
 <br>
 <a href="https://www.python.org"><img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white"></a>
 <a href="https://doc.qt.io/qtforpython-6/"><img alt="Qt 6 / PySide6" src="https://img.shields.io/badge/Qt%206-PySide6-41CD52?logo=qt&logoColor=white"></a>
@@ -221,6 +222,15 @@ bright sunlight.
 <td><img src="docs/screenshots/cs/memories.png" alt="Czech interface"><br><sub>The same memory list in Czech</sub></td>
 </tr>
 </table>
+
+## Try it in your browser (experimental)
+
+**[michalsiman.github.io/kreeket](https://michalsiman.github.io/kreeket/)** —
+the same CHIRP core running in your browser (Python compiled to WebAssembly),
+nothing to install. Open an `.img`, edit memories, add channel blocks, create
+a blank image for your model and save it back. Everything stays on your
+computer. Reading and writing the radio by cable from the browser
+(Chrome/Edge) is the next step.
 
 ## Download (ready-to-run)
 

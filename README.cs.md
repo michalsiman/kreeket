@@ -17,6 +17,7 @@ bloky kanálů z GitHubu a rozhraní v **18 jazycích**.
 <a href="https://github.com/michalsiman/kreeket/actions/workflows/build.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/michalsiman/kreeket/build.yml?branch=chirpok&label=sestaven%C3%AD"></a>
 <a href="COPYING"><img alt="License GPLv3" src="https://img.shields.io/badge/licence-GPLv3-blue"></a>
 <a href="SECURITY.md"><img alt="Signed updates" src="https://img.shields.io/badge/aktualizace-podepsan%C3%A9%20Ed25519-6E40C9?logo=letsencrypt&logoColor=white"></a>
+<a href="https://michalsiman.github.io/kreeket/"><img alt="Web" src="https://img.shields.io/badge/web-vyzkou%C5%A1et%20v%20prohl%C3%AD%C5%BEe%C4%8Di-2FD4BF?logo=webassembly&logoColor=white"></a>
 <br>
 <a href="https://www.python.org"><img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white"></a>
 <a href="https://doc.qt.io/qtforpython-6/"><img alt="Qt 6 / PySide6" src="https://img.shields.io/badge/Qt%206-PySide6-41CD52?logo=qt&logoColor=white"></a>
@@ -220,6 +221,15 @@ přímém slunci.
 <td><img src="docs/screenshots/en/memories.png" alt="Anglické rozhraní"><br><sub>Tentýž seznam pamětí anglicky</sub></td>
 </tr>
 </table>
+
+## Vyzkoušejte v prohlížeči (pokusná verze)
+
+**[michalsiman.github.io/kreeket](https://michalsiman.github.io/kreeket/)** —
+stejné jádro CHIRP přímo v prohlížeči (Python zkompilovaný do WebAssembly),
+nic se neinstaluje. Otevřete `.img`, upravte paměti, vložte bloky kanálů,
+založte prázdný obraz pro svůj model a uložte ho. Vše zůstává ve vašem
+počítači. Čtení a zápis rádia kabelem z prohlížeče (Chrome/Edge) je další
+krok.
 
 ## Ke stažení (hned ke spuštění)
 

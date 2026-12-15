@@ -1,0 +1,57 @@
+name: web
+
+# KREEKET Web (pokusná verze) na GitHub Pages.
+# Sestaví statický web (web/build.py), otestuje ho v headless Chrome
+# (web/test_web.py) a nasadí. Denně se sestaví znovu, aby knihovna bloků
+# byla čerstvá.
+on:
+  push:
+    branches: [chirpok]
+    paths: ["chirp/**", "web/**", ".github/workflows/pages.yml"]
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build site
+        run: python web/build.py --out _site
+      - name: Browser test (headless Chrome)
+        run: |
+          pip install websocket-client
+          python web/test_web.py _site shots
+      - name: Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-screenshots
+          path: shots
+          retention-days: 7
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KREEKET Web</title>
+<meta name="description" content="KREEKET – program radios in your browser. Experimental web version of the CHIRP-based KREEKET.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="loader">
+  <img src="icon.png" alt="" width="72" height="72">
+  <div class="brand">KREEKET</div>
+  <div id="load-msg">…</div>
+  <div class="bar"><div id="load-bar"></div></div>
+  <noscript>KREEKET Web needs JavaScript.</noscript>
+</div>
+
+<div id="app" hidden>
+  <aside id="side">
+    <div class="brand-row">
+      <img src="icon.png" alt="" width="30" height="30">
+      <div><div class="brand">KREEKET</div><div class="sub" data-t="app.subtitle"></div></div>
+    </div>
+    <nav>
+      <button data-page="mem" class="nav"><span class="ico">▤</span><span data-t="nav.channels"></span></button>
+      <button data-page="blocks" class="nav"><span class="ico">▦</span><span data-t="blk.title"></span></button>
+      <button data-page="models" class="nav"><span class="ico">＋</span><span data-t="web.new_nav"></span></button>
+      <button data-page="about" class="nav"><span class="ico">ⓘ</span><span data-t="nav.about"></span></button>
+    </nav>
+    <div class="grow"></div>
+    <div class="side-foot">
+      <span class="badge" data-t="web.experimental"></span>
+      <label class="lang"><span data-t="app.language"></span><select id="lang"></select></label>
+      <button id="theme-btn" data-t-title="app.toggle_theme"></button>
+    </div>
+  </aside>
+
+  <main>
+    <header id="top">
+      <h1 id="title"></h1>
+      <div class="actions">
+        <button id="open-btn"><span>📂</span> <span data-t="app.open_image"></span></button>
+        <button id="save-btn" class="primary" disabled><span>⬇</span> <span data-t="app.save_image"></span></button>
+        <input id="file-in" type="file" accept=".img" hidden>
+      </div>
+    </header>
+
+    <!-- Paměti -->
+    <section id="page-mem" class="page">
+      <div id="mem-empty" class="empty">
+        <p data-t="web.start"></p>
+        <div class="row">
+          <button id="empty-open" class="primary"><span>📂</span> <span data-t="app.open_image"></span></button>
+          <button id="empty-new"><span>＋</span> <span data-t="web.new_nav"></span></button>
+        </div>
+        <p class="faint" data-t="web.privacy"></p>
+        <p class="faint" data-t="web.cable_soon"></p>
+      </div>
+      <div id="mem-main" hidden>
+        <div class="toolbar">
+          <input id="mem-filter" type="search" data-t-ph="ch.filter_hint">
+          <label class="chk"><input id="hide-empty" type="checkbox"> <span data-t="ch.hide_empty"></span></label>
+        </div>
+        <div class="table-wrap">
+          <table id="mem-table">
+            <thead><tr>
+              <th class="num" data-t="ch.col.num"></th><th data-t="ch.col.name"></th>
+              <th class="num" data-t="ch.col.rx"></th><th data-t="ch.col.duptx"></th>
+              <th class="num" data-t="ch.col.offset"></th><th data-t="ch.col.mode"></th>
+              <th data-t="ch.col.tone"></th><th data-t="blk.col.power"></th>
+              <th data-t="ch.col.note"></th>
+            </tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Knihovna bloků -->
+    <section id="page-blocks" class="page" hidden>
+      <div class="split">
+        <div class="col-list">
+          <input id="blk-search" type="search" data-t-ph="blk.search_ph">
+          <div class="row">
+            <select id="blk-country"></select>
+            <select id="blk-cat"></select>
+          </div>
+          <div id="blk-list" class="list"></div>
+          <div id="blk-status" class="faint"></div>
+        </div>
+        <div class="col-detail" id="blk-detail"><p class="faint" data-t="blk.pick"></p></div>
+      </div>
+    </section>
+
+    <!-- Nový obraz podle modelu -->
+    <section id="page-models" class="page" hidden>
+      <p data-t="web.pick_model"></p>
+      <input id="model-search" type="search" data-t-ph="radios.search_hint">
+      <div id="model-count" class="faint"></div>
+      <div id="model-list" class="grid-list"></div>
+    </section>
+
+    <!-- O programu -->
+    <section id="page-about" class="page" hidden>
+      <div class="about">
+        <img src="icon.png" alt="" width="96" height="96">
+        <h2>KREEKET <span id="ver"></span></h2>
+        <p class="badge" data-t="web.experimental"></p>
+        <p data-t="about.tagline"></p>
+        <p data-t="web.privacy"></p>
+        <p data-t="web.cable_soon"></p>
+        <p><a href="https://github.com/michalsiman/kreeket/releases" target="_blank" rel="noopener" data-t="web.desktop"></a></p>
+        <p><a href="https://github.com/michalsiman/kreeket" target="_blank" rel="noopener">github.com/michalsiman/kreeket</a></p>
+        <p class="faint" data-t="about.fork"></p>
+        <p class="faint" data-t="about.license"></p>
+        <p class="faint" id="build-info"></p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<dialog id="edit-dlg">
+  <form method="dialog" id="edit-form">
+    <h3 id="edit-title"></h3>
+    <div class="form">
+      <label><span data-t="edit.name"></span><input id="f-name" autocomplete="off"></label>
+      <label><span data-t="edit.freq"></span><input id="f-freq" inputmode="decimal" autocomplete="off"></label>
+      <label><span data-t="ch.col.duptx"></span><select id="f-duplex"></select></label>
+      <label id="l-offset"><span data-t="edit.offset"></span><input id="f-offset" inputmode="decimal" autocomplete="off"></label>
+      <label><span data-t="ch.col.mode"></span><select id="f-mode"></select></label>
+      <label><span data-t="web.tone_mode"></span><select id="f-tmode"></select></label>
+      <label id="l-rtone"><span data-t="ch.col.tone"></span><select id="f-rtone"></select></label>
+      <label id="l-ctone"><span data-t="ch.col.ctcss"></span><select id="f-ctone"></select></label>
+      <label id="l-dtcs"><span data-t="web.dtcs"></span><select id="f-dtcs"></select></label>
+      <label id="l-power"><span data-t="blk.col.power"></span><select id="f-power"></select></label>
+      <label id="l-comment"><span data-t="ch.col.note"></span><input id="f-comment" autocomplete="off"></label>
+    </div>
+    <div id="edit-err" class="err"></div>
+    <div class="dlg-btns">
+      <button type="button" id="f-clear" class="danger" data-t="ed.erase"></button>
+      <div class="grow"></div>
+      <button type="button" id="f-cancel" data-t="edit.cancel"></button>
+      <button type="submit" id="f-save" class="primary" data-t="edit.save"></button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="web_strings.js"></script>
+<script src="pyodide/pyodide.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

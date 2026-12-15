@@ -1,6 +1,20 @@
 # KREEKET Web – plán a ověření proveditelnosti
 
-*Stav: 15. 12. 2026, ověřeno prototypem `web/poc/`.*
+*Stav: 15. 12. 2026. Pokusná webová verze běží na
+<https://michalsiman.github.io/kreeket/> (zdroj `web/`, sestavení
+`web/build.py`, test v prohlížeči `web/test_web.py`, nasazení
+`.github/workflows/pages.yml`).*
+
+## Co už pokusná verze umí (etapa 2 – editor souborů)
+
+- otevřít `.img` (i přetažením do okna), tabulka pamětí, filtr, úprava
+  a vyprázdnění kanálu, uložení `.img` (stáhne se);
+- nový prázdný obraz pro vybraný model (586 modelů);
+- knihovna bloků (přibalená k webu, denně čerstvá) a vložení bloku do pamětí;
+- 18 jazyků (stejné překlady jako aplikace, výchozí podle prohlížeče),
+  světlé a tmavé téma;
+- Python (Pyodide) i jádro CHIRP se načítají z téhož webu – žádné cizí CDN;
+  Pyodide je připnutý otiskem SHA-256, stránka má přísné CSP.
 
 ## Shrnutí
 
@@ -16,8 +30,8 @@ a Safari zvládnou jen práci se soubory (otevřít `.img`, upravit, uložit).
 
 ## Co prototyp ověřil
 
-`web/poc/build.sh` sestaví balíček jádra a spustí lokální server. Stránka
-`web/poc/index.html` v Chrome (headless, 15. 12. 2026) změřila:
+První prototyp (nahrazený pokusnou verzí výš) v Chrome (headless,
+15. 12. 2026) změřil:
 
 | Krok | Výsledek |
 |---|---|

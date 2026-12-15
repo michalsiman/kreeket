@@ -11,7 +11,7 @@ on:
   push:
     branches: [chirpok]
     tags: ["v*"]
-    paths-ignore: ["docs/**", "*.md"]
+    paths-ignore: ["docs/**", "*.md", "web/**", ".github/workflows/pages.yml"]
   pull_request:
     branches: [chirpok]
 

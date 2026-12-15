@@ -1,0 +1,171 @@
+# KREEKET Web - test v prohlížeči (headless Chrome přes DevTools protokol)
+# Copyright (C) 2026 OK1SIM
+# Licence: GPLv3 (viz COPYING).
+"""Otevře sestavený web v headless Chrome a projde hlavní funkce: start,
+otevření obrazu, úprava kanálu, uložení a znovuotevření, knihovna bloků,
+vložení bloku, nový obraz podle modelu, jazyky; hlídá chyby v konzoli.
+
+    pip install websocket-client
+    python web/test_web.py web/_site [složka_pro_snímky]
+"""
+import base64
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+
+import websocket
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SITE = sys.argv[1]
+OUT = sys.argv[2] if len(sys.argv) > 2 else None
+CHROME = os.environ.get("CHROME", "google-chrome")
+if OUT:
+    os.makedirs(OUT, exist_ok=True)
+work = tempfile.mkdtemp(prefix="kreeket-webtest-")
+site = os.path.join(work, "site")
+shutil.copytree(SITE, site)
+shutil.copy(os.path.join(ROOT, "tests", "images", "Baofeng_UV-5R.img"),
+            os.path.join(site, "test.img"))
+
+srv = subprocess.Popen([sys.executable, "-m", "http.server", "8766", "--bind", "127.0.0.1"],
+                       cwd=site, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+chrome = subprocess.Popen([CHROME, "--headless=new", "--no-sandbox", "--disable-gpu", "--no-first-run",
+                           "--remote-debugging-port=9333", f"--user-data-dir={work}/prof",
+                           "--window-size=1320,840", "about:blank"],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+fails, logs = [], []
+try:
+    for _ in range(100):
+        try:
+            tabs = json.load(urllib.request.urlopen("http://127.0.0.1:9333/json/list"))
+            page = [t for t in tabs if t["type"] == "page"][0]
+            break
+        except Exception:
+            time.sleep(0.2)
+    ws = websocket.create_connection(page["webSocketDebuggerUrl"], timeout=120)
+    seq = [0]
+
+    def send(method, **params):
+        seq[0] += 1
+        mid = seq[0]
+        ws.send(json.dumps({"id": mid, "method": method, "params": params}))
+        while True:
+            msg = json.loads(ws.recv())
+            if msg.get("id") == mid:
+                if "error" in msg:
+                    raise RuntimeError(msg["error"])
+                return msg.get("result", {})
+            m = msg.get("method", "")
+            if m == "Runtime.consoleAPICalled":
+                txt = " ".join(str(a.get("value", a.get("description", ""))) for a in msg["params"]["args"])
+                logs.append(f"[{msg['params']['type']}] {txt}")
+            elif m == "Runtime.exceptionThrown":
+                logs.append("[exception] " + json.dumps(msg["params"]["exceptionDetails"])[:500])
+            elif m == "Log.entryAdded":
+                e = msg["params"]["entry"]
+                logs.append(f"[{e['level']}] {e.get('text','')}")
+
+    def ev(expr, await_promise=True):
+        r = send("Runtime.evaluate", expression=expr, awaitPromise=await_promise, returnByValue=True)
+        if "exceptionDetails" in r:
+            raise RuntimeError(json.dumps(r["exceptionDetails"])[:800])
+        return r["result"].get("value")
+
+    def shot(name):
+        if not OUT:
+            return
+        time.sleep(0.4)
+        r = send("Page.captureScreenshot", format="png")
+        with open(os.path.join(OUT, name), "wb") as f:
+            f.write(base64.b64decode(r["data"]))
+
+    def check(cond, what):
+        print(("OK   " if cond else "FAIL ") + what)
+        if not cond:
+            fails.append(what)
+
+    send("Runtime.enable"); send("Log.enable"); send("Page.enable")
+    send("Emulation.setDeviceMetricsOverride", width=1320, height=840, deviceScaleFactor=1, mobile=False)
+    t0 = time.time()
+    send("Page.navigate", url="http://127.0.0.1:8766/index.html")
+    ready = False
+    for _ in range(600):
+        if ev("!!document.querySelector('#app') && !document.querySelector('#app').hidden", False):
+            ready = True
+            break
+        time.sleep(0.1)
+    check(ready, f"aplikace naběhla ({time.time() - t0:.1f} s)")
+    shot("01-start.png")
+    ev("setLang('cs')")
+    shot("02-start-cs.png")
+    # otevřít obraz
+    ev("""(async()=>{const b=await (await fetch('test.img')).arrayBuffer();
+          await openFile(new File([b],'Baofeng_UV-5R.img'));})()""")
+    n = ev("state.info ? state.info.channels.filter(c=>!c.empty).length : -1")
+    check(n == 37, f"obraz otevřen, obsazeno {n}")
+    shot("03-memories.png")
+    # úprava kanálu
+    ev("openEditor(0)")
+    shot("04-edit.png")
+    ev("""document.querySelector('#f-name').value='WEBTEST';
+          document.querySelector('#f-freq').value='145,6';
+          document.querySelector('#f-tmode').value='TSQL';
+          document.querySelector('#f-tmode').dispatchEvent(new Event('change'));
+          document.querySelector('#f-ctone').value='123';
+          document.querySelector('#f-save').click();""")
+    c0 = ev("state.info.channels[0]")
+    check(c0["name"] == "WEBTEST" and c0["freq"] == 145600000 and c0["tmode"] == "TSQL"
+          and abs(c0["ctone"] - 123.0) < 0.01, f"kanál upraven: {c0['name']} {c0['freq']} {c0['tmode']} {c0['ctone']}")
+    # uložit a znovu otevřít
+    ln = ev("""(()=>{const p=state.kw.save_image(); const b=p.toJs(); p.destroy();
+             window.__saved=b; return b.length;})()""")
+    check(ln == 6657, f"uloženo {ln} B")
+    ev("""(async()=>{state.dirty=false; await openFile(new File([window.__saved],'re.img'));})()""")
+    c0 = ev("state.info.channels[0]")
+    check(c0["name"] == "WEBTEST" and c0["freq"] == 145600000, "uložený obraz po znovuotevření sedí")
+    # bloky
+    ev("showPage('blocks')")
+    for _ in range(200):
+        if ev("state.blocksLoaded", False):
+            break
+        time.sleep(0.1)
+    nb = ev("document.querySelectorAll('#blk-list .item').length")
+    check(nb > 5, f"knihovna bloků: {nb} bloků")
+    ev("showBlock('pmr446')")
+    shot("05-blocks.png")
+    ev("document.querySelector('#blk-start').value='100'; document.querySelector('#blk-insert').click()")
+    pm = ev("state.info.channels.filter(c=>c.number>=100&&c.number<116&&c.name.startsWith('PMR')).length")
+    check(pm == 16, f"PMR446 vloženo do pamětí 100–115: {pm}")
+    # nový obraz podle modelu
+    ev("showPage('models')")
+    ev("document.querySelector('#model-search').value='UV-K5'; renderModels()")
+    shot("06-models.png")
+    ident = ev("(state.models.find(m=>m.model==='UV-5R')||{}).ident")
+    ev(f"state.dirty=false; newImage({json.dumps(ident)})")
+    tot = ev("state.info.channels.length")
+    check(tot == 128, f"nový prázdný obraz UV-5R: {tot} pamětí")
+    # jazyky a téma
+    ev("showPage('mem'); setLang('hi')")
+    shot("07-hindi.png")
+    ev("setLang('ru'); showPage('about')")
+    shot("08-about-ru.png")
+    ev("document.documentElement.dataset.theme='light'; setLang('en'); showPage('blocks'); showBlock('pmr446')")
+    shot("09-light-blocks.png")
+    errs = [l for l in logs if l.startswith(("[error]", "[exception]"))]
+    check(not errs, "žádné chyby v konzoli")
+finally:
+    try:
+        ws.close()
+    except Exception:
+        pass
+    chrome.terminate(); srv.terminate()
+    chrome.wait(); srv.wait()
+    shutil.rmtree(work, ignore_errors=True)
+print("\n".join(logs[-30:]))
+print("VÝSLEDEK:", "OK" if not fails else f"{len(fails)} CHYB")
+sys.exit(1 if fails else 0)

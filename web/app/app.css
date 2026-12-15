@@ -214,3 +214,4 @@ p.pre { white-space: pre-line; }
 /* zaškrtávací pole výběru v 1. sloupci (jako na desktopu) */
 td.n, th.num:first-child { white-space: nowrap; }
 input.rc, input.chk-all { float: left; margin: 2px 8px 0 0; cursor: pointer; accent-color: var(--accent); }
+.back-row { margin: 0 0 10px; }

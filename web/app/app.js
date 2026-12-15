@@ -151,7 +151,9 @@ function showPage(p) {
   }
   state.page = p;
   $$(".page").forEach((el) => { el.hidden = el.id !== "page-" + p; });
-  $$("button.nav").forEach((b) => b.classList.toggle("active", b.dataset.page === p));
+  // knihovna bloků se otevírá z Dočasného seznamu (jako na desktopu)
+  const navP = p === "blocks" ? "scr" : p;
+  $$("button.nav").forEach((b) => b.classList.toggle("active", b.dataset.page === navP));
   if (p === "blocks") ensureBlocks();
   if (p === "models") ensureModels();
   if (p === "radio") renderSettings();
@@ -1253,6 +1255,7 @@ function wire() {
   });
   // dočasný seznam
   $("#scr-lib").addEventListener("click", () => showPage("blocks"));
+  $("#blk-back").addEventListener("click", () => showPage("scr"));
   $("#scr-import").addEventListener("click", () => $("#scr-file").click());
   $("#scr-file").addEventListener("change", (e) => { scrImport(e.target.files[0]); e.target.value = ""; });
   $("#scr-filter").addEventListener("input", renderScratch);

@@ -265,6 +265,14 @@ try:
     shot("04b-read-pick.png")
     ev("document.querySelector('#rw-dlg').close(); state.info = window.__saveInfo")
     # bloky
+    # menu jako na desktopu: Paměti, Rádio, Dočasný seznam…; knihovna bloků je v Dočasném seznamu
+    navs = ev("$$('button.nav').map(b=>b.dataset.page)")
+    check(navs == ["mem", "radio", "scr", "models", "about"], f"pořadí menu jako desktop: {navs}")
+    ev("showPage('scr'); document.querySelector('#scr-lib').click()")
+    act = ev("(document.querySelector('button.nav.active')||{}).dataset.page")
+    check(ev("state.page") == "blocks" and act == "scr", f"knihovna bloků z Dočasného seznamu (aktivní: {act})")
+    ev("document.querySelector('#blk-back').click()")
+    check(ev("state.page") == "scr", "zpět z knihovny do Dočasného seznamu")
     ev("showPage('blocks')")
     for _ in range(200):
         if ev("state.blocksLoaded", False):
@@ -419,6 +427,11 @@ try:
     tot = ev("state.info.channels.length")
     check(tot == 128, f"nový prázdný obraz UV-5R: {tot} pamětí")
     check(ev("document.querySelector('#mem-nav-n').textContent") == "0", "menu Paměti: 0 obsazených")
+    ev("state.dirty=false; newImage('Alinco_DJ175')")
+    time.sleep(0.3)
+    nrow = ev("$$('#mem-table tbody tr').length")
+    check(ev("state.info.channels.length") == 100 and nrow == 100, f"nový obraz Alinco DJ175: {nrow} řádků k úpravě")
+    shot("06b-new-dj175.png")
     ev("state.dirty=false; newImage('Quansheng_UV-K10_Pro_F4WAT')")
     check(ev("document.querySelector('#l-show-extra').hidden"), "prázdný UV-K10 Pro: rozšířené sloupce zatím nejsou")
     ev("""(()=>{openEditor(5); document.querySelector('#f-name').value='TEST';

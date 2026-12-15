@@ -134,8 +134,10 @@ def new_radio(ident: str):
     radia; vyhodí, když model prázdný obraz nepodporuje (volající pak spadne
     na generic CSV).
 
-    Klonovací rádia potřebují paměťovou mapu; prázdnou vyrobíme jako 0xFF
-    (vymazaný flash – stejně jako inicializuje čtení z rádia).
+    Klonovací rádia potřebují paměťovou mapu. Nejdřív zkusíme 0xFF (vymazaný
+    flash), pak 0x00. Obraz bereme, jen když jde přečíst KAŽDOU paměť, všechny
+    jsou prázdné a do první jde zapsat kanál – jinak by se v Pamětech
+    neobjevil jediný řádek (např. Alinco, TYT TH-7800, Yaesu FT-60/VX).
     """
     compat.ensure()
     directory.import_drivers()
@@ -143,28 +145,94 @@ def new_radio(ident: str):
     comm.register_ext_drivers()
     cls = directory.get_radio(ident)
     radio = cls(None)
-    if getattr(radio, "_mmap", None) in (None, b""):
-        size = getattr(cls, "_memsize", 0) or 0
-        if not size:
-            raise ValueError("model %s nepodporuje prázdný obraz" % ident)
-        from chirp import memmap
-        radio._mmap = memmap.MemoryMapBytes(b"\xff" * size)
-        radio.process_mmap()
+    if getattr(radio, "_mmap", None) not in (None, b""):
+        return radio
+    size = getattr(cls, "_memsize", 0) or 0
+    if not size:
+        raise ValueError("model %s nepodporuje prázdný obraz" % ident)
+    radio = _blank_radio(cls, size)
+    if radio is None:
+        raise ValueError("model %s nepodporuje prázdný obraz" % ident)
     return radio
 
 
+def _blank_mems_ok(radio) -> bool:
+    """Každá paměť jde přečíst a je prázdná; nečitelné/neprázdné se zkusí
+    vymazat ovladačem (erase_memory / prázdná set_memory)."""
+    lo, hi = radio.get_features().memory_bounds
+    for i in range(lo, hi + 1):
+        try:
+            if radio.get_memory(i).empty:
+                continue
+        except Exception:
+            pass
+        try:
+            m = chirp_common.Memory()
+            m.number = i
+            m.empty = True
+            radio.erase_memory(i) if hasattr(radio, "erase_memory") \
+                else radio.set_memory(m)
+            if not radio.get_memory(i).empty:
+                return False
+        except Exception:
+            return False
+    return True
+
+
+def _blank_writable(cls, data: bytes) -> bool:
+    """Do první paměti (na kopii obrazu) jde zapsat obyčejný kanál a přečíst
+    ho zpět – jinak by prázdný obraz nešel naplnit."""
+    from chirp import memmap
+    try:
+        r = cls(None)
+        r._mmap = memmap.MemoryMapBytes(bytes(data))
+        r.process_mmap()
+        rf = r.get_features()
+        lo = rf.memory_bounds[0]
+        m = chirp_common.Memory()
+        m.number = lo
+        m.freq = 0
+        for lo_hz, hi_hz in (rf.valid_bands or [(144000000, 148000000)]):
+            if hi_hz - lo_hz >= 25000:
+                m.freq = lo_hz + ((hi_hz - lo_hz) // 2 // 25000) * 25000
+                break
+        if rf.valid_modes:
+            m.mode = "FM" if "FM" in rf.valid_modes else rf.valid_modes[0]
+        if rf.valid_name_length:
+            m.name = "T"
+        if r.validate_memory(m):
+            return False
+        r.set_memory(m)
+        return not r.get_memory(lo).empty
+    except Exception:
+        return False
+
+
+def _blank_radio(cls, size: int):
+    from chirp import memmap
+    for fill in (b"\xff", b"\x00"):
+        try:
+            r = cls(None)
+            r._mmap = memmap.MemoryMapBytes(fill * size)
+            r.process_mmap()
+            if not _blank_mems_ok(r):
+                continue
+            if not _blank_writable(cls, r._mmap.get_packed()):
+                continue
+            return r
+        except Exception:
+            continue
+    return None
+
+
 def _cls_can_blank(cls) -> bool:
-    """True, když pro třídu ovladače lze vyrobit prázdný obraz (pevná velikost
-    + process_mmap projde). Odpovídá tomu, co zvládne new_radio()."""
+    """True, když pro třídu ovladače lze vyrobit prázdný obraz – stejná
+    kontrola jako new_radio() (čitelné prázdné paměti, zápis kanálu)."""
     size = getattr(cls, "_memsize", 0) or 0
     if not size:
         return False
     try:
-        from chirp import memmap
-        r = cls(None)
-        r._mmap = memmap.MemoryMapBytes(b"\xff" * size)
-        r.process_mmap()
-        return True
+        return _blank_radio(cls, size) is not None
     except Exception:
         return False
 
@@ -187,7 +255,8 @@ def _driver_signature() -> str:
     blankovatelných modelů mezi spuštěními (změní se při přidání/úbytku)."""
     import hashlib
     idents = sorted(directory.DRV_TO_RADIO.keys())
-    return hashlib.sha1("\n".join(idents).encode("utf-8")).hexdigest()[:16]
+    # „v2“ = kontrola čitelných prázdných pamětí (starší cache neplatí)
+    return hashlib.sha1(("v2\n" + "\n".join(idents)).encode("utf-8")).hexdigest()[:16]
 
 
 def blankable_signature() -> str:

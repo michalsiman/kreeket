@@ -379,6 +379,33 @@ def test_new_radio_for_model():
     assert len(radio.get_settings()) > 0           # nastavení modelu dostupná
 
 
+@pytest.mark.parametrize("ident", ["Alinco_DJ175", "Yaesu_FT-60",
+                                   "TYT_TH-9800", "Yaesu_VX-6"])
+def test_new_radio_rows_readable(ident):
+    """Prázdný obraz z 0xFF dřív u těchto modelů nešel přečíst (v Pamětech
+    nebyl jediný řádek). Teď musí mít všechny řádky prázdné a jít naplnit."""
+    radio = backend.new_radio(ident)
+    chans, rf = backend.read_channels(radio)
+    lo, hi = rf.memory_bounds
+    assert len(chans) == hi - lo + 1
+    assert all(c.empty for c in chans)
+    assert backend.model_blankable(ident)
+
+
+def test_new_list_alinco_window():
+    """Desktop: nový obraz pro Alinco DJ-175 ukáže všechny řádky."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication
+    from chirp.okui import qt_app
+    QApplication.instance() or QApplication([])
+    w = qt_app.KreeketWindow()
+    w.conn_ident, w.conn_label = "Alinco_DJ175", "DJ175"
+    w._new_list()
+    assert len(w.channels) == 100
+    assert type(w.radio).__name__ == "DJ175Radio"
+
+
 def test_new_list_uses_selected_model():
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     pytest.importorskip("PySide6")
@@ -404,8 +431,11 @@ def test_model_blankable():
     assert backend.model_blankable(comm._load_model_driver("uvk10pro")) is True
     # proměnná velikost obrazu → nejde (nutno číst z rádia)
     assert backend.model_blankable("Quansheng_UV-K5") is False
-    # _memsize>0, ale process_mmap padá → poctivě False (ne jen podle velikosti)
-    assert backend.model_blankable("Alinco_DJ-G7T") is False
+    # _memsize>0, ale paměti prázdného obrazu nejdou přečíst ani z 0xFF, ani
+    # z 0x00 → poctivě False (ne jen podle velikosti)
+    assert backend.model_blankable("Kenwood_TK-8160K") is False
+    # z 0xFF padá, z 0x00 jde (čitelné prázdné paměti, zápis kanálu)
+    assert backend.model_blankable("Alinco_DJ-G7T") is True
     assert backend.model_blankable(None) is False
 
 

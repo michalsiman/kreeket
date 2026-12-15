@@ -58,6 +58,11 @@ jobs:
           - os: ubuntu-latest
             key: linux-x86_64
             archive: kreeket-linux-x86_64.tar.gz
+          - os: ubuntu-24.04-arm
+            # Raspberry Pi 3/4/5 a další ARM64 (64bitový Raspberry Pi OS 13
+            # „Trixie“ / Ubuntu 24.04+; Qt pro ARM potřebuje glibc ≥ 2.39)
+            key: linux-arm64
+            archive: kreeket-linux-arm64.tar.gz
           - os: windows-latest
             key: windows-x86_64
             archive: kreeket-windows-x86_64.zip

@@ -25,6 +25,7 @@ bloky kanálů z GitHubu a rozhraní v **18 jazycích**.
 <img alt="Bluetooth LE" src="https://img.shields.io/badge/Bluetooth-LE-0082FC?logo=bluetooth&logoColor=white">
 <br>
 <img alt="Linux" src="https://img.shields.io/badge/Linux-FCC624?logo=linux&logoColor=black">
+<img alt="Raspberry Pi" src="https://img.shields.io/badge/Raspberry%20Pi-3%20%7C%204%20%7C%205-A22846?logo=raspberrypi&logoColor=white">
 <img alt="Windows" src="https://img.shields.io/badge/Windows-0078D6?logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDBoMTEuNHYxMS40SDB6TTEyLjYgMEgyNHYxMS40SDEyLjZ6TTAgMTIuNmgxMS40VjI0SDB6TTEyLjYgMTIuNkgyNFYyNEgxMi42eiIvPjwvc3ZnPg%3D%3D">
 <img alt="macOS" src="https://img.shields.io/badge/macOS-6E6E73?logo=apple&logoColor=white">
 <img alt="Radios" src="https://img.shields.io/badge/radiostanice-580%2B-orange">
@@ -69,7 +70,7 @@ bloky kanálů z GitHubu a rozhraní v **18 jazycích**.
 - 🔄 **Bezpečné aktualizace jedním tlačítkem** — nové verze (volitelně
   i beta) přicházejí z GitHub Releases; každé vydání je podepsané a před
   instalací ověřené.
-- 💻 **Linux, Windows i macOS** — hotové balíčky, Python není potřeba.
+- 💻 **Linux, Windows, macOS i Raspberry Pi** — hotové balíčky, Python není potřeba.
 - 🔁 **Kompatibilní s CHIRPem** — jádro programu *je* CHIRP, průběžně
   slučované s upstreamem; soubory `.img` fungují oběma směry.
 - 🛡️ **Žádné nechtěné změny** — kolečko myši při rolování nemění rozbalovací
@@ -242,6 +243,7 @@ Python není potřeba:
 |---|---|---|
 | **Windows** 10/11 | `kreeket-windows-x86_64.zip` | Rozbalte kamkoli, spusťte `kreeket\kreeket.exe`. |
 | **Linux** x86_64 | `kreeket-linux-x86_64.tar.gz` | `tar -xzf kreeket-linux-x86_64.tar.gz`, spusťte `./kreeket/kreeket`. Pro USB kabel se přidejte do skupiny `dialout` (viz níže). |
+| **Raspberry Pi** 3/4/5 (ARM64) | `kreeket-linux-arm64.tar.gz` | 64bitový Raspberry Pi OS 13 *Trixie* s grafickým prostředím (nebo Ubuntu 24.04+). `tar -xzf kreeket-linux-arm64.tar.gz`, spusťte `./kreeket/kreeket`. 32bitový systém a starší *Bookworm* nejsou podporované. |
 | **macOS** 11+ (Apple Silicon) | `kreeket-macos-arm64.tar.gz` | Rozbalte a přesuňte **KREEKET.app** do *Aplikací*. |
 | **macOS** 11+ (Intel) | `kreeket-macos-x86_64.tar.gz` | Stejně jako výše. |
 

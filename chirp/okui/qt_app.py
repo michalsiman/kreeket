@@ -5254,6 +5254,8 @@ class ChirpOKWindow(QMainWindow):
     def _start_update_check(self, manual=False):
         """Najde novější podepsané vydání na GitHubu (na pozadí). Při ručním
         spuštění rovnou otevře dialog aktualizace, nebo oznámí výsledek."""
+        if not manual and os.environ.get("KREEKET_NO_UPDATE_CHECK"):
+            return              # testy: žádná automatická kontrola přes síť
         if manual:
             self._set_status(t("upd.checking"))
 

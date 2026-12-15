@@ -12,6 +12,8 @@ import tempfile
 
 # jako upstream tox: chirp.logger pak nepřesměruje stdout do ~/.chirp/debug.log
 os.environ.setdefault("CHIRP_TESTENV", "1")
+# a žádná automatická kontrola aktualizací přes síť při vytvoření okna
+os.environ.setdefault("KREEKET_NO_UPDATE_CHECK", "1")
 
 from chirp import platform as chirp_platform  # noqa: E402
 

@@ -25,6 +25,7 @@ blocks from GitHub and an interface in **18 languages**.
 <img alt="Bluetooth LE" src="https://img.shields.io/badge/Bluetooth-LE-0082FC?logo=bluetooth&logoColor=white">
 <br>
 <img alt="Linux" src="https://img.shields.io/badge/Linux-FCC624?logo=linux&logoColor=black">
+<img alt="Raspberry Pi" src="https://img.shields.io/badge/Raspberry%20Pi-3%20%7C%204%20%7C%205-A22846?logo=raspberrypi&logoColor=white">
 <img alt="Windows" src="https://img.shields.io/badge/Windows-0078D6?logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDBoMTEuNHYxMS40SDB6TTEyLjYgMEgyNHYxMS40SDEyLjZ6TTAgMTIuNmgxMS40VjI0SDB6TTEyLjYgMTIuNkgyNFYyNEgxMi42eiIvPjwvc3ZnPg%3D%3D">
 <img alt="macOS" src="https://img.shields.io/badge/macOS-6E6E73?logo=apple&logoColor=white">
 <img alt="Radios" src="https://img.shields.io/badge/radios-580%2B-orange">
@@ -68,7 +69,7 @@ blocks from GitHub and an interface in **18 languages**.
 - 🔄 **Secure one-click updates** — new versions (and optional betas) come
   from GitHub Releases; every release is signed and verified before it is
   installed.
-- 💻 **Linux, Windows and macOS** — ready-to-run packages, no Python needed.
+- 💻 **Linux, Windows, macOS and Raspberry Pi** — ready-to-run packages, no Python needed.
 - 🔁 **Compatible with CHIRP** — the radio core *is* CHIRP, kept in sync with
   upstream; `.img` files open in both directions.
 - 🛡️ **No accidental changes** — the mouse wheel never changes drop-down lists
@@ -243,6 +244,7 @@ needed:
 |---|---|---|
 | **Windows** 10/11 | `kreeket-windows-x86_64.zip` | Unzip anywhere, run `kreeket\kreeket.exe`. |
 | **Linux** x86_64 | `kreeket-linux-x86_64.tar.gz` | `tar -xzf kreeket-linux-x86_64.tar.gz`, run `./kreeket/kreeket`. For a USB cable join the `dialout` group (see below). |
+| **Raspberry Pi** 3/4/5 (ARM64) | `kreeket-linux-arm64.tar.gz` | 64-bit Raspberry Pi OS 13 *Trixie* with a desktop (or Ubuntu 24.04+). `tar -xzf kreeket-linux-arm64.tar.gz`, run `./kreeket/kreeket`. 32-bit systems and the older *Bookworm* are not supported. |
 | **macOS** 11+ (Apple Silicon) | `kreeket-macos-arm64.tar.gz` | Unpack, move **KREEKET.app** to *Applications*. |
 | **macOS** 11+ (Intel) | `kreeket-macos-x86_64.tar.gz` | Same as above. |
 

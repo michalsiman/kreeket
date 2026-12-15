@@ -22,7 +22,8 @@ ENTRIES: list[tuple[str, list[str]]] = [
         "a balíček se ověřuje otiskem SHA-256 – podvržený soubor se "
         "nenainstaluje.",
         "Hotové balíčky pro Linux, Windows a nově i macOS (Apple Silicon "
-        "i Intel, nepodepsané).",
+        "i Intel, nepodepsané) a Raspberry Pi 3/4/5 (64bitový Raspberry Pi "
+        "OS Trixie).",
         "Pokusná webová verze na michalsiman.github.io/kreeket – stejné "
         "jádro CHIRP v prohlížeči: otevření, úprava a uložení .img, bloky "
         "kanálů a čtení/zápis rádia kabelem (Chrome, Edge).",

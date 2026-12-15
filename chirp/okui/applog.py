@@ -65,7 +65,37 @@ def install(level: int = logging.INFO) -> None:
         root.setLevel(level)
     root.addHandler(_handler)
     logging.captureWarnings(True)       # i varování (warnings) do logu
+    _install_excepthooks()
     logging.getLogger(__name__).info("KREEKET: log spuštěn")
+
+
+def _install_excepthooks() -> None:
+    """Nezachycené výjimky (i ze slotů Qt a vláken) zapíše do logu.
+
+    Spuštěná aplikace má stdout/stderr často zahozené (/dev/null), takže
+    výchozí výpis tracebacku by se ztratil a v logu by chyba nebyla vidět.
+    Původní hooky se dál volají (výpis na konzoli zůstává)."""
+    log = logging.getLogger("kreeket.crash")
+    prev_hook = sys.excepthook
+
+    def hook(etype, value, tb):
+        if not issubclass(etype, KeyboardInterrupt):
+            log.error("Nezachycená výjimka", exc_info=(etype, value, tb))
+        prev_hook(etype, value, tb)
+
+    sys.excepthook = hook
+    import threading
+    prev_thread_hook = threading.excepthook
+
+    def thread_hook(args):
+        if args.exc_type is not SystemExit:
+            log.error("Nezachycená výjimka ve vlákně %s",
+                      getattr(args.thread, "name", "?"),
+                      exc_info=(args.exc_type, args.exc_value,
+                                args.exc_traceback))
+        prev_thread_hook(args)
+
+    threading.excepthook = thread_hook
 
 
 def set_debug(on: bool) -> None:

@@ -775,3 +775,23 @@ def test_framed_dialogs_use_app_titlebar(tmp_path, monkeypatch):
                                                          freq=145_500_000))
     assert ed.windowFlags() & Qt.FramelessWindowHint
     assert "3" in ed._title_lbl.text()
+
+
+def test_uncaught_exception_goes_to_log(monkeypatch):
+    import sys
+    from chirp.okui import applog
+    monkeypatch.setattr(sys, "excepthook", lambda *a: None)
+    applog._install_excepthooks()
+    try:
+        raise ValueError("kreeket-test-boom")
+    except ValueError:
+        sys.excepthook(*sys.exc_info())
+    applog.install()
+    import logging
+    logging.getLogger("kreeket.crash").error("x")      # buffer běží
+    try:
+        raise RuntimeError("kreeket-test-boom2")
+    except RuntimeError:
+        sys.excepthook(*sys.exc_info())
+    text = "\n".join(applog._buffer)
+    assert "kreeket-test-boom2" in text and "Nezachycená výjimka" in text

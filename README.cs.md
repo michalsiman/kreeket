@@ -8,7 +8,7 @@
 
 Fork [CHIRPu](https://chirpmyradio.com) s nativním rozhraním Qt (PySide6) —
 přes 580 radiostanic, Bluetooth&nbsp;LE pro Quansheng UV-K10 Pro, komunitní
-bloky kanálů z GitHubu a rozhraní v **10 jazycích**.
+bloky kanálů z GitHubu a rozhraní v **18 jazycích**.
 
 [English](README.md) · **Čeština**
 
@@ -27,7 +27,7 @@ bloky kanálů z GitHubu a rozhraní v **10 jazycích**.
 <img alt="Windows" src="https://img.shields.io/badge/Windows-0078D6?logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDBoMTEuNHYxMS40SDB6TTEyLjYgMEgyNHYxMS40SDEyLjZ6TTAgMTIuNmgxMS40VjI0SDB6TTEyLjYgMTIuNkgyNFYyNEgxMi42eiIvPjwvc3ZnPg%3D%3D">
 <img alt="macOS" src="https://img.shields.io/badge/macOS-6E6E73?logo=apple&logoColor=white">
 <img alt="Radios" src="https://img.shields.io/badge/radiostanice-580%2B-orange">
-<img alt="Languages" src="https://img.shields.io/badge/jazyky-10-brightgreen">
+<img alt="Languages" src="https://img.shields.io/badge/jazyky-18-brightgreen">
 </p>
 
 </div>
@@ -45,9 +45,11 @@ bloky kanálů z GitHubu a rozhraní v **10 jazycích**.
 
 ## V kostce
 
-- 🌍 **10 jazyků** — čeština, slovenština, angličtina, němčina, polština,
-  francouzština, chorvatština, srbština, černohorština a ukrajinština. Program
-  se spustí v jazyce systému a v *Nastavení* ho kdykoli přepnete.
+- 🌍 **18 jazyků** — čeština, slovenština, angličtina, němčina, polština,
+  francouzština, chorvatština, srbština, černohorština, ukrajinština,
+  italština, španělština, brazilská portugalština, ruština, nizozemština,
+  švédština, norština a hindština. Program se spustí v jazyce systému a v
+  *Nastavení* ho kdykoli přepnete.
 - 🧩 **Bloky kanálů, které může vytvořit kdokoli** — PMR446, CB, radioamatérské
   simplexy, námořní VHF, letiště, sdílené kanály, převaděče… každý blok je
   jeden JSON soubor ve veřejném repozitáři
@@ -184,16 +186,16 @@ v [README repozitáře kreeket-blocks](https://github.com/michalsiman/kreeket-bl
 ## Ve vašem jazyce
 
 <div align="center">
-<img src="docs/screenshots/languages.png" alt="KREEKET česky, německy, ukrajinsky a francouzsky" width="860">
-<br><sub>Stejná obrazovka česky, německy, ukrajinsky a francouzsky</sub>
+<img src="docs/screenshots/languages.png" alt="KREEKET česky, německy, francouzsky, rusky, portugalsky a hindsky" width="860">
+<br><sub>Stejná obrazovka česky, německy, francouzsky, rusky, brazilsky portugalsky a hindsky</sub>
 </div>
 
 Celé rozhraní — nabídky, hlášení, nápovědy i nejčastější položky nastavení
-rádia — je přeložené
-do **10 jazyků**: čeština, slovenština, angličtina, němčina, polština,
-francouzština, chorvatština, srbština, černohorština a ukrajinština. Bloky
-nesou vlastní překlady, takže název a poznámky bloku uvidíte ve svém jazyce,
-pokud je autor doplnil. Opravy překladů od rodilých mluvčích jsou velmi vítané.
+rádia — je přeložené do **18 jazyků**: čeština, slovenština, angličtina,
+němčina, polština, francouzština, chorvatština, srbština, černohorština,
+ukrajinština, italština, španělština, brazilská portugalština, ruština,
+nizozemština, švédština, norština a hindština. Bloky nesou vlastní překlady,
+takže název a poznámky bloku uvidíte ve svém jazyce, pokud je autor doplnil. Opravy překladů od rodilých mluvčích jsou velmi vítané.
 
 ## Barevná témata
 

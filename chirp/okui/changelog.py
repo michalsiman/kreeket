@@ -50,9 +50,13 @@ ENTRIES: list[tuple[str, list[str]]] = [
         "vodorovné posuvníky a šířka levého menu.",
         "Jádro CHIRP sloučeno s upstreamem (15. 12. 2026) – obrazy .img "
         "zůstávají plně kompatibilní v obou směrech.",
-        "Překlady do 10 jazyků (čeština, slovenština, angličtina, němčina, "
-        "polština, francouzština, chorvatština, srbština, černohorština, "
-        "ukrajinština).",
+        "Překlady do 18 jazyků: k češtině, slovenštině, angličtině, "
+        "němčině, polštině, francouzštině, chorvatštině, srbštině, "
+        "černohorštině a ukrajinštině přibyla italština, španělština, "
+        "brazilská portugalština, ruština, nizozemština, švédština, norština "
+        "a hindština. Program se spustí v jazyce systému.",
+        "Dlouhé překlady nerozbijí lištu: pole filtru se přizpůsobí textu, "
+        "nápověda se zkrátí „…“ (celá v bublině).",
     ]),
     ("0.1.0-dev", [
         "Nativní rozhraní Qt (PySide6) – rychlá tabulka pamětí i pro tisíce "

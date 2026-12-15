@@ -1517,6 +1517,35 @@ def install_wheel_guard(app) -> None:
     app._kreeket_wheel_guard = guard
 
 
+class ElidedLabel(QLabel):
+    """Jednořádkový popisek, který se při nedostatku místa zkrátí „…“
+    (celý text je v bublině) – dlouhé překlady pak nerozbijí lištu."""
+
+    def __init__(self, text: str = "", parent=None):
+        super().__init__(text, parent)
+        self.setToolTip(text)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred,
+                           QSizePolicy.Policy.Preferred)
+
+    def setText(self, text):
+        super().setText(text)
+        self.setToolTip(text)
+
+    def minimumSizeHint(self):
+        return QSize(40, super().minimumSizeHint().height())
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        r = self.contentsRect()
+        txt = self.fontMetrics().elidedText(self.text(),
+                                            Qt.TextElideMode.ElideRight,
+                                            r.width())
+        self.style().drawItemText(
+            painter, r, int(self.alignment()) | int(Qt.AlignmentFlag.AlignVCenter),
+            self.palette(), self.isEnabled(), txt,
+            self.foregroundRole())
+
+
 class FramedDialog(QDialog):
     """Dialog s vlastní horní lištou ve stylu hlavního okna.
 
@@ -2441,7 +2470,10 @@ class ChirpOKWindow(QMainWindow):
         self.ch_filter.setClearButtonEnabled(True)
         self.ch_filter.textChanged.connect(
             lambda s: self.model.set_filter(s) if self.model else None)
-        self.ch_filter.setMaximumWidth(320)
+        need = (self.ch_filter.fontMetrics().horizontalAdvance(
+            t("ch.filter_hint")) + 48)
+        self.ch_filter.setMinimumWidth(min(max(190, need), 360))
+        self.ch_filter.setMaximumWidth(min(max(320, need), 420))
         top.addWidget(self.ch_filter, 1)
         self.hide_empty_cb = QCheckBox(t("ch.hide_empty"))
         self.hide_empty_cb.setChecked(not self._show_empty)
@@ -2453,7 +2485,8 @@ class ChirpOKWindow(QMainWindow):
         self.show_extra_cb.toggled.connect(self._on_toggle_extra)
         top.addWidget(self.show_extra_cb)
         top.addStretch(1)
-        hint = QLabel(t("ed.hint_qt"))
+        hint = ElidedLabel(t("ed.hint_qt"))
+        hint.setAlignment(Qt.AlignmentFlag.AlignRight)
         hint.setObjectName("faint")
         top.addWidget(hint)
         lay.addLayout(top)
@@ -3793,8 +3826,11 @@ class ChirpOKWindow(QMainWindow):
         self.scratch_filter = QLineEdit()
         self.scratch_filter.setPlaceholderText(t("temp.filter_hint"))
         self.scratch_filter.setClearButtonEnabled(True)
-        self.scratch_filter.setMinimumWidth(340)
-        self.scratch_filter.setMaximumWidth(380)
+        # šířka podle zástupného textu (překlady jsou různě dlouhé)
+        need = (self.scratch_filter.fontMetrics().horizontalAdvance(
+            t("temp.filter_hint")) + 48)
+        self.scratch_filter.setMinimumWidth(min(max(340, need), 520))
+        self.scratch_filter.setMaximumWidth(min(max(380, need), 520))
         self.scratch_filter.setText(self._scratch_filter_text)
         self.scratch_filter.textChanged.connect(self._on_scratch_filter)
         load.addWidget(self.scratch_filter, 1)
@@ -3850,7 +3886,8 @@ class ChirpOKWindow(QMainWindow):
         tb.addWidget(self._btn(t("ed.delete"), self._scratch_delete))
         tb.addWidget(self._btn(t("temp.clear"), self._scratch_clear))
         tb.addStretch(1)
-        hint = QLabel(t("ed.hint_qt"))
+        hint = ElidedLabel(t("ed.hint_qt"))
+        hint.setAlignment(Qt.AlignmentFlag.AlignRight)
         hint.setObjectName("faint")
         tb.addWidget(hint)
         lay.addLayout(tb)

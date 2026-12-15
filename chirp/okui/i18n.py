@@ -219,12 +219,12 @@ STRINGS: dict[str, dict[str, str]] = {
     "temp.intro": {
         "cs": "Připravte si seznam (načtěte, upravte, přeuspořádejte) a pak "
               "ho vložte do hlavního seznamu od zvolené pozice. Vkládat lze "
-              "i pravým klikem na řádek v Kanálech.",
+              "i pravým klikem na řádek v Pamětech.",
         "sk": "Pripravte si zoznam (načítajte, upravte, preusporiadajte) a "
               "potom ho vložte do hlavného zoznamu od zvolenej pozície.",
         "en": "Build a list (load, edit, reorder) and insert it into the main "
               "list at a chosen position. You can also insert via right-click "
-              "on a row in Channels."},
+              "on a row in Memories."},
     "temp.load_menu": {"cs": "Načíst blok", "sk": "Načítať blok",
                        "en": "Load block"},
     "temp.clear": {"cs": "Vymazat celý seznam", "sk": "Vymazať celý zoznam",
@@ -311,9 +311,9 @@ STRINGS: dict[str, dict[str, str]] = {
                          "en": "Pick a valid position from the list."},
     "temp.insert_btn": {"cs": "Vložit", "sk": "Vložiť", "en": "Insert"},
     "temp.need_main": {
-        "cs": "Nejdřív otevřete obraz nebo vytvořte nový seznam (Kanály).",
-        "sk": "Najprv otvorte obraz alebo vytvorte nový zoznam (Kanály).",
-        "en": "First open an image or create a new list (Channels)."},
+        "cs": "Nejdřív otevřete obraz nebo vytvořte nový seznam (Paměti).",
+        "sk": "Najprv otvorte obraz alebo vytvorte nový zoznam (Pamäte).",
+        "en": "First open an image or create a new list (Memories)."},
     "temp.inserted": {
         "cs": "Vloženo {n} kanálů od pozice {pos} a uloženo.",
         "sk": "Vložených {n} kanálov od pozície {pos} a uložené.",
@@ -1177,22 +1177,46 @@ _current = {"lang": DEFAULT_LANG, "pref": "auto"}
 
 
 def detect_system_lang() -> str:
-    """Odhadne jazyk podle systémového nastavení (cs/sk, jinak en)."""
-    loc = ""
+    """Odhadne jazyk podle systémového nastavení; nepodporovaný → en."""
+    locs = []
     try:
         import locale
-        loc = (locale.getlocale()[0] or "")
+        locs.append(locale.getlocale()[0] or "")
     except Exception:
-        loc = ""
-    if not loc:
-        loc = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES")
-               or os.environ.get("LANG") or "")
-    loc = loc.lower()
-    if loc.startswith("cs") or "czech" in loc:
-        return "cs"
-    if loc.startswith("sk") or "slovak" in loc:
-        return "sk"
+        pass
+    for var in ("LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"):
+        locs.append(os.environ.get(var) or "")
+    for loc in locs:
+        code = _lang_from_locale(loc)
+        if code:
+            return code
     return "en"
+
+
+# jména locale na Windows (např. "Czech_Czechia") → kód jazyka
+_LOCALE_NAMES = {
+    "czech": "cs", "slovak": "sk", "english": "en", "german": "de",
+    "polish": "pl", "french": "fr", "croatian": "hr", "serbian": "sr",
+    "montenegrin": "me", "ukrainian": "uk", "italian": "it",
+    "spanish": "es", "portuguese": "pt", "russian": "ru", "dutch": "nl",
+    "swedish": "sv", "norwegian": "nb", "hindi": "hi",
+}
+# varianty kódů → kód, který máme
+_LOCALE_ALIASES = {"cnr": "me", "no": "nb", "nn": "nb", "c": "", "posix": ""}
+
+
+def _lang_from_locale(loc: str) -> str:
+    loc = (loc or "").strip().lower()
+    if not loc:
+        return ""
+    for name, code in _LOCALE_NAMES.items():
+        if loc.startswith(name):
+            return code if code in LANGS else ""
+    base = loc.split(":")[0].replace("-", "_").split(".")[0].split("_")[0]
+    base = _LOCALE_ALIASES.get(base, base)
+    if base == "sr" and ("_me" in loc or "-me" in loc):
+        base = "me"
+    return base if base in LANGS else ""
 
 
 def _config_path() -> str | None:

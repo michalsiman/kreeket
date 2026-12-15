@@ -8,7 +8,7 @@
 
 A native Qt (PySide6) GUI fork of [CHIRP](https://chirpmyradio.com) — 580+
 radios, Bluetooth&nbsp;LE for the Quansheng UV-K10 Pro, community channel
-blocks from GitHub and an interface in **10 languages**.
+blocks from GitHub and an interface in **18 languages**.
 
 **English** · [Čeština](README.cs.md)
 
@@ -27,7 +27,7 @@ blocks from GitHub and an interface in **10 languages**.
 <img alt="Windows" src="https://img.shields.io/badge/Windows-0078D6?logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDBoMTEuNHYxMS40SDB6TTEyLjYgMEgyNHYxMS40SDEyLjZ6TTAgMTIuNmgxMS40VjI0SDB6TTEyLjYgMTIuNkgyNFYyNEgxMi42eiIvPjwvc3ZnPg%3D%3D">
 <img alt="macOS" src="https://img.shields.io/badge/macOS-6E6E73?logo=apple&logoColor=white">
 <img alt="Radios" src="https://img.shields.io/badge/radios-580%2B-orange">
-<img alt="Languages" src="https://img.shields.io/badge/languages-10-brightgreen">
+<img alt="Languages" src="https://img.shields.io/badge/languages-18-brightgreen">
 </p>
 
 </div>
@@ -45,9 +45,10 @@ blocks from GitHub and an interface in **10 languages**.
 
 ## Highlights
 
-- 🌍 **10 languages** — Czech, Slovak, English, German, Polish, French,
-  Croatian, Serbian, Montenegrin and Ukrainian. The app starts in your system
-  language and can be switched any time in *Settings*.
+- 🌍 **18 languages** — Czech, Slovak, English, German, Polish, French,
+  Croatian, Serbian, Montenegrin, Ukrainian, Italian, Spanish, Brazilian
+  Portuguese, Russian, Dutch, Swedish, Norwegian and Hindi. The app starts in
+  your system language and can be switched any time in *Settings*.
 - 🧩 **Channel blocks anyone can create** — PMR446, CB, amateur simplex grids,
   marine VHF, airports, shared channels, repeaters… one JSON file per block in
   the public [kreeket-blocks](https://github.com/michalsiman/kreeket-blocks)
@@ -185,15 +186,16 @@ full format and rules are in the
 ## Your language
 
 <div align="center">
-<img src="docs/screenshots/languages.png" alt="KREEKET in Czech, German, Ukrainian and French" width="860">
-<br><sub>The same screen in Czech, German, Ukrainian and French</sub>
+<img src="docs/screenshots/languages.png" alt="KREEKET in Czech, German, French, Russian, Portuguese and Hindi" width="860">
+<br><sub>The same screen in Czech, German, French, Russian, Brazilian Portuguese and Hindi</sub>
 </div>
 
 The whole interface — menus, messages, help texts and the most common
-radio-setting labels — is translated into **10 languages**: Czech, Slovak, English,
-German, Polish, French, Croatian, Serbian, Montenegrin and Ukrainian. Blocks
-carry their own translations, so a block shows its name and notes in your
-language when the author provided them. Improvements from native speakers are
+radio-setting labels — is translated into **18 languages**: Czech, Slovak, English,
+German, Polish, French, Croatian, Serbian, Montenegrin, Ukrainian, Italian,
+Spanish, Brazilian Portuguese, Russian, Dutch, Swedish, Norwegian and Hindi.
+Blocks carry their own translations, so a block shows its name and notes in
+your language when the author provided them. Improvements from native speakers are
 very welcome.
 
 ## Themes

@@ -2500,3 +2500,16 @@ TABLES = {
     "me": ME,
     "uk": UK,
 }
+
+# jazyky v samostatných modulech chirp/okui/locales/<kód>.py
+import importlib as _importlib
+
+from chirp.okui import locales as _locales
+
+for _code in _locales.CODES:
+    try:
+        _mod = _importlib.import_module(f"chirp.okui.locales.{_code}")
+    except Exception:       # chybějící/vadný jazyk nesmí shodit ostatní
+        continue
+    LANG_NAMES[_code] = _mod.NAME
+    TABLES[_code] = _mod.STRINGS

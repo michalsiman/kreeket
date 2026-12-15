@@ -34,7 +34,11 @@ def test_base_languages_complete():
         assert not missing, f"{lang} chybí: {missing[:5]}"
 
 
-@pytest.mark.parametrize("lang", ["de", "pl", "fr", "hr", "sr", "me", "uk"])
+EXTRA_LANGS = ["de", "pl", "fr", "hr", "sr", "me", "uk",
+               "it", "es", "pt", "ru", "nl", "sv", "nb", "hi"]
+
+
+@pytest.mark.parametrize("lang", EXTRA_LANGS)
 def test_extra_languages_placeholders(lang):
     """Přidané jazyky: placeholdery i počet \\n musí sedět s angličtinou."""
     assert lang in i18n.LANGS
@@ -45,6 +49,27 @@ def test_extra_languages_placeholders(lang):
         tr = entry[lang]
         assert set(PLACEHOLDER.findall(en)) == set(PLACEHOLDER.findall(tr)), k
         assert en.count("\n") == tr.count("\n"), k
+
+
+@pytest.mark.parametrize("lang", ["it", "es", "pt", "ru", "nl", "sv", "nb",
+                                  "hi"])
+def test_locale_modules_complete(lang):
+    """Jazyky v chirp/okui/locales mají všechny klíče a nic navíc."""
+    import importlib
+    mod = importlib.import_module(f"chirp.okui.locales.{lang}")
+    keys = {k for k, v in i18n.STRINGS.items() if v.get("en")}
+    assert set(mod.STRINGS) == keys
+    assert all(isinstance(v, str) and v.strip() for v in mod.STRINGS.values())
+
+
+@pytest.mark.parametrize("loc,code", [
+    ("cs_CZ.UTF-8", "cs"), ("Czech_Czechia", "cs"), ("de_AT", "de"),
+    ("sr_ME.UTF-8", "me"), ("cnr_ME", "me"), ("sr_RS", "sr"),
+    ("pt_BR.UTF-8", "pt"), ("nb_NO", "nb"), ("no_NO", "nb"), ("nn_NO", "nb"),
+    ("hi_IN", "hi"), ("Russian_Russia", "ru"), ("it_IT:en", "it"),
+    ("C.UTF-8", ""), ("ja_JP", ""), ("", "")])
+def test_lang_from_locale(loc, code):
+    assert i18n._lang_from_locale(loc) == code
 
 
 def test_t_fallback_to_english():

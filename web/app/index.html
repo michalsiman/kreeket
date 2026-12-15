@@ -27,7 +27,7 @@
       <div><div class="brand">KREEKET</div><div class="sub" data-t="app.subtitle"></div></div>
     </div>
     <nav>
-      <button data-page="mem" class="nav"><span class="ico">▤</span><span data-t="nav.channels"></span></button>
+      <button data-page="mem" class="nav"><span class="ico">▤</span><span data-t="nav.channels"></span><span id="mem-nav-n" class="nav-n"></span></button>
       <button data-page="scr" class="nav"><span class="ico">☰</span><span data-t="nav.temp"></span><span id="scr-nav-n" class="nav-n"></span></button>
       <button data-page="radio" class="nav"><span class="ico">⚙</span><span data-t="nav.radio_cfg"></span></button>
       <button data-page="blocks" class="nav"><span class="ico">▦</span><span data-t="blk.title"></span></button>
@@ -78,7 +78,7 @@
         <div class="table-wrap" id="mem-wrap">
           <table id="mem-table">
             <thead><tr>
-              <th class="num" data-t="ch.col.num"></th><th data-t="ch.col.name"></th>
+              <th class="num"><input type="checkbox" class="chk-all"> <span data-t="ch.col.num"></span></th><th data-t="ch.col.name"></th>
               <th class="num" data-t="ch.col.rx"></th><th data-t="ch.col.duptx"></th>
               <th class="num" data-t="ch.col.offset"></th><th data-t="ch.col.mode"></th>
               <th data-t="ch.col.tone"></th><th data-t="blk.col.power"></th>
@@ -116,7 +116,7 @@
       <div class="table-wrap" id="scr-wrap">
         <table id="scr-table">
           <thead><tr>
-            <th class="num" data-t="ch.col.num"></th><th data-t="ch.col.name"></th>
+            <th class="num"><input type="checkbox" class="chk-all"> <span data-t="ch.col.num"></span></th><th data-t="ch.col.name"></th>
             <th class="num" data-t="ch.col.rx"></th><th data-t="ch.col.duptx"></th>
             <th class="num" data-t="ch.col.offset"></th><th data-t="ch.col.mode"></th>
             <th data-t="ch.col.tone"></th><th data-t="blk.col.power"></th>

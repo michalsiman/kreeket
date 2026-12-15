@@ -154,6 +154,15 @@ def _extra_cols(chans) -> list:
     return []
 
 
+def extra_cols() -> str:
+    """Rozšířené sloupce znovu – prázdný obraz je nemá, dokud se neuloží
+    první kanál (metadata se berou z obsazeného kanálu, jako na desktopu)."""
+    radio = STATE["radio"]
+    if radio is None:
+        return "[]"
+    return _j(_extra_cols(backend.read_channels(radio)[0]))
+
+
 def _info() -> str:
     radio = STATE["radio"]
     if radio is None:

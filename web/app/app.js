@@ -289,7 +289,6 @@ function setInfo(res, msg) {
   grids.mem.anchor = null;
   state.scrFeatures = null;       // volby editoru dočasného seznamu podle obrazu
   state.rcfgPending = false;      // nastavení se vztahovalo k předchozímu obrazu
-  $("#l-show-extra").hidden = !res.features.extra_cols.length;
   $("#mem-empty").hidden = true;
   $("#mem-main").hidden = false;
   renderTable();
@@ -299,7 +298,7 @@ function setInfo(res, msg) {
 }
 async function openFile(file) {
   if (!file) return;
-  if (state.dirty && !confirm(T("close.text"))) return;
+  if (!(await confirmLeave())) return;
   const data = new Uint8Array(await file.arrayBuffer());
   let res;
   try { res = call("open_image", file.name, data); } catch (e) { res = { ok: false, error: String(e) }; }
@@ -343,7 +342,21 @@ function dupText(c) {
   if (c.duplex === "off") return "TX off";
   return c.duplex || "";
 }
+// rozšířené sloupce: prázdný obraz je nemá, objeví se s prvním uloženým kanálem
+function syncExtraCols() {
+  const f = state.info.features;
+  if (!f.extra_cols.length && state.info.channels.some((c) => c.extra && c.extra.length)) {
+    f.extra_cols = JSON.parse(state.kw.extra_cols());
+  }
+  $("#l-show-extra").hidden = !f.extra_cols.length;
+}
+function renderMemCount() {
+  const n = state.info ? state.info.channels.filter((c) => !c.empty).length : 0;
+  $("#mem-nav-n").textContent = state.info ? String(n) : "";
+}
 function renderTable() {
+  syncExtraCols();
+  renderMemCount();
   const tb = $("#mem-table tbody");
   const q = fold($("#mem-filter").value.trim()).replace(/(\d),(\d)/g, "$1.$2");
   const hide = $("#hide-empty").checked || q.length > 0;
@@ -373,12 +386,14 @@ function renderTable() {
   renderTitle();
   renderSel(grids.mem);
 }
+// zaškrtávací pole v 1. sloupci = výběr řádků (jako na desktopu)
+function rowChk(selected) { return `<input type="checkbox" class="rc" tabindex="-1"${selected ? " checked" : ""}>`; }
 function chanRow(c, selected, nx, note, extra) {
   const sc = selected ? " sel" : "";
   if (c.empty) {
-    return `<tr class="empty-row${sc}" data-n="${c.number}"><td class="n">${c.number}</td><td colspan="${8 + nx}">—</td></tr>`;
+    return `<tr class="empty-row${sc}" data-n="${c.number}"><td class="n">${rowChk(selected)}${c.number}</td><td colspan="${8 + nx}">—</td></tr>`;
   }
-  return `<tr class="${sc.trim()}" data-n="${c.number}"><td class="n">${c.number}</td><td>${esc(c.name)}</td>`
+  return `<tr class="${sc.trim()}" data-n="${c.number}"><td class="n">${rowChk(selected)}${c.number}</td><td>${esc(c.name)}</td>`
     + `<td class="freq">${mhz(c.freq)}</td><td>${esc(dupText(c))}</td>`
     + `<td class="freq">${c.duplex && c.duplex !== "split" && c.duplex !== "off" ? mhz(c.offset) : ""}</td>`
     + `<td>${esc(c.mode)}</td><td>${esc(toneText(c))}</td><td>${esc(c.power)}</td>`
@@ -392,7 +407,16 @@ function showExtra() {
 // ---------- výběr řádků a kontextové menu (jako na desktopu) ----------
 function visibleNums(g) { return $$(`${g.table} tbody tr`).map((tr) => parseInt(tr.dataset.n, 10)); }
 function renderSel(g) {
-  $$(`${g.table} tbody tr`).forEach((tr) => tr.classList.toggle("sel", g.sel.has(parseInt(tr.dataset.n, 10))));
+  let shown = 0, on = 0;
+  $$(`${g.table} tbody tr`).forEach((tr) => {
+    const s = g.sel.has(parseInt(tr.dataset.n, 10));
+    tr.classList.toggle("sel", s);
+    const cb = tr.querySelector("input.rc");
+    if (cb) cb.checked = s;
+    shown++; if (s) on++;
+  });
+  const all = $(`${g.table} thead input.chk-all`);
+  if (all) { all.checked = shown > 0 && on === shown; all.indeterminate = on > 0 && on < shown; }
   const n = g.sel.size;
   $(g.info).textContent = n ? T("ed.selected", { n }) : T("web.hint_rows");
   if (g === grids.scr) renderScrInsert();
@@ -490,6 +514,18 @@ function openCtx(g, x, y, clicked) {
 }
 
 // ---------- obecný dialog s volbou (náhrada QMessageBox) ----------
+// neuložené změny před zavřením obrazu: Uložit / Zahodit / Zrušit (jako desktop)
+// – dřív tu byl confirm(), jehož OK změny naopak zahodilo
+async function confirmLeave() {
+  if (!state.dirty || !state.info) return true;
+  const r = await ask(T("close.title"), T("close.text"), [
+    { id: null, label: T("edit.cancel") },
+    { id: "discard", label: T("close.discard"), cls: "danger" },
+    { id: "save", label: T("close.save"), cls: "primary" },
+  ]);
+  if (r === "save") { saveImage(); return !state.dirty; }
+  return r === "discard";
+}
 function ask(title, text, buttons) {
   // buttons: [{id, label, cls}] – vrací id zvoleného, null = zrušeno (Esc)
   return new Promise((resolve) => {
@@ -829,8 +865,8 @@ function renderModels() {
   $("#model-list").innerHTML = list.slice(0, 600).map((m) =>
     `<button data-ident="${esc(m.ident)}" title="${esc(m.label)}">${esc(m.label)}</button>`).join("");
 }
-function newImage(ident) {
-  if (state.dirty && !confirm(T("close.text"))) return;
+async function newImage(ident) {
+  if (!(await confirmLeave())) return;
   const m = state.models.find((x) => x.ident === ident);
   let res;
   try { res = call("new_image", ident); } catch (e) { res = { ok: false, error: String(e) }; }
@@ -843,8 +879,8 @@ function newImage(ident) {
   }
 }
 
-function newCsvList() {
-  if (state.dirty && !confirm(T("close.text"))) return;
+async function newCsvList() {
+  if (!(await confirmLeave())) return;
   const res = call("new_list");
   if (setInfo(res)) {
     $("#hide-empty").checked = false;
@@ -1131,7 +1167,7 @@ function wire() {
   $("#rw-model").addEventListener("dblclick", () => runRw());
   $("#mem-filter").addEventListener("input", renderTable);
   $("#hide-empty").addEventListener("change", renderTable);
-  $("#show-extra").checked = localStorage.getItem("kreeket.extra") === "1";
+  $("#show-extra").checked = localStorage.getItem("kreeket.extra") !== "0";
   $("#show-extra").addEventListener("change", (e) => {
     localStorage.setItem("kreeket.extra", e.target.checked ? "1" : "0");
     renderTable();
@@ -1143,9 +1179,18 @@ function wire() {
     const target = key === "scr" ? "scr" : "mem";
     tbody.addEventListener("click", (e) => {
       const tr = e.target.closest("tr");
-      if (tr) selectRow(g, parseInt(tr.dataset.n, 10), e);
+      if (!tr) return;
+      // zaškrtávací pole přidává/ubírá jako Ctrl+klik (Shift = rozsah)
+      const box = e.target.matches("input.rc");
+      selectRow(g, parseInt(tr.dataset.n, 10), box ? { ctrlKey: true, shiftKey: e.shiftKey } : e);
+    });
+    $(`${g.table} thead input.chk-all`).addEventListener("change", (e) => {
+      g.sel = e.target.checked ? new Set(visibleNums(g)) : new Set();
+      g.anchor = null;
+      renderSel(g);
     });
     tbody.addEventListener("dblclick", (e) => {
+      if (e.target.matches("input.rc")) return;
       const tr = e.target.closest("tr");
       if (tr) openEditor(parseInt(tr.dataset.n, 10), target);
     });
@@ -1177,7 +1222,7 @@ function wire() {
     const g = state.page === "mem" && state.info ? grids.mem : state.page === "scr" ? grids.scr : null;
     if (!g) return;
     const tgt = e.target;
-    if (tgt && tgt.closest && tgt.closest("input, select, textarea, button")) return;
+    if (tgt && tgt.closest && tgt.closest("input:not(.rc):not(.chk-all), select, textarea, button")) return;
     const isScr = g === grids.scr;
     const k = e.key;
     if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "a") {

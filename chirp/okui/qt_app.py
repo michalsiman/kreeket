@@ -24,7 +24,7 @@ LOG = logging.getLogger(__name__)
 
 from PySide6.QtCore import (Qt, QAbstractTableModel, QModelIndex, QObject,
                             QRunnable, QThreadPool, Signal, QItemSelectionModel,
-                            QSize, QPointF, QRectF, QTimer, QUrl)
+                            QSize, QPointF, QRectF, QTimer, QUrl, QEvent)
 from PySide6.QtGui import (QAction, QBrush, QColor, QFont, QIcon, QPixmap,
                            QPainter, QPen, QPolygonF, QKeySequence,
                            QDesktopServices)
@@ -37,7 +37,8 @@ from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
                                QGridLayout, QScrollArea, QSpinBox, QMessageBox,
                                QDialog, QFormLayout, QDialogButtonBox,
                                QCompleter, QProgressBar, QPlainTextEdit,
-                               QDoubleSpinBox)
+                               QDoubleSpinBox, QAbstractSpinBox,
+                               QAbstractScrollArea)
 
 from chirp.okui import (APP_NAME, APP_VERSION, backend, blocks, updater,
                         i18n)
@@ -655,6 +656,7 @@ def qss() -> str:
     QFrame#topbar {{ background: {T.HEADER};
                      border-bottom: 1px solid {T.LINE}; }}
     QFrame#titlebar {{ border-bottom: 1px solid {T.LINE}; }}
+    QDialog#framed {{ border: 1px solid {T.LINE}; }}
 
     QListWidget#nav {{ background: {T.PANEL}; border: none; outline: 0; }}
     QListWidget#nav::item {{ padding: 10px 12px; color: {T.DIM};
@@ -1474,15 +1476,123 @@ class ComboDelegate(QStyledItemDelegate):
 
 # ======================= editační dialog kanálu =======================
 
-class ChannelEditDialog(QDialog):
+class WheelGuard(QObject):
+    """Kolečko myši nemění hodnoty rozbalovacích seznamů ani číselných polí.
+
+    Při rolování stránkou (např. Nastavení rádia) se jinak snadno omylem
+    přepíše hodnota, nad kterou kurzor zrovna projíždí. Událost se místo toho
+    předá nejbližší rolovací oblasti, takže stránka dál plynule roluje.
+    Instaluje se jednou na celou aplikaci (platí ve všech oknech i dialozích).
+    """
+
+    def eventFilter(self, obj, ev):
+        if (ev.type() == QEvent.Wheel
+                and isinstance(obj, (QComboBox, QAbstractSpinBox))):
+            area = obj.parentWidget()
+            while area is not None and not isinstance(area,
+                                                      QAbstractScrollArea):
+                area = area.parentWidget()
+            if area is not None:
+                horiz = abs(ev.angleDelta().x()) > abs(ev.angleDelta().y())
+                bar = (area.horizontalScrollBar() if horiz
+                       else area.verticalScrollBar())
+                if bar is not None and bar.isVisible():
+                    QApplication.sendEvent(bar, ev)
+            return True                       # hodnotu prvku neměnit
+        return False
+
+
+def install_wheel_guard(app) -> None:
+    """Nainstaluje WheelGuard na aplikaci (idempotentní)."""
+    if app is None or getattr(app, "_kreeket_wheel_guard", None) is not None:
+        return
+    guard = WheelGuard(app)
+    app.installEventFilter(guard)
+    app._kreeket_wheel_guard = guard
+
+
+class FramedDialog(QDialog):
+    """Dialog s vlastní horní lištou ve stylu hlavního okna.
+
+    Nativní titulek dialogu kreslí správce oken systému, a ten má jinou barvu
+    než bezrámové hlavní okno – proto i dialogy jsou bezrámové s naší lištou.
+    Obsah patří do ``self.body`` (např. ``QVBoxLayout(dlg.body)``)."""
+
+    def __init__(self, parent=None, title="", resizable=True):
+        super().__init__(parent)
+        self.setWindowFlag(Qt.FramelessWindowHint, True)
+        self.setObjectName("framed")
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(1, 1, 1, 1)     # místo pro rámeček (QSS)
+        outer.setSpacing(0)
+        bar = TitleBar(self)
+        bar.setObjectName("topbar")
+        bar.setFixedHeight(38)
+        bl = QHBoxLayout(bar)
+        bl.setContentsMargins(12, 0, 6, 0)
+        bl.setSpacing(8)
+        icon_path = os.path.join(os.path.dirname(__file__), "assets",
+                                 "icon_128.png")
+        if os.path.exists(icon_path):
+            logo = QLabel()
+            logo.setPixmap(QPixmap(icon_path).scaled(
+                16, 16, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            bl.addWidget(logo)
+        self._title_lbl = QLabel(title)
+        self._title_lbl.setObjectName("mark")
+        bl.addWidget(self._title_lbl)
+        bl.addStretch(1)
+        self._resizable = resizable
+        if resizable:
+            mx = QToolButton()
+            mx.setText("☐")
+            mx.setObjectName("winctrl")
+            mx.clicked.connect(lambda: self._toggle_max())
+            bl.addWidget(mx)
+        close = QToolButton()
+        close.setText("✕")
+        close.setObjectName("winclose")
+        close.clicked.connect(lambda: self.reject())
+        bl.addWidget(close)
+        outer.addWidget(bar)
+        self.body = QWidget()
+        outer.addWidget(self.body, 1)
+        self._grip = None
+        if resizable:
+            self._grip = SizeGrip(self)
+            self._grip.raise_()
+        if title:
+            super().setWindowTitle(title)
+
+    def setWindowTitle(self, title):
+        super().setWindowTitle(title)
+        self._title_lbl.setText(title)
+
+    def _toggle_max(self):
+        if not self._resizable:
+            return
+        if self.isMaximized():
+            self.showNormal()
+        else:
+            self.showMaximized()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if self._grip is not None:
+            self._grip.move(self.width() - self._grip.width() - 2,
+                            self.height() - self._grip.height() - 2)
+            self._grip.raise_()
+
+
+class ChannelEditDialog(FramedDialog):
     """Kompletní úprava jednoho kanálu ve formuláři (všechna pole)."""
 
     def __init__(self, parent, app, channel):
-        super().__init__(parent)
+        super().__init__(parent, resizable=False)
         self.app = app
         self.setWindowTitle(t("edit.title", n=channel.number))
         self.setMinimumWidth(360)
-        form = QFormLayout(self)
+        form = QFormLayout(self.body)
 
         modes = list(getattr(app.features, "valid_modes", None)
                      or ["FM", "NFM", "AM"])
@@ -1762,6 +1872,8 @@ class ChirpOKWindow(QMainWindow):
 
         i18n.load_saved_lang()
         T.load_saved(self._system_color_scheme())
+        # kolečko myši nemění rozbalovací seznamy/číselná pole (celý program)
+        install_wheel_guard(QApplication.instance())
 
         # bezrámové okno -> vlastní tmavá lišta (nativní titulek bývá světlý)
         self.setWindowFlag(Qt.FramelessWindowHint, True)
@@ -2874,9 +2986,8 @@ class ChirpOKWindow(QMainWindow):
             self.notify(t("conn.ble_none"))
             return
         from chirp.okui import ble
-        dlg = QDialog(self)
-        dlg.setWindowTitle(t("conn.ble_title"))
-        lay = QVBoxLayout(dlg)
+        dlg = FramedDialog(self, t("conn.ble_title"))
+        lay = QVBoxLayout(dlg.body)
         lay.setSpacing(10)
         info = QLabel(t("conn.ble_found", n=len(devs)))
         info.setObjectName("dim")
@@ -3074,9 +3185,8 @@ class ChirpOKWindow(QMainWindow):
 
     def _ble_show_result(self, text):
         self.notify(t("conn.ble_done"))
-        dlg = QDialog(self)
-        dlg.setWindowTitle(t("conn.ble_gatt"))
-        lay = QVBoxLayout(dlg)
+        dlg = FramedDialog(self, t("conn.ble_gatt"))
+        lay = QVBoxLayout(dlg.body)
         info = QLabel(t("conn.ble_gatt_hint"))
         info.setWordWrap(True)
         lay.addWidget(info)
@@ -3840,10 +3950,9 @@ class ChirpOKWindow(QMainWindow):
         self._block_library()
         lang = i18n.get_lang()
         local: list = []                     # bloky načtené ze souboru
-        dlg = QDialog(self)
-        dlg.setWindowTitle(t("blk.title"))
-        dlg.resize(1080, 660)
-        root = QVBoxLayout(dlg)
+        dlg = FramedDialog(self, t("blk.title"))
+        dlg.resize(1080, 700)
+        root = QVBoxLayout(dlg.body)
         root.setSpacing(8)
 
         # --- horní lišta: hledání, země, kategorie, aktualizace ---

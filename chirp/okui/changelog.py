@@ -24,6 +24,13 @@ ENTRIES: list[tuple[str, list[str]]] = [
         "vložení řádku, smazání, vyprázdnění.",
         "Fulltextový filtr pamětí (hledá v názvu i frekvenci) a sloupec "
         "Poznámka.",
+        "Kolečko myši už nemění rozbalovací seznamy ani číselná pole (celý "
+        "program) – při rolování se nastavení omylem nepřepíše, stránka "
+        "roluje dál.",
+        "Dialogy (knihovna bloků, úprava kanálu, BLE) mají stejnou horní "
+        "lištu jako hlavní okno.",
+        "Jádro CHIRP sloučeno s upstreamem (15. 12. 2026) – obrazy .img "
+        "zůstávají plně kompatibilní v obou směrech.",
         "Fulltextový filtr i v Dočasném seznamu – filtruje sám od 3 znaků "
         "(název, RX/TX kmitočet, poznámka; bez ohledu na diakritiku, "
         "desetinná čárka i tečka).",

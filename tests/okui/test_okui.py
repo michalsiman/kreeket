@@ -690,3 +690,65 @@ def test_scratch_fulltext_filter(tmp_path):
     w.scratch_filter.clear()
     assert len(w.scratch_model.visible) == total
     assert str(total) in w.scratch_count.text()
+
+
+def test_wheel_does_not_change_combos():
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    from PySide6.QtCore import QPoint, QPointF, Qt, QEvent
+    from PySide6.QtGui import QWheelEvent
+    from PySide6.QtWidgets import (QApplication, QComboBox, QSpinBox,
+                                   QScrollArea, QWidget, QVBoxLayout)
+    from chirp.okui import qt_app
+    app = QApplication.instance() or QApplication([])
+    qt_app.install_wheel_guard(app)
+    qt_app.install_wheel_guard(app)               # idempotentní
+    area = QScrollArea()
+    inner = QWidget()
+    lay = QVBoxLayout(inner)
+    combo, spin = QComboBox(), QSpinBox()
+    combo.addItems(["a", "b", "c"])
+    spin.setRange(0, 10)
+    lay.addWidget(combo)
+    lay.addWidget(spin)
+    inner.setMinimumHeight(3000)
+    area.setWidget(inner)
+    area.resize(300, 200)
+    area.show()
+    app.processEvents()
+
+    def wheel(w, dy=-120):
+        ev = QWheelEvent(QPointF(5, 5), QPointF(w.mapToGlobal(QPoint(5, 5))),
+                         QPoint(0, 0), QPoint(0, dy), Qt.NoButton,
+                         Qt.NoModifier, Qt.NoScrollPhase, False)
+        QApplication.sendEvent(w, ev)
+
+    before = area.verticalScrollBar().value()
+    wheel(combo)
+    wheel(spin)
+    assert combo.currentIndex() == 0 and spin.value() == 0
+    assert area.verticalScrollBar().value() > before   # stránka roluje dál
+    assert QEvent.Wheel                                 # (import použit)
+    area.close()
+
+
+def test_framed_dialogs_use_app_titlebar(tmp_path, monkeypatch):
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication
+    from chirp.okui import qt_app
+    QApplication.instance() or QApplication([])
+    monkeypatch.setattr(blocks, "_cache_path",
+                        lambda: str(tmp_path / "c.json"))
+    w = qt_app.ChirpOKWindow()
+    w._blk_no_exec = True
+    dlg = w._blocks_dialog()
+    assert isinstance(dlg, qt_app.FramedDialog)
+    assert dlg.windowFlags() & Qt.FramelessWindowHint
+    assert dlg._title_lbl.text() == i18n.t("blk.title")
+    dlg.close()
+    ed = qt_app.ChannelEditDialog(w, w, backend.Channel(number=3,
+                                                         freq=145_500_000))
+    assert ed.windowFlags() & Qt.FramelessWindowHint
+    assert "3" in ed._title_lbl.text()

@@ -24,6 +24,9 @@ ENTRIES: list[tuple[str, list[str]]] = [
         "vložení řádku, smazání, vyprázdnění.",
         "Fulltextový filtr pamětí (hledá v názvu i frekvenci) a sloupec "
         "Poznámka.",
+        "Fulltextový filtr i v Dočasném seznamu – filtruje sám od 3 znaků "
+        "(název, RX/TX kmitočet, poznámka; bez ohledu na diakritiku, "
+        "desetinná čárka i tečka).",
         "Sbalitelné levé menu s ikonami a vlastní tmavá/světlá lišta okna.",
         "Světlý i tmavý motiv, čeština / slovenština / angličtina.",
         "Kontrola jediné instance a automatická kontrola aktualizací.",

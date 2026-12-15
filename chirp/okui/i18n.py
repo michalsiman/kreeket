@@ -1071,6 +1071,13 @@ STRINGS: dict[str, dict[str, str]] = {
     "blk.cat.other": {"cs": "Ostatní",
         "sk": "Ostatné",
         "en": "Other"},
+    # ---- filtr dočasného seznamu ----
+    "temp.filter_hint": {"cs": "Hledat v názvu, frekvenci, poznámce (od 3 znaků)…",
+        "sk": "Hľadať v názve, frekvencii, poznámke (od 3 znakov)…",
+        "en": "Search name, frequency, comment (3+ characters)…"},
+    "temp.count_filtered": {"cs": "Zobrazeno {shown} z {n}",
+        "sk": "Zobrazené {shown} z {n}",
+        "en": "Showing {shown} of {n}"},
 }
 
 

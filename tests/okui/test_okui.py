@@ -653,3 +653,40 @@ def test_blocks_dialog(tmp_path, monkeypatch):
     assert wd["table"].model().rowCount() == 8
     wd["add"]()                                   # přidá do dočasného seznamu
     assert len(w.scratch) == 8 and w.scratch[0].lat is not None
+
+
+def test_scratch_fulltext_filter(tmp_path):
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication
+    from chirp.okui import qt_app
+    QApplication.instance() or QApplication([])
+    w = qt_app.ChirpOKWindow()
+    w.scratch[:] = blocks.to_channels(_fixture_block("airport-lkpr-praha.json"),
+                                      "en")
+    w.scratch.append(backend.Channel(number=0, name="Rpt", freq=145_600_000,
+                                     duplex="-", offset=600_000,
+                                     comment="Převaděč Žižkov"))
+    w._renumber_scratch()
+    w._select_nav(qt_app.NAV_TEMP)
+    m, f = w.scratch_model, w.scratch_filter
+    total = len(w.scratch)
+    f.setText("to")                      # < 3 znaky → nefiltruje
+    assert len(m.visible) == total
+    f.setText("tow")                     # od 3 znaků filtruje hned
+    assert 0 < len(m.visible) < total
+    assert all("tow" in m._haystack(c) for c in m.visible)
+    assert str(len(m.visible)) in w.scratch_count.text()
+    f.setText("134,56")                  # desetinná čárka = tečka
+    assert [c.freq for c in m.visible] == [134_560_000]
+    f.setText("zizkov")                  # poznámka, bez diakritiky
+    assert [c.name for c in m.visible] == ["Rpt"]
+    f.setText("145.000")                 # TX kmitočet (145.6 − 0.6)
+    assert [c.name for c in m.visible] == ["Rpt"]
+    w._select_nav(qt_app.NAV_KANALY)     # filtr přežije přepnutí sekce
+    w._select_nav(qt_app.NAV_TEMP)
+    assert w.scratch_filter.text() == "145.000"
+    assert len(w.scratch_model.visible) == 1
+    w.scratch_filter.clear()
+    assert len(w.scratch_model.visible) == total
+    assert str(total) in w.scratch_count.text()

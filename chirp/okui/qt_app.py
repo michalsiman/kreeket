@@ -164,6 +164,9 @@ CFG_FILE_LOG = "chirpok_file_log"       # zápis logu do souboru (rotace dle vel
 CFG_RB_TOKEN = "chirpok_rb_token"       # RepeaterBook API token (per-user)
 CFG_RB_CONTACT = "chirpok_rb_contact"   # kontaktní e-mail do User-Agent (volí uživatel)
 # poslední použité spojení s rádiem (pamatuje se přes restart)
+# fulltextový filtr dočasného seznamu začne filtrovat od tolika znaků
+SCRATCH_FILTER_MIN = 3
+
 CFG_CONN_IDENT = "chirpok_conn_ident"
 CFG_CONN_LABEL = "chirpok_conn_label"
 CFG_CONN_DEVICE = "chirpok_conn_device"
@@ -854,9 +857,27 @@ class ChannelModel(QAbstractTableModel):
         if q:
             terms = q.split()
             rows = [c for c in rows
-                    if all(term in f"{c.name} {c.freq_mhz} {c.comment}".lower()
-                           for term in terms)]
+                    if all(term in self._haystack(c) for term in terms)]
         return rows
+
+    @staticmethod
+    def _haystack(c) -> str:
+        """Text, ve kterém fulltextový filtr hledá: název, RX i TX kmitočet,
+        poznámka a místo – malými písmeny a bez diakritiky."""
+        parts = [c.name or "", c.freq_mhz, c.comment or "",
+                 getattr(c, "location", "") or ""]
+        if c.freq and c.offset and c.duplex in ("+", "-", "split"):
+            tx = {"+": c.freq + c.offset, "-": c.freq - c.offset,
+                  "split": c.offset}[c.duplex]
+            parts.append(f"{tx / 1_000_000:.5f}")
+        return blockformat.fold(" ".join(parts))
+
+    @staticmethod
+    def normalize_filter(text) -> str:
+        """Dotaz filtru: bez diakritiky, malými písmeny, desetinná čárka
+        u kmitočtu jako tečka (145,5 → 145.5)."""
+        q = blockformat.fold((text or "").strip())
+        return re.sub(r"(?<=\d),(?=\d)", ".", q)
 
     def _sort_key(self, c):
         col = self._sort_col
@@ -889,7 +910,7 @@ class ChannelModel(QAbstractTableModel):
 
     def set_filter(self, text):
         self.beginResetModel()
-        self.filter_text = (text or "").strip().lower()
+        self.filter_text = self.normalize_filter(text)
         self.visible = self._rebuild_visible()
         self.endResetModel()
 
@@ -1710,6 +1731,7 @@ class ChirpOKWindow(QMainWindow):
         self.channels: list[backend.Channel] = []
         self.loaded_path: str | None = None
         self.scratch: list[backend.Channel] = []   # dočasný seznam pamětí
+        self._scratch_filter_text = ""   # text filtru (drží se přes přepnutí)
         self.scratch_model: ChannelModel | None = None
         # zapamatovaný stav seznamů (označení + odrolování) pro přepínání sekcí
         self._view_state: dict[int, dict] = {}
@@ -3623,6 +3645,16 @@ class ChirpOKWindow(QMainWindow):
         import_btn = self._toolbtn(t("temp.import"), self._scratch_import,
                                    _folder_icon(T.TEXT), name="topaction")
         load.addWidget(import_btn)
+        load.addSpacing(12)
+        # fulltextový filtr – filtruje sám od SCRATCH_FILTER_MIN znaků
+        self.scratch_filter = QLineEdit()
+        self.scratch_filter.setPlaceholderText(t("temp.filter_hint"))
+        self.scratch_filter.setClearButtonEnabled(True)
+        self.scratch_filter.setMinimumWidth(240)
+        self.scratch_filter.setMaximumWidth(380)
+        self.scratch_filter.setText(self._scratch_filter_text)
+        self.scratch_filter.textChanged.connect(self._on_scratch_filter)
+        load.addWidget(self.scratch_filter, 1)
         load.addStretch(1)
         self.scratch_count = QLabel("")
         self.scratch_count.setObjectName("dim")
@@ -3681,6 +3713,8 @@ class ChirpOKWindow(QMainWindow):
         lay.addLayout(tb)
 
         self.scratch_model = ChannelModel(self, self.scratch, inplace=True)
+        self.scratch_model.set_filter(
+            self._scratch_filter_query(self._scratch_filter_text))
         self.scratch_table = ChannelView()
         self.scratch_table.setModel(self.scratch_model)
         self._configure_table(self.scratch_table)
@@ -3693,8 +3727,35 @@ class ChirpOKWindow(QMainWindow):
 
     def _scratch_update_count(self):
         if hasattr(self, "scratch_count"):
-            self.scratch_count.setText(t("temp.count", n=len(self.scratch)))
+            m = self.scratch_model
+            try:
+                if m is not None and m.filter_text:
+                    self.scratch_count.setText(t(
+                        "temp.count_filtered", shown=len(m.visible),
+                        n=len(self.scratch)))
+                else:
+                    self.scratch_count.setText(
+                        t("temp.count", n=len(self.scratch)))
+            except RuntimeError:          # widget sekce už zrušen
+                pass
         self._update_nav_counts()
+
+    @staticmethod
+    def _scratch_filter_query(text) -> str:
+        """Kratší dotaz než SCRATCH_FILTER_MIN znaků nefiltruje (u 1–2
+        písmen by seznam zbytečně „blikal")."""
+        text = (text or "").strip()
+        return text if len(text) >= SCRATCH_FILTER_MIN else ""
+
+    def _on_scratch_filter(self, text):
+        self._scratch_filter_text = text
+        q = self._scratch_filter_query(text)
+        m = self.scratch_model
+        if m is None:
+            return
+        if m.normalize_filter(q) != m.filter_text:
+            m.set_filter(q)
+            self._scratch_update_count()
 
     def _scratch_refresh(self, keep=None):
         self._renumber_scratch()

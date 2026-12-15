@@ -345,6 +345,9 @@ DE = {
     "blk.cat.railway": "Eisenbahn",
     "blk.cat.broadcast": "Rundfunk",
     "blk.cat.other": "Sonstiges",
+    # filtr dočasného seznamu
+    "temp.filter_hint": "Name, Frequenz, Kommentar durchsuchen (ab 3 Zeichen)…",
+    "temp.count_filtered": "{shown} von {n} angezeigt",
 }
 
 # ====================== Polski (pl) ======================
@@ -666,6 +669,9 @@ PL = {
     "blk.cat.railway": "Kolej",
     "blk.cat.broadcast": "Radiofonia",
     "blk.cat.other": "Inne",
+    # filtr dočasného seznamu
+    "temp.filter_hint": "Szukaj w nazwie, częstotliwości, uwagach (od 3 znaków)…",
+    "temp.count_filtered": "Wyświetlono {shown} z {n}",
 }
 
 # ====================== Français (fr) ======================
@@ -987,6 +993,9 @@ FR = {
     "blk.cat.railway": "Chemin de fer",
     "blk.cat.broadcast": "Radiodiffusion",
     "blk.cat.other": "Autre",
+    # filtr dočasného seznamu
+    "temp.filter_hint": "Rechercher nom, fréquence, commentaire (3 caractères min.)…",
+    "temp.count_filtered": "{shown} sur {n} affichés",
 }
 
 # ====================== Hrvatski (hr) ======================
@@ -1308,6 +1317,9 @@ HR = {
     "blk.cat.railway": "Željeznica",
     "blk.cat.broadcast": "Radiodifuzija",
     "blk.cat.other": "Ostalo",
+    # filtr dočasného seznamu
+    "temp.filter_hint": "Traži u nazivu, frekvenciji, napomeni (od 3 znaka)…",
+    "temp.count_filtered": "Prikazano {shown} od {n}",
 }
 
 # ====================== Srpski (sr, latinica, ekavica) ======================
@@ -1629,6 +1641,9 @@ SR = {
     "blk.cat.railway": "Železnica",
     "blk.cat.broadcast": "Radiodifuzija",
     "blk.cat.other": "Ostalo",
+    # filtr dočasného seznamu
+    "temp.filter_hint": "Traži u nazivu, frekvenciji, napomeni (od 3 znaka)…",
+    "temp.count_filtered": "Prikazano {shown} od {n}",
 }
 
 # ====================== Crnogorski (me, ijekavica) ======================
@@ -1950,6 +1965,9 @@ ME = {
     "blk.cat.railway": "Željeznica",
     "blk.cat.broadcast": "Radiodifuzija",
     "blk.cat.other": "Ostalo",
+    # filtr dočasného seznamu
+    "temp.filter_hint": "Traži u nazivu, frekvenciji, napomeni (od 3 znaka)…",
+    "temp.count_filtered": "Prikazano {shown} od {n}",
 }
 
 # ====================== Українська (uk) ======================
@@ -2271,6 +2289,9 @@ UK = {
     "blk.cat.railway": "Залізниця",
     "blk.cat.broadcast": "Мовлення",
     "blk.cat.other": "Інше",
+    # filtr dočasného seznamu
+    "temp.filter_hint": "Пошук у назві, частоті, примітці (від 3 символів)…",
+    "temp.count_filtered": "Показано {shown} з {n}",
 }
 
 # všechny jazyky navíc

@@ -6,13 +6,16 @@
 
 **A modern desktop tool for programming handheld radios.**
 
-A native Qt (PySide6) GUI fork of [CHIRP](https://chirpmyradio.com), with
-Bluetooth&nbsp;LE support for the Quansheng UV-K10 Pro and a clean,
-multi-language interface.
+A native Qt (PySide6) GUI fork of [CHIRP](https://chirpmyradio.com) — 580+
+radios, Bluetooth&nbsp;LE for the Quansheng UV-K10 Pro, community channel
+blocks from GitHub and an interface in **10 languages**.
+
+**English** · [Čeština](README.cs.md)
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](COPYING)
 ![Status](https://img.shields.io/badge/status-early%20development-orange)
 ![Python](https://img.shields.io/badge/python-%E2%89%A5%203.10-blue)
+![Languages](https://img.shields.io/badge/languages-10-brightgreen)
 
 </div>
 
@@ -20,90 +23,185 @@ multi-language interface.
 > changes fast. Expect rough edges and keep a backup of your radio. Writing to
 > a radio can overwrite its contents — use at your own risk.
 
+<div align="center">
+<img src="docs/screenshots/en/memories.png" alt="Memory list" width="860">
+<br><sub>The memory list — edit right in the table, sort, select with checkboxes, move and insert rows</sub>
+</div>
+
 ---
 
-## Screenshots
+## Highlights
 
-<div align="center">
-<img src="docs/screenshots/memories-dark.png" alt="Memory list (dark theme)" width="820">
-<br><sub>Memory list – inline editing, sortable and movable columns</sub>
-</div>
+- 🌍 **10 languages** — Czech, Slovak, English, German, Polish, French,
+  Croatian, Serbian, Montenegrin and Ukrainian. The app starts in your system
+  language and can be switched any time in *Settings*.
+- 🧩 **Channel blocks anyone can create** — PMR446, CB, amateur simplex grids,
+  marine VHF, airports, shared channels, repeaters… one JSON file per block in
+  the public [kreeket-blocks](https://github.com/michalsiman/kreeket-blocks)
+  repository. Download on demand, search, filter by country.
+- 📋 **Scratch list** — a workbench for channels: combine several blocks and
+  files, filter, reorder, then drop them into the memories at any position.
+- 📻 **580+ radios over a USB cable** — every model CHIRP supports, the whole
+  Quansheng line included.
+- 📶 **Bluetooth LE** — read and write the **Quansheng UV-K10 Pro** without a
+  cable.
+- 🆕 **Start without the radio** — pick a model and get a blank image with that
+  exact radio's memories and settings (✓ marks models that support it).
+- ⚙️ **Radio settings** generated from the driver, plus per-channel extras
+  (APRS, scan lists, scrambler, signalling…).
+- 🎨 **10 colour themes** — including a high-contrast one for bright sunlight.
+- 🔁 **Compatible with CHIRP** — the radio core *is* CHIRP, kept in sync with
+  upstream; `.img` files open in both directions.
+- 🛡️ **No accidental changes** — the mouse wheel never changes drop-down lists
+  or number fields while you scroll.
+
+## How it works
+
+```mermaid
+flowchart LR
+    L["🧩 Block library<br/>(GitHub)"] --> S["📋 Scratch list"]
+    F["📄 Block from file<br/>.img / .csv / .txt import"] --> S
+    S -->|insert at position| M["💾 Memories<br/>(radio image)"]
+    R[("📻 Radio")] -- "read" --> M
+    M -->|write| R
+    M <-->|open / save| I[".img file<br/>(CHIRP compatible)"]
+```
+
+1. **Choose your radio** — in *Settings* pick the model and the serial port
+   (or Bluetooth LE for the UV-K10 Pro). *Test connection* checks the link
+   without reading anything.
+2. **Get the memories** — *Read from radio*, open a saved `.img`, or create a
+   *New empty list* for the selected model.
+3. **Collect channels in the Scratch list** — load blocks from the library,
+   a block from a file, or import a CHIRP image/CSV or a plain list of
+   frequencies.
+4. **Insert them** — choose a memory position and click *Insert* (or
+   right-click a row in *Memories*). Check the result, fine-tune it in the
+   table, adjust the radio's *Settings*.
+5. **Write to the radio** — and save the image as a `.img` backup.
+
+## What is the Scratch list?
+
+The **Scratch list** is a temporary workbench for channels that is
+independent of the radio. Think of it as a clipboard with superpowers: you put
+together exactly the channels you want first, and only then place them into
+the radio's memories.
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/block-library.png" alt="Block library"><br><sub><b>Block library</b> – channel blocks downloaded from GitHub, with search, country and category filters and a preview (here an airport with coordinates)</sub></td>
-<td width="50%"><img src="docs/screenshots/block-library-search.png" alt="Searching blocks"><br><sub><b>Search</b> across block names, channels, frequencies and places</sub></td>
-</tr>
-<tr>
-<td><img src="docs/screenshots/scratch-list.png" alt="Scratch list"><br><sub><b>Scratch list</b> – combine blocks, reorder, then insert at any memory position</sub></td>
-<td><img src="docs/screenshots/radio-settings.png" alt="Radio settings"><br><sub><b>Radio settings</b> generated from the driver</sub></td>
-</tr>
-<tr>
-<td><img src="docs/screenshots/settings-radios.png" alt="Connection and models"><br><sub><b>Connection</b> (cable test, Bluetooth LE) and <b>model list</b> – ✓ marks radios you can start without reading them first</sub></td>
-<td><img src="docs/screenshots/memories-light.png" alt="Light theme"><br><sub><b>Light theme</b> (one of 10 colour themes)</sub></td>
+<td width="50%"><img src="docs/screenshots/en/scratch-list.png" alt="Scratch list"><br><sub>PMR446, Czech shared channels and an airport combined — three are checked, so <i>Insert 3…</i> places just those</sub></td>
+<td width="50%"><img src="docs/screenshots/en/scratch-filter.png" alt="Scratch list filter"><br><sub>The filter narrows the list as you type (from 3 characters)</sub></td>
 </tr>
 </table>
 
-## What is KREEKET?
+- **Fill it from anywhere:** blocks from the library (as many as you like, one
+  after another), a block file, a CHIRP `.img`/`.csv` from another radio, or a
+  plain `.txt` list of frequencies.
+- **Shape it:** edit any cell, move rows up and down, delete rows or clear the
+  whole list. The **filter** searches names, RX/TX frequencies and comments as
+  you type, ignoring accents, and accepts `145,5` as well as `145.5`.
+- **Pick what goes in:** check rows to transfer only those; with nothing
+  checked, the whole list is transferred.
+- **Insert at any position:** if the target memories are empty, the channels
+  are simply placed there. If they are occupied, KREEKET asks whether to
+  **shift** the existing channels down or **overwrite** them.
+- **Adapted to the radio:** names are converted to plain ASCII and shortened
+  to the radio's limit, modes,
+  tones and power are mapped to what the radio supports, and anything that
+  can't be stored is reported instead of being silently changed.
+- Inserting changes the **image** (with an automatic backup), not the radio —
+  nothing is sent until you click *Write to radio*. The Scratch list itself
+  lives only while the app is running.
 
-KREEKET keeps CHIRP's proven core — its data model and 580+ radio drivers —
-and adds a modern, native desktop interface built with Qt (PySide6). The new
-code lives in the `chirp/okui/` package and is kept separate from the original
-wxPython GUI, so updates from CHIRP upstream stay easy to merge.
+## Channel blocks — anyone can create one
 
-### Highlights
+KREEKET ships **without** built-in channel lists. All of them live in the
+public [**kreeket-blocks**](https://github.com/michalsiman/kreeket-blocks)
+repository, **one JSON file per block**, so anyone can add or fix a block
+without touching the application.
 
-- **Native Qt interface** — fast memory table, inline editing, and a per-radio
-  settings screen generated from the driver.
-- **Bluetooth LE** — read and write the **Quansheng UV-K10 Pro** wirelessly
-  (no cable), with real-time progress.
-- **580+ radios over USB cable** — every model CHIRP supports, Quansheng
-  included (UV-K5 and its community firmwares, UV-K5 egzumer, UV-K10 Pro, and
-  more).
-- **Per-channel "extra" options** — radio-specific fields (APRS, scan lists,
-  scrambler, signaling…) both in the edit dialog and as optional table columns.
-- **Channel blocks from GitHub** — ready-made blocks (PMR446, CB, amateur
-  simplex grids, marine VHF, airports, national shared channels, repeaters…)
-  live in the public [kreeket-blocks](https://github.com/michalsiman/kreeket-blocks)
-  repository, one JSON file each. Download them on demand, search them, filter
-  by country and insert them at any position. Anyone can contribute a block.
-- **Model-aware new images** — pick a radio model and start from a blank image
-  of that exact model (memories and settings) without reading the radio first.
-- **Scratch list** — build and reorder a set of channels, filter them as you
-  type (name, RX/TX frequency, comment), then drop them into the memory list
-  wherever you want.
-- **Themes** — light, dark, Solarized Light, Rosé, Ocean, Nord, Dracula,
-  Gruvbox, Forest and a high-contrast theme for bright sunlight.
-- **Safe scrolling** — the mouse wheel never changes drop-down lists or number
-  fields, so settings can't be altered by accident while scrolling.
-- **Image files compatible with CHIRP** — the radio core is upstream CHIRP,
-  kept in sync; `.img` files open in both directions.
-- **10 languages** — Czech, Slovak, English, German, Polish, French, Croatian,
-  Serbian, Montenegrin and Ukrainian.
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/en/block-library.png" alt="Block library"><br><sub>The block library — author, dates, source and a preview of all channels (here an airport with coordinates)</sub></td>
+<td width="50%"><img src="docs/screenshots/en/block-library-search.png" alt="Searching blocks"><br><sub>Search across block names, channels, frequencies and places</sub></td>
+</tr>
+</table>
 
-## Channel blocks
+**Using blocks:** *Scratch list → Load block → Block library…* → **Update
+blocks**. The app downloads the repository once (a single small ZIP), checks
+every block and keeps a local copy, so it then works offline. Search, filter
+by country and category, look at the preview and click **Add to scratch
+list**.
 
-KREEKET ships **without** built-in channel lists. Open **Scratch list → Load
-block → Block library…** and click **Update blocks**: the app downloads the
-public [kreeket-blocks](https://github.com/michalsiman/kreeket-blocks)
-repository once (a single ZIP), validates every block and keeps a local copy –
-so it then works offline. **Block from file…** loads a block you are writing,
-so you can try it before publishing.
+**What a block contains:** a name and description (with translations), the
+countries where it applies (`all`, codes like `CZ, SK`, or the groups
+`EU` / `CEPT`), a category, **the author with a contact**, **created /
+updated dates**, the source, and the channels — RX/TX frequency, mode (FM,
+NFM, AM, USB…), bandwidth, power, CTCSS/DCS tones, a note, and for fixed
+stations such as repeaters and airports **coordinates or a Maidenhead
+locator**.
 
-A block is one JSON file with a header (name, description and translations,
-countries – `all`, ISO codes like `CZ, SK`, or the groups `EU` / `CEPT` –,
-category, **author with contact**, **created / updated dates**, source) and a
-list of channels: RX/TX frequency, mode (FM, NFM, AM, USB…), bandwidth, power,
-CTCSS/DCS tones, note, and **coordinates or Maidenhead locator** for fixed
-stations such as repeaters and airports (ready for a future “find nearby”
-feature).
+**Online blocks** contain no channels; they name a provider built into
+KREEKET (Czech repeaters from prevadece.smoce.net, RepeaterBook) and fetch
+up-to-date channels when you add them. Blocks never contain code — only data.
 
-**Online blocks** don't list channels; they name a provider built into KREEKET
-(Czech repeaters from prevadece.smoce.net, RepeaterBook) and fetch the
-channels live. Blocks never contain code – only data.
+**Create your own block in five steps:**
 
-The full format, a template and the contribution guide are in the
+1. Copy [`templates/block-template.json`](https://github.com/michalsiman/kreeket-blocks/blob/main/templates/block-template.json)
+   and fill it in (VS Code checks the file against the published JSON Schema
+   as you type).
+2. In KREEKET, open *Load block → **Block from file…*** and check that it looks
+   right — before publishing anything.
+3. Optionally run the validator:
+   `python tools/kreeket_block.py blocks/xx/your-block.json`.
+4. Open a pull request in
+   [kreeket-blocks](https://github.com/michalsiman/kreeket-blocks); an
+   automatic check validates the block.
+5. After merging, everyone gets it with **Update blocks**.
+
+Not into Git? Open an
+[issue](https://github.com/michalsiman/kreeket-blocks/issues/new?template=block-request.md)
+with the frequencies and a source, and someone will turn it into a block. The
+full format and rules are in the
 [kreeket-blocks README](https://github.com/michalsiman/kreeket-blocks#readme).
+
+## Your language
+
+<div align="center">
+<img src="docs/screenshots/languages.png" alt="KREEKET in Czech, German, Ukrainian and French" width="860">
+<br><sub>The same screen in Czech, German, Ukrainian and French</sub>
+</div>
+
+The whole interface — menus, messages, help texts and the most common
+radio-setting labels — is translated into **10 languages**: Czech, Slovak, English,
+German, Polish, French, Croatian, Serbian, Montenegrin and Ukrainian. Blocks
+carry their own translations, so a block shows its name and notes in your
+language when the author provided them. Improvements from native speakers are
+very welcome.
+
+## Themes
+
+<div align="center">
+<img src="docs/screenshots/themes.png" alt="Colour themes" width="860">
+<br><sub>Light, Rosé, Ocean · Nord, Forest, High contrast — plus Dark, Solarized Light, Dracula and Gruvbox</sub>
+</div>
+
+Ten colour themes, light and dark, or *Automatic* to follow the system. The
+high-contrast theme (black, white and yellow) stays readable outdoors in
+bright sunlight.
+
+## More screenshots
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/en/radio-settings.png" alt="Radio settings"><br><sub><b>Radio settings</b> generated from the driver — for ✓ models available right after choosing the model, even without reading the radio</sub></td>
+<td width="50%"><img src="docs/screenshots/en/settings-radios.png" alt="Connection and models"><br><sub><b>Connection</b> (cable test, Bluetooth LE) and the <b>model list</b> — ✓ marks radios you can start without reading them</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/en/channel-edit.png" alt="Edit channel" width="300"><br><sub><b>Edit channel</b> — every field, including radio-specific extras</sub></td>
+<td><img src="docs/screenshots/cs/memories.png" alt="Czech interface"><br><sub>The same memory list in Czech</sub></td>
+</tr>
+</table>
 
 ## Download (ready-to-run)
 
@@ -157,22 +255,32 @@ sudo usermod -aG dialout "$USER"   # then log out and back in
    chirpok
    ```
 
-
 ## Supported radios
 
 Everything CHIRP drives over a USB programming cable, which includes the whole
 Quansheng line. **Bluetooth LE** is currently specific to the **Quansheng
 UV-K10 Pro**; all other radios connect with a cable.
 
+## Compatibility with CHIRP
+
+KREEKET's radio core is CHIRP itself, and it is merged with
+[upstream CHIRP](https://github.com/kk7ds/chirp) regularly. Image files are
+fully interchangeable: `.img` files saved by CHIRP open in KREEKET and vice
+versa. The only exception are radios served by KREEKET's own additional
+drivers (UV-K10 Pro with F4WAT firmware, UV-K1/UV-K5 V3 with F4HWN 7.x) — CHIRP
+can open those images after loading the same driver file via
+*Help → Developer → Load Module*.
+
 ## Relation to CHIRP & license
 
 KREEKET is a fork of [CHIRP](https://chirpmyradio.com) by Dan Smith (KK7DS) and
-the CHIRP contributors. The CHIRP core under `chirp/` is kept as close to
-upstream as possible; KREEKET's additions are in `chirp/okui/`.
+the CHIRP contributors. The CHIRP core under `chirp/` is kept identical to
+upstream; KREEKET's additions are in `chirp/okui/`.
 
 KREEKET is free software under the **GNU GPL v3** — see [`COPYING`](COPYING).
 CHIRP is a trademark of its project; "KREEKET" is used for this derivative work,
-which is not officially affiliated with the CHIRP project.
+which is not officially affiliated with the CHIRP project. Channel blocks in
+kreeket-blocks are CC0 (public domain).
 
 The upstream CHIRP README is preserved as [`README.CHIRP.md`](README.CHIRP.md).
 

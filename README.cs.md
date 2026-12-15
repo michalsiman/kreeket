@@ -1,0 +1,289 @@
+<div align="center">
+
+<img src="chirp/okui/assets/icon_256.png" alt="KREEKET" width="128" height="128">
+
+# KREEKET
+
+**Moderní program pro programování ručních radiostanic.**
+
+Fork [CHIRPu](https://chirpmyradio.com) s nativním rozhraním Qt (PySide6) —
+přes 580 radiostanic, Bluetooth&nbsp;LE pro Quansheng UV-K10 Pro, komunitní
+bloky kanálů z GitHubu a rozhraní v **10 jazycích**.
+
+[English](README.md) · **Čeština**
+
+[![Licence: GPL v3](https://img.shields.io/badge/Licence-GPLv3-blue.svg)](COPYING)
+![Stav](https://img.shields.io/badge/stav-ran%C3%BD%20v%C3%BDvoj-orange)
+![Python](https://img.shields.io/badge/python-%E2%89%A5%203.10-blue)
+![Jazyky](https://img.shields.io/badge/jazyky-10-brightgreen)
+
+</div>
+
+> ⚠️ **Velmi raná vývojová verze.** KREEKET se rychle vyvíjí a ještě nemusí
+> být všechno doladěné. Mějte zálohu svého rádia — zápis do rádia může
+> přepsat jeho obsah. Používáte na vlastní odpovědnost.
+
+<div align="center">
+<img src="docs/screenshots/cs/memories.png" alt="Seznam pamětí" width="860">
+<br><sub>Seznam pamětí — úpravy přímo v tabulce, řazení, výběr zatržítky, přesun a vkládání řádků</sub>
+</div>
+
+---
+
+## V kostce
+
+- 🌍 **10 jazyků** — čeština, slovenština, angličtina, němčina, polština,
+  francouzština, chorvatština, srbština, černohorština a ukrajinština. Program
+  se spustí v jazyce systému a v *Nastavení* ho kdykoli přepnete.
+- 🧩 **Bloky kanálů, které může vytvořit kdokoli** — PMR446, CB, radioamatérské
+  simplexy, námořní VHF, letiště, sdílené kanály, převaděče… každý blok je
+  jeden JSON soubor ve veřejném repozitáři
+  [kreeket-blocks](https://github.com/michalsiman/kreeket-blocks). Stahují se
+  na vyžádání, dají se prohledávat a filtrovat podle země.
+- 📋 **Dočasný seznam** — pracovní plocha pro kanály: spojíte několik bloků
+  a souborů, vyfiltrujete, seřadíte a vložíte do pamětí od libovolné pozice.
+- 📻 **Přes 580 radiostanic po USB kabelu** — všechny modely, které umí CHIRP,
+  včetně celé řady Quansheng.
+- 📶 **Bluetooth LE** — čtení i zápis **Quansheng UV-K10 Pro** bez kabelu.
+- 🆕 **Začít i bez rádia** — vyberete model a dostanete prázdný obraz s
+  pamětmi i nastavením přesně tohoto rádia (✓ označuje modely, které to umí).
+- ⚙️ **Nastavení rádia** generované z ovladače a doplňkové volby u kanálů
+  (APRS, scan listy, scrambler, signalizace…).
+- 🎨 **10 barevných témat** — včetně vysokého kontrastu pro práci na slunci.
+- 🔁 **Kompatibilní s CHIRPem** — jádro programu *je* CHIRP, průběžně
+  slučované s upstreamem; soubory `.img` fungují oběma směry.
+- 🛡️ **Žádné nechtěné změny** — kolečko myši při rolování nemění rozbalovací
+  seznamy ani číselná pole.
+
+## Jak se s tím pracuje
+
+```mermaid
+flowchart LR
+    L["🧩 Knihovna bloků<br/>(GitHub)"] --> S["📋 Dočasný seznam"]
+    F["📄 Blok ze souboru<br/>import .img / .csv / .txt"] --> S
+    S -->|vložit od pozice| M["💾 Paměti<br/>(obraz rádia)"]
+    R[("📻 Rádio")] -- "načíst" --> M
+    M -->|zapsat| R
+    M <-->|otevřít / uložit| I["soubor .img<br/>(kompatibilní s CHIRPem)"]
+```
+
+1. **Vyberte rádio** — v *Nastavení* zvolte model a sériový port (u UV-K10 Pro
+   případně Bluetooth LE). Tlačítko *Vyzkoušet spojení* ověří komunikaci, aniž
+   by cokoli četlo nebo zapisovalo.
+2. **Získejte paměti** — *Načíst z rádia*, otevřít uložený `.img`, nebo
+   *Nový prázdný seznam* pro vybraný model.
+3. **Nasbírejte kanály do Dočasného seznamu** — bloky z knihovny, blok ze
+   souboru, import obrazu/CSV z CHIRPu nebo obyčejného seznamu kmitočtů.
+4. **Vložte je** — vyberte pozici v pamětech a klikněte na *Vložit* (nebo
+   pravým tlačítkem na řádek v *Pamětech*). Výsledek zkontrolujte, dolaďte
+   v tabulce a případně upravte *Nastavení rádia*.
+5. **Zapište do rádia** — a obraz si uložte jako zálohu `.img`.
+
+## Co je Dočasný seznam?
+
+**Dočasný seznam** je pracovní plocha pro kanály, nezávislá na rádiu. Něco
+jako schránka s rozšířenými schopnostmi: nejdřív si v klidu poskládáte
+přesně ty kanály, které chcete, a teprve potom je umístíte do pamětí rádia.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/cs/scratch-list.png" alt="Dočasný seznam"><br><sub>PMR446, sdílené kanály ČR a letiště v jednom seznamu — zatržené jsou tři, takže <i>Vložit 3…</i> vloží jen je</sub></td>
+<td width="50%"><img src="docs/screenshots/cs/scratch-filter.png" alt="Filtr dočasného seznamu"><br><sub>Filtr zužuje seznam už během psaní (od 3 znaků)</sub></td>
+</tr>
+</table>
+
+- **Plní se odkudkoli:** bloky z knihovny (kolik chcete, jeden po druhém),
+  blok ze souboru, `.img`/`.csv` z CHIRPu z jiného rádia nebo obyčejný `.txt`
+  se seznamem kmitočtů.
+- **Dá se upravit:** editace libovolné buňky, posun řádků nahoru a dolů,
+  mazání řádků nebo celého seznamu. **Filtr** hledá v názvu, RX/TX kmitočtu
+  a poznámce už během psaní, nezáleží na diakritice a kmitočet jde psát
+  s čárkou i tečkou (`145,5` i `145.5`).
+- **Vyberete, co se přenese:** zatržené řádky = přenesou se jen ty; bez
+  zatržení se přenese celý seznam.
+- **Vložení od libovolné pozice:** jsou-li cílové paměti volné, kanály se
+  prostě vloží. Jsou-li obsazené, KREEKET se zeptá, jestli stávající kanály
+  **posunout** dolů, nebo je **přepsat**.
+- **Přizpůsobí se rádiu:** názvy převede na znaky bez diakritiky a zkrátí na
+  délku, kterou rádio umí; mód, tóny a výkon namapuje na to, co rádio
+  podporuje; co uložit nejde, ohlásí — nic se nemění potichu.
+- Vložení změní **obraz** (s automatickou zálohou), ne rádio — do rádia jde
+  až po kliknutí na *Zapsat do rádia*. Samotný Dočasný seznam žije jen po
+  dobu běhu programu.
+
+## Bloky kanálů — vytvořit může kdokoli
+
+KREEKET nemá zabudované žádné seznamy kanálů. Všechny jsou ve veřejném
+repozitáři [**kreeket-blocks**](https://github.com/michalsiman/kreeket-blocks),
+**každý blok = jeden JSON soubor**, takže blok může přidat nebo opravit
+kdokoli, aniž by sahal do programu.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/cs/block-library.png" alt="Knihovna bloků"><br><sub>Knihovna bloků — autor, data, zdroj a náhled všech kanálů (tady letiště se souřadnicemi)</sub></td>
+<td width="50%"><img src="docs/screenshots/cs/block-library-search.png" alt="Hledání v blocích"><br><sub>Hledání v názvech bloků, kanálech, kmitočtech i místech</sub></td>
+</tr>
+</table>
+
+**Jak bloky použít:** *Dočasný seznam → Načíst blok → Knihovna bloků…* →
+**Aktualizovat bloky**. Program jednou stáhne celý repozitář (jeden malý ZIP),
+každý blok zkontroluje a uloží si kopii, takže pak funguje i bez internetu.
+Hledejte, filtrujte podle země a kategorie, prohlédněte si náhled a klikněte
+na **Přidat do dočasného seznamu**.
+
+**Co blok obsahuje:** název a popis (i s překlady), země, kde platí (`all`,
+kódy jako `CZ, SK` nebo skupiny `EU` / `CEPT`), kategorii, **autora s
+kontaktem**, **datum vzniku a poslední aktualizace**, zdroj dat a kanály —
+RX/TX kmitočet, mód (FM, NFM, AM, USB…), šířku pásma, výkon, tóny CTCSS/DCS,
+poznámku a u pevných stanic, jako jsou převaděče a letiště, **souřadnice nebo
+lokátor**.
+
+**Online bloky** kanály neobsahují; odkazují na poskytovatele zabudovaného
+v KREEKETu (převaděče ČR z prevadece.smoce.net, RepeaterBook) a aktuální
+kanály stáhnou ve chvíli, kdy je přidáte. Bloky nikdy neobsahují kód — jen
+data.
+
+**Vlastní blok v pěti krocích:**
+
+1. Zkopírujte
+   [`templates/block-template.json`](https://github.com/michalsiman/kreeket-blocks/blob/main/templates/block-template.json)
+   a vyplňte ho (VS Code soubor kontroluje proti zveřejněnému JSON Schema už
+   během psaní).
+2. V KREEKETu otevřete *Načíst blok → **Blok ze souboru…*** a zkontrolujte,
+   že vypadá správně — ještě před zveřejněním.
+3. Volitelně spusťte validátor:
+   `python tools/kreeket_block.py blocks/xx/vas-blok.json`.
+4. Pošlete pull request do
+   [kreeket-blocks](https://github.com/michalsiman/kreeket-blocks); automatická
+   kontrola blok ověří.
+5. Po začlenění ho všichni dostanou tlačítkem **Aktualizovat bloky**.
+
+Git vám nic neříká? Založte
+[issue](https://github.com/michalsiman/kreeket-blocks/issues/new?template=block-request.md)
+s kmitočty a zdrojem a někdo z nich blok udělá. Celý formát a pravidla jsou
+v [README repozitáře kreeket-blocks](https://github.com/michalsiman/kreeket-blocks#readme)
+(anglicky).
+
+## Ve vašem jazyce
+
+<div align="center">
+<img src="docs/screenshots/languages.png" alt="KREEKET česky, německy, ukrajinsky a francouzsky" width="860">
+<br><sub>Stejná obrazovka česky, německy, ukrajinsky a francouzsky</sub>
+</div>
+
+Celé rozhraní — nabídky, hlášení, nápovědy i nejčastější položky nastavení
+rádia — je přeložené
+do **10 jazyků**: čeština, slovenština, angličtina, němčina, polština,
+francouzština, chorvatština, srbština, černohorština a ukrajinština. Bloky
+nesou vlastní překlady, takže název a poznámky bloku uvidíte ve svém jazyce,
+pokud je autor doplnil. Opravy překladů od rodilých mluvčích jsou velmi vítané.
+
+## Barevná témata
+
+<div align="center">
+<img src="docs/screenshots/themes.png" alt="Barevná témata" width="860">
+<br><sub>Světlé, Rosé, Ocean · Nord, Forest, Vysoký kontrast — a dále Tmavé, Solarized Light, Dracula a Gruvbox</sub>
+</div>
+
+Deset barevných témat, světlých i tmavých, nebo *Automaticky* podle systému.
+Téma s vysokým kontrastem (černá, bílá, žlutá) zůstane čitelné i venku na
+přímém slunci.
+
+## Další snímky
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/cs/radio-settings.png" alt="Nastavení rádia"><br><sub><b>Nastavení rádia</b> generované z ovladače — u modelů s ✓ hned po výběru modelu, i bez čtení z rádia</sub></td>
+<td width="50%"><img src="docs/screenshots/cs/settings-radios.png" alt="Připojení a modely"><br><sub><b>Připojení</b> (test kabelu, Bluetooth LE) a <b>seznam modelů</b> — ✓ označuje rádia, se kterými lze začít bez čtení</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/cs/channel-edit.png" alt="Úprava kanálu" width="300"><br><sub><b>Úprava kanálu</b> — všechna pole včetně voleb specifických pro rádio</sub></td>
+<td><img src="docs/screenshots/en/memories.png" alt="Anglické rozhraní"><br><sub>Tentýž seznam pamětí anglicky</sub></td>
+</tr>
+</table>
+
+## Ke stažení (hned ke spuštění)
+
+Hotové balíčky jsou u každého
+[**vydání (Release)**](https://github.com/michalsiman/kreeket/releases) —
+Python není potřeba:
+
+- **Windows** — stáhněte `kreeket-windows-x86_64.zip`, rozbalte kamkoli
+  a spusťte `kreeket.exe`.
+- **Linux** — stáhněte `kreeket-linux-x86_64.tar.gz`, rozbalte
+  (`tar -xzf kreeket-linux-x86_64.tar.gz`) a spusťte `./kreeket/kreeket`. Pro
+  přístup k USB kabelu se přidejte do skupiny `dialout` (viz níže).
+
+> Jde o rané vývojové sestavení bez podpisu, takže Windows SmartScreen nebo
+> antivirus může při prvním spuštění varovat.
+
+## Instalace ze zdrojových kódů
+
+KREEKET potřebuje **Python 3.10 nebo novější**.
+
+### Linux
+
+```bash
+git clone https://github.com/michalsiman/kreeket.git
+cd kreeket
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -e '.[ok,ble]'     # Qt rozhraní + Bluetooth LE
+chirpok                         # spustí KREEKET
+```
+
+Pro přístup k sériovému portu (USB kabel) musí být uživatel obvykle ve skupině
+`dialout`:
+
+```bash
+sudo usermod -aG dialout "$USER"   # pak se odhlaste a znovu přihlaste
+```
+
+### Windows
+
+1. Nainstalujte **Python 3.10+** z [python.org](https://www.python.org/downloads/)
+   (při instalaci zaškrtněte *„Add Python to PATH"*).
+2. Otevřete *PowerShell* a spusťte:
+
+   ```powershell
+   git clone https://github.com/michalsiman/kreeket.git
+   cd kreeket
+   py -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   pip install -e ".[ok,ble]"
+   chirpok
+   ```
+
+## Podporované radiostanice
+
+Vše, co CHIRP ovládá přes programovací USB kabel, včetně celé řady Quansheng.
+**Bluetooth LE** je zatím jen pro **Quansheng UV-K10 Pro**; ostatní rádia se
+připojují kabelem.
+
+## Kompatibilita s CHIRPem
+
+Rádiové jádro KREEKETu je přímo CHIRP a pravidelně se slučuje s
+[upstreamem](https://github.com/kk7ds/chirp). Soubory obrazů jsou plně
+zaměnitelné: `.img` uložený v CHIRPu otevřete v KREEKETu a naopak. Jedinou
+výjimkou jsou rádia obsluhovaná vlastními ovladači KREEKETu (UV-K10 Pro
+s firmwarem F4WAT, UV-K1/UV-K5 V3 s F4HWN 7.x) — tyto obrazy CHIRP otevře po
+načtení stejného souboru ovladače přes *Help → Developer → Load Module*.
+
+## Vztah k CHIRPu a licence
+
+KREEKET je fork projektu [CHIRP](https://chirpmyradio.com), jehož autory jsou
+Dan Smith (KK7DS) a přispěvatelé CHIRPu. Jádro CHIRPu v adresáři `chirp/` je
+shodné s upstreamem; vše, co přidává KREEKET, je v `chirp/okui/`.
+
+KREEKET je svobodný software pod licencí **GNU GPL v3** — viz
+[`COPYING`](COPYING). CHIRP je ochranná známka svého projektu; název
+„KREEKET" označuje toto odvozené dílo, které není oficiálně spojeno s
+projektem CHIRP. Bloky kanálů v kreeket-blocks jsou pod CC0 (volné dílo).
+
+Původní README projektu CHIRP je zachováno jako [`README.CHIRP.md`](README.CHIRP.md).
+
+---
+
+<div align="center">
+<sub>Postaveno na CHIRPu · Pro radioamatérskou komunitu · 73!</sub>
+</div>

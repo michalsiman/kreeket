@@ -218,6 +218,13 @@ const WEB_STRINGS = {
   "web.dtcs": row(
     "DCS kód", "DCS kód", "DCS code", "DCS-Code", "Kod DCS", "Code DCS", "DCS kôd", "DCS kod", "DCS kod",
     "Код DCS", "Codice DCS", "Código DCS", "Código DCS", "Код DCS", "DCS-code", "DCS-kod", "DCS-kode", "DCS कोड"),
+  "web.change_model": row(
+    "Změnit", "Zmeniť", "Change", "Ändern", "Zmień", "Changer", "Promijeni", "Promeni", "Promijeni",
+    "Змінити", "Cambia", "Cambiar", "Alterar", "Изменить", "Wijzigen", "Ändra", "Endre", "बदलें"),
+  "web.other_port": row(
+    "Jiný port…", "Iný port…", "Other port…", "Anderer Port…", "Inny port…", "Autre port…",
+    "Drugi port…", "Drugi port…", "Drugi port…", "Інший порт…", "Altra porta…", "Otro puerto…",
+    "Outra porta…", "Другой порт…", "Andere poort…", "Annan port…", "Annen port…", "दूसरा पोर्ट…"),
   "web.error": row(
     "Chyba: {err}", "Chyba: {err}", "Error: {err}", "Fehler: {err}", "Błąd: {err}", "Erreur : {err}",
     "Pogreška: {err}", "Greška: {err}", "Greška: {err}", "Помилка: {err}", "Errore: {err}", "Error: {err}",

@@ -319,6 +319,7 @@ function newImage(ident) {
   try { res = call("new_image", ident); } catch (e) { res = { ok: false, error: String(e) }; }
   if (!res.ok && res.code === "not_blankable") { toast(`${m ? m.label : ident}: ${T("web.not_blankable")}`, true); return; }
   if (setInfo(res)) {
+    localStorage.setItem("kreeket.model", ident);
     $("#hide-empty").checked = false;
     renderTable();
     toast(T("act.new_for_model", { model: m ? m.label : ident, n: res.channels.length }));
@@ -407,64 +408,101 @@ function showBlock(id) {
 }
 
 // ---------- rádio přes kabel (Web Serial) ----------
-const rw = { mode: null, busy: false };
+// Model se nevybírá znovu, když je známý (otevřený obraz, „Nový obraz“,
+// poslední čtení), a port se pamatuje – prohlížeč se ptá jen poprvé.
+const rw = { mode: null, busy: false, ident: null, forcePick: false };
 function usedCount() { return state.info ? state.info.channels.filter((c) => !c.empty).length : 0; }
+function modelLabel(ident) {
+  const m = (state.models || []).find((x) => x.ident === ident);
+  return m ? m.label : ident;
+}
+function currentIdent() {
+  if (!state.info) return null;
+  const f = state.info.features;
+  const m = state.models.find((x) => x.vendor === f.vendor && x.model === f.model && x.variant === f.variant);
+  return m ? m.ident : null;
+}
+function knownIdent() {
+  const last = localStorage.getItem("kreeket.model");
+  const ok = (id) => id && state.models.some((m) => m.ident === id);
+  return currentIdent() || (ok(last) ? last : null);
+}
 function fillRwModels() {
   const q = fold($("#rw-search").value.trim());
   const sel = $("#rw-model");
-  const cur = sel.value || rw.preselect;
+  const cur = sel.value || rw.ident;
   sel.innerHTML = "";
   state.models.filter((m) => !q || fold(m.label).includes(q)).slice(0, 800)
     .forEach((m) => sel.add(new Option(m.label, m.ident)));
   if (cur) sel.value = cur;
   if (!sel.value && sel.options.length === 1) sel.selectedIndex = 0;
 }
-function openRw(mode) {
-  if (!serialSupported()) { toast(T("web.serial_need"), true); return; }
-  if (mode === "write" && !state.info) { toast(T("act.need_image"), true); return; }
-  if (!state.models) state.models = JSON.parse(state.kw.models());
-  rw.mode = mode;
-  const read = mode === "read";
-  $("#rw-title").textContent = T(read ? "rw.read_title" : "rw.write_title");
-  $("#rw-model-box").hidden = !read;
-  if (read) {
-    let pre = localStorage.getItem("kreeket.model");
-    if (state.info) {
-      const f = state.info.features;
-      const m = state.models.find((x) => x.vendor === f.vendor && x.model === f.model && x.variant === f.variant);
-      if (m) pre = m.ident;
-    }
-    rw.preselect = pre;
-    $("#rw-search").value = "";
-    $("#rw-model").value = "";
-    fillRwModels();
-  }
-  const n = usedCount();
-  $("#rw-text").textContent = read ? (n ? T("rw.read_confirm", { n }) : "") : T("rw.write_confirm", { n });
-  $("#rw-go").textContent = T(read ? "conn.read" : "rw.write_yes");
-  $("#rw-go").className = read ? "primary" : "danger";
+function showModelPicker(show) {
+  $("#rw-model-box").hidden = !show;
+  $("#rw-model-line").hidden = show || !rw.ident;
+  if (show) { $("#rw-search").value = ""; $("#rw-model").value = ""; fillRwModels(); $("#rw-search").focus(); }
+}
+function rwReset() {
   $("#rw-bar-box").hidden = true;
   $("#rw-bar").style.width = "0";
   $("#rw-status").textContent = "";
   $("#rw-err").textContent = "";
-  $("#rw-dlg").showModal();
 }
-async function runRw() {
+async function choosePort(forcePick) {
+  const info = (p) => { try { return p.getInfo(); } catch (e) { return {}; } };
+  let port = null;
+  if (!forcePick && navigator.serial.getPorts) {
+    const ports = await navigator.serial.getPorts();
+    let want = null;
+    try { want = JSON.parse(localStorage.getItem("kreeket.port") || "null"); } catch (e) { want = null; }
+    if (want) port = ports.find((p) => info(p).usbVendorId === want.v && info(p).usbProductId === want.p) || null;
+    if (!port && ports.length === 1) port = ports[0];
+  }
+  if (!port) port = await navigator.serial.requestPort();   // zrušení → výjimka
+  const i = info(port);
+  localStorage.setItem("kreeket.port", JSON.stringify({ v: i.usbVendorId, p: i.usbProductId }));
+  return port;
+}
+function openRw(mode, opts) {
+  opts = opts || {};
+  if (!serialSupported()) { toast(T("web.serial_need"), true); return null; }
+  if (mode === "write" && !state.info) { toast(T("act.need_image"), true); return null; }
+  if (!state.models) state.models = JSON.parse(state.kw.models());
+  rw.mode = mode;
+  const read = mode === "read";
+  rw.ident = read ? knownIdent() : currentIdent();
+  $("#rw-title").textContent = T(read ? "rw.read_title" : "rw.write_title");
+  $("#rw-model-name").textContent = rw.ident ? modelLabel(rw.ident) : "";
+  $("#rw-change").hidden = !read;
+  showModelPicker(read && !rw.ident);
+  const n = usedCount();
+  const confirmRead = read && state.dirty && n > 0;
+  $("#rw-text").textContent = read ? (confirmRead ? T("rw.read_confirm", { n }) : "") : T("rw.write_confirm", { n });
+  $("#rw-go").textContent = T(read ? "conn.read" : "rw.write_yes");
+  $("#rw-go").className = read ? "primary" : "danger";
+  rwReset();
+  $("#rw-dlg").showModal();
+  // známý model a nic neuloženého → rovnou číst (klik na „Načíst z rádia“
+  // je zároveň gesto, které prohlížeč chce pro výběr portu)
+  if (read && rw.ident && !confirmRead && !opts.noAuto) return runRw();
+  return null;
+}
+async function runRw(forcePick) {
   if (rw.busy) return;
   const read = rw.mode === "read";
   let ident = null;
   if (read) {
-    ident = $("#rw-model").value;
+    ident = $("#rw-model-box").hidden ? rw.ident : $("#rw-model").value;
     if (!ident) { $("#rw-err").textContent = T("conn.need_model"); return; }
     if (state.kw.radio_kind(ident) !== "clone") { $("#rw-err").textContent = T("web.live_unsupported"); return; }
   }
   let port;
-  try { port = await navigator.serial.requestPort(); } catch (e) { return; }  // výběr zrušen
+  try { port = await choosePort(forcePick === true); } catch (e) { return; }  // výběr portu zrušen
   rw.busy = true;
-  $("#rw-go").disabled = true;
-  $("#rw-cancel").disabled = true;
-  $("#rw-err").textContent = "";
+  ["#rw-go", "#rw-cancel", "#rw-change", "#rw-port"].forEach((s) => { $(s).disabled = true; });
+  rwReset();
   $("#rw-bar-box").hidden = false;
+  if (read) { rw.ident = ident; $("#rw-model-name").textContent = modelLabel(ident); showModelPicker(false); }
   const progress = (cur, max) => {
     $("#rw-bar").style.width = (max ? Math.min(100, (cur * 100) / max) : 0) + "%";
     $("#rw-status").textContent = T(read ? "conn.read_progress" : "rw.write_progress", { cur, max });
@@ -482,8 +520,7 @@ async function runRw() {
   } finally {
     try { await link.close(); } catch (e) { /* nic */ }
     rw.busy = false;
-    $("#rw-go").disabled = false;
-    $("#rw-cancel").disabled = false;
+    ["#rw-go", "#rw-cancel", "#rw-change", "#rw-port"].forEach((s) => { $(s).disabled = false; });
   }
   if (!res.ok) {
     $("#rw-err").textContent = res.code === "live" ? T("web.live_unsupported")
@@ -498,6 +535,8 @@ async function runRw() {
     const f = res.features;
     toast(T("conn.read_ok", { n: usedCount(), label: `${f.vendor} ${f.model}` }));
   } else {
+    state.dirty = false;          // obsah je teď v rádiu
+    renderTitle();
     toast(T("rw.write_ok", { n: res.used }));
   }
 }
@@ -521,11 +560,13 @@ function wire() {
   $("#read-btn").addEventListener("click", () => openRw("read"));
   $("#empty-read").addEventListener("click", () => openRw("read"));
   $("#write-btn").addEventListener("click", () => openRw("write"));
-  $("#rw-go").addEventListener("click", runRw);
+  $("#rw-go").addEventListener("click", () => runRw());
+  $("#rw-port").addEventListener("click", () => runRw(true));
+  $("#rw-change").addEventListener("click", () => showModelPicker(true));
   $("#rw-cancel").addEventListener("click", () => { if (!rw.busy) $("#rw-dlg").close(); });
   $("#rw-dlg").addEventListener("cancel", (e) => { if (rw.busy) e.preventDefault(); });
   $("#rw-search").addEventListener("input", fillRwModels);
-  $("#rw-model").addEventListener("dblclick", runRw);
+  $("#rw-model").addEventListener("dblclick", () => runRw());
   $("#mem-filter").addEventListener("input", renderTable);
   $("#hide-empty").addEventListener("change", renderTable);
   $("#mem-table tbody").addEventListener("click", (e) => {

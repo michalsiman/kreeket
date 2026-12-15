@@ -158,6 +158,10 @@
 
 <dialog id="rw-dlg">
   <h3 id="rw-title"></h3>
+  <div id="rw-model-line" class="row">
+    <span class="faint" data-t="conn.model"></span> <b id="rw-model-name"></b>
+    <button type="button" id="rw-change" class="small" data-t="web.change_model"></button>
+  </div>
   <div id="rw-model-box">
     <label class="stack"><span data-t="conn.model"></span>
       <input id="rw-search" type="search" data-t-ph="radios.search_hint" autocomplete="off">
@@ -170,6 +174,7 @@
   <div id="rw-status" class="faint"></div>
   <div id="rw-err" class="err"></div>
   <div class="dlg-btns">
+    <button type="button" id="rw-port" class="small" data-t="web.other_port"></button>
     <div class="grow"></div>
     <button type="button" id="rw-cancel" data-t="edit.cancel"></button>
     <button type="button" id="rw-go" class="primary"></button>

@@ -134,19 +134,21 @@ try:
     check(ev("serialSupported() || typeof WebAssembly.Suspending === 'function'"), "JSPI k dispozici")
     ev("""(async()=>{const b=new Uint8Array(await (await fetch('test.img')).arrayBuffer());
           window.__fake = new FakeUV5RPort(b);
-          Object.defineProperty(navigator, 'serial', {configurable: true,
-            value: {requestPort: async () => window.__fake, getPorts: async () => []}});
+          window.__fake.getInfo = () => ({usbVendorId: 0x1a86, usbProductId: 0x7523});
+          window.__granted = []; window.__picks = 0;
+          localStorage.removeItem('kreeket.port');
+          Object.defineProperty(navigator, 'serial', {configurable: true, value: {
+            requestPort: async () => { window.__picks++; window.__granted = [window.__fake]; return window.__fake; },
+            getPorts: async () => window.__granted}});
           state.dirty = false; })()""")
-    ev("openRw('read')")
-    ident = ev("(state.models.find(m=>m.vendor==='Baofeng'&&m.model==='UV-5R'&&!m.variant)||{}).ident")
-    ev(f"document.querySelector('#rw-model').value={json.dumps(ident)}")
-    shot("04b-read-dialog.png")
+    # model je známý z otevřeného obrazu → „Načíst z rádia“ rovnou čte
     t1 = time.time()
-    ev("runRw()")
+    ev("openRw('read')")
     n = ev("state.info ? state.info.channels.filter(c=>!c.empty).length : -1")
     reads = ev("window.__fake.reads")
-    check(n == 37 and reads > 90, f"čtení z rádia kabelem: {n} kanálů, {reads} bloků, {time.time() - t1:.1f} s")
-    check(not ev("document.querySelector('#rw-dlg').open"), "dialog čtení se zavřel")
+    check(n == 37 and reads > 90, f"čtení z rádia kabelem bez výběru modelu: {n} kanálů, {reads} bloků, {time.time() - t1:.1f} s")
+    check(not ev("document.querySelector('#rw-dlg').open"), "dialog čtení se sám zavřel")
+    check(ev("window.__picks") == 1, "port vybrán jednou")
     ev("openEditor(5)")
     ev("""document.querySelector('#f-name').value='CABLE';
           document.querySelector('#f-freq').value='433.5';
@@ -158,13 +160,16 @@ try:
     writes = ev("window.__fake.writes")
     check(writes > 50 and not ev("document.querySelector('#rw-dlg').open"),
           f"zápis do rádia kabelem: {writes} bloků, {time.time() - t1:.1f} s")
-    # ověření: přečíst znovu z „rádia“, které teď nese zapsaná data
     ev("openRw('read')")
-    ev(f"document.querySelector('#rw-model').value={json.dumps(ident)}")
-    ev("runRw()")
     c5 = ev("state.info.channels.find(c=>c.number===5)")
     check(c5["name"] == "CABLE" and c5["freq"] == 433500000,
           f"po zápisu a novém čtení kanál 5 = {c5['name']} {c5['freq']}")
+    check(ev("window.__picks") == 1, "zapamatovaný port – prohlížeč se znovu neptal")
+    # bez obrazu a bez uloženého modelu → ukáže se výběr modelu
+    ev("localStorage.removeItem('kreeket.model'); window.__saveInfo = state.info; state.info = null; openRw('read', {noAuto: true})")
+    check(not ev("document.querySelector('#rw-model-box').hidden"), "bez známého modelu se nabídne výběr")
+    shot("04b-read-pick.png")
+    ev("document.querySelector('#rw-dlg').close(); state.info = window.__saveInfo")
     # bloky
     ev("showPage('blocks')")
     for _ in range(200):

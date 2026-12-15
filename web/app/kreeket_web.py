@@ -211,6 +211,43 @@ def delete_channel(number: int) -> str:
                                                            int(number)))})
 
 
+def _after_op(sel) -> str:
+    radio = STATE["radio"]
+    chans, _rf = backend.read_channels(radio)
+    return _j({"ok": True, "sel": sorted(sel),
+               "channels": [_ch(c) for c in chans]})
+
+
+def mem_op(op: str, numbers_json: str, delta: int = 0) -> str:
+    """Operace nad vybranými pamětmi – stejné jako kontextové menu desktopu.
+
+    op: move (o `delta`), insert (prázdné řádky na místo výběru),
+    delete_shift (smazat a posunout zbytek nahoru), erase (vyprázdnit).
+    """
+    radio = STATE["radio"]
+    nums = {int(n) for n in json.loads(numbers_json)}
+    if radio is None or not nums:
+        return _j({"ok": False, "error": "no selection"})
+    try:
+        if op == "move":
+            sel, _moved = backend.move_block(radio, nums, int(delta))
+        elif op == "insert":
+            at = min(nums)
+            backend.insert_blanks(radio, at, len(nums))
+            sel = set(range(at, at + len(nums)))
+        elif op == "delete_shift":
+            backend.delete_shift_up(radio, nums)
+            sel = {min(nums)}
+        elif op == "erase":
+            backend.erase_in_place(radio, nums)
+            sel = nums
+        else:
+            return _j({"ok": False, "error": f"unknown op {op}"})
+    except Exception as exc:
+        return _j({"ok": False, "error": str(exc)})
+    return _after_op(sel)
+
+
 def save_image():
     """Uloží obraz a vrátí jeho bajty (JS je nabídne ke stažení)."""
     radio = STATE["radio"]

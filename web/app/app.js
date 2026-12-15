@@ -8,6 +8,7 @@ const $$ = (s) => Array.from(document.querySelectorAll(s));
 const state = {
   py: null, kw: null, lang: "en", S: {}, info: null, dirty: false,
   page: "mem", models: null, blocksLoaded: false, blockSel: null, editing: null,
+  sel: new Set(), anchor: null,
 };
 
 // ---------- texty ----------
@@ -143,6 +144,8 @@ function setInfo(res, msg) {
   if (!res.ok) { toast(T("web.error", { err: res.error || "?" }), true); return false; }
   state.info = res;
   state.dirty = false;
+  state.sel = new Set();
+  state.anchor = null;
   $("#mem-empty").hidden = true;
   $("#mem-main").hidden = false;
   renderTable();
@@ -203,11 +206,12 @@ function renderTable() {
   for (const c of state.info.channels) {
     if (c.empty && hide) continue;
     if (q && !fold(`${c.name} ${mhz(c.freq)} ${c.comment}`).includes(q)) continue;
+    const sc = state.sel.has(c.number) ? " sel" : "";
     if (c.empty) {
-      rows.push(`<tr class="empty-row" data-n="${c.number}"><td class="n">${c.number}</td><td colspan="8">—</td></tr>`);
+      rows.push(`<tr class="empty-row${sc}" data-n="${c.number}"><td class="n">${c.number}</td><td colspan="8">—</td></tr>`);
       continue;
     }
-    rows.push(`<tr data-n="${c.number}"><td class="n">${c.number}</td><td>${esc(c.name)}</td>`
+    rows.push(`<tr class="${sc.trim()}" data-n="${c.number}"><td class="n">${c.number}</td><td>${esc(c.name)}</td>`
       + `<td class="freq">${mhz(c.freq)}</td><td>${esc(dupText(c))}</td>`
       + `<td class="freq">${c.duplex && c.duplex !== "split" && c.duplex !== "off" ? mhz(c.offset) : ""}</td>`
       + `<td>${esc(c.mode)}</td><td>${esc(toneText(c))}</td><td>${esc(c.power)}</td>`
@@ -215,6 +219,76 @@ function renderTable() {
   }
   tb.innerHTML = rows.join("");
   renderTitle();
+  renderSel();
+}
+
+// ---------- výběr řádků a kontextové menu (jako na desktopu) ----------
+function visibleNums() { return $$("#mem-table tbody tr").map((tr) => parseInt(tr.dataset.n, 10)); }
+function renderSel() {
+  $$("#mem-table tbody tr").forEach((tr) => tr.classList.toggle("sel", state.sel.has(parseInt(tr.dataset.n, 10))));
+  const n = state.sel.size;
+  $("#sel-info").textContent = n ? T("ed.selected", { n }) : T("web.hint_rows");
+}
+function selectRow(num, e) {
+  if (e && e.shiftKey && state.anchor != null) {
+    const vis = visibleNums();
+    const a = vis.indexOf(state.anchor), b = vis.indexOf(num);
+    if (a >= 0 && b >= 0) {
+      if (!(e.ctrlKey || e.metaKey)) state.sel.clear();
+      vis.slice(Math.min(a, b), Math.max(a, b) + 1).forEach((x) => state.sel.add(x));
+    }
+  } else if (e && (e.ctrlKey || e.metaKey)) {
+    if (state.sel.has(num)) state.sel.delete(num); else state.sel.add(num);
+    state.anchor = num;
+  } else {
+    state.sel = new Set([num]);
+    state.anchor = num;
+  }
+  renderSel();
+}
+function memOp(op, delta) {
+  if (!state.sel.size) { toast(T("ed.need_sel"), true); return; }
+  if (op === "delete_shift" && !confirm(T("del.shift_confirm", { n: state.sel.size }))) return;
+  const res = call("mem_op", op, JSON.stringify([...state.sel]), delta || 0);
+  if (!res.ok) { toast(T("web.error", { err: res.error || "?" }), true); return; }
+  state.info.channels = res.channels;
+  state.sel = new Set(res.sel);
+  state.anchor = res.sel.length ? res.sel[0] : null;
+  state.dirty = true;
+  renderTable();
+  const first = $("#mem-table tbody tr.sel");
+  if (first) first.scrollIntoView({ block: "nearest" });
+}
+function closeCtx() { $("#ctx-menu").hidden = true; }
+function openCtx(x, y) {
+  const menu = $("#ctx-menu");
+  const items = [
+    ["ed.edit", () => openEditor(Math.min(...state.sel))],
+    null,
+    ["↑ ed.move_up", () => memOp("move", -1)],
+    ["↓ ed.move_down", () => memOp("move", 1)],
+    ["ed.insert", () => memOp("insert")],
+    ["ed.delete_shift", () => memOp("delete_shift")],
+    ["ed.erase", () => memOp("erase")],
+    null,
+    ["ed.clear_sel", () => { state.sel.clear(); renderSel(); }],
+  ];
+  menu.innerHTML = "";
+  for (const it of items) {
+    if (!it) { menu.appendChild(document.createElement("hr")); continue; }
+    const [key, fn] = it;
+    const m = key.match(/^(\S) (.*)$/);
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = m ? `${m[1]}  ${T(m[2])}` : T(key);
+    b.addEventListener("click", () => { closeCtx(); fn(); });
+    menu.appendChild(b);
+  }
+  menu.hidden = false;
+  const r = menu.getBoundingClientRect();
+  menu.style.left = Math.min(x, window.innerWidth - r.width - 4) + "px";
+  menu.style.top = Math.min(y, window.innerHeight - r.height - 4) + "px";
+  menu.querySelector("button").focus();
 }
 
 // ---------- úprava kanálu ----------
@@ -569,9 +643,63 @@ function wire() {
   $("#rw-model").addEventListener("dblclick", () => runRw());
   $("#mem-filter").addEventListener("input", renderTable);
   $("#hide-empty").addEventListener("change", renderTable);
-  $("#mem-table tbody").addEventListener("click", (e) => {
+  const tbody = $("#mem-table tbody");
+  tbody.addEventListener("click", (e) => {
+    const tr = e.target.closest("tr");
+    if (tr) selectRow(parseInt(tr.dataset.n, 10), e);
+  });
+  tbody.addEventListener("dblclick", (e) => {
     const tr = e.target.closest("tr");
     if (tr) openEditor(parseInt(tr.dataset.n, 10));
+  });
+  tbody.addEventListener("contextmenu", (e) => {
+    const tr = e.target.closest("tr");
+    if (!tr) return;
+    e.preventDefault();
+    const num = parseInt(tr.dataset.n, 10);
+    if (!state.sel.has(num)) selectRow(num);   // klik mimo výběr → vyber jen ten řádek
+    openCtx(e.clientX, e.clientY);
+  });
+  document.addEventListener("mousedown", (e) => { if (!e.target.closest("#ctx-menu")) closeCtx(); });
+  window.addEventListener("blur", closeCtx);
+  $(".table-wrap").addEventListener("scroll", closeCtx);
+  document.addEventListener("keydown", (e) => {
+    if (!$("#ctx-menu").hidden) {
+      if (e.key === "Escape") { closeCtx(); e.preventDefault(); }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        const bs = $$("#ctx-menu button");
+        const i = bs.indexOf(document.activeElement);
+        bs[(i + (e.key === "ArrowDown" ? 1 : bs.length - 1)) % bs.length].focus();
+        e.preventDefault();
+      }
+      return;
+    }
+    // klávesy tabulky jen na stránce pamětí a mimo pole a dialogy
+    if (document.querySelector("dialog[open]") || state.page !== "mem" || !state.info) return;
+    if (e.target.closest("input, select, textarea")) return;
+    const k = e.key;
+    if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "a") {
+      state.sel = new Set(visibleNums()); renderSel(); e.preventDefault();
+    } else if (k === "Delete") {
+      memOp("delete_shift"); e.preventDefault();
+    } else if (k === "Enter" && state.sel.size) {
+      openEditor(Math.min(...state.sel)); e.preventDefault();
+    } else if (k === "Escape" && state.sel.size) {
+      state.sel.clear(); renderSel();
+    } else if (e.altKey && (k === "ArrowUp" || k === "ArrowDown")) {
+      memOp("move", k === "ArrowUp" ? -1 : 1); e.preventDefault();
+    } else if ((k === "ArrowUp" || k === "ArrowDown") && !e.altKey) {
+      const vis = visibleNums();
+      if (!vis.length) return;
+      const cur = vis.indexOf(state.anchor);
+      const next = vis[Math.max(0, Math.min(vis.length - 1, cur < 0 ? 0 : cur + (k === "ArrowUp" ? -1 : 1)))];
+      if (e.shiftKey) {
+        state.sel.add(next); state.anchor = next; renderSel();
+      } else selectRow(next);
+      const tr = $(`#mem-table tbody tr[data-n="${next}"]`);
+      if (tr) tr.scrollIntoView({ block: "nearest" });
+      e.preventDefault();
+    }
   });
   $("#f-duplex").addEventListener("change", updateEditorVisibility);
   $("#f-tmode").addEventListener("change", updateEditorVisibility);

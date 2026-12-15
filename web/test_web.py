@@ -128,6 +128,40 @@ try:
     ev("""(async()=>{state.dirty=false; await openFile(new File([window.__saved],'re.img'));})()""")
     c0 = ev("state.info.channels[0]")
     check(c0["name"] == "WEBTEST" and c0["freq"] == 145600000, "uložený obraz po znovuotevření sedí")
+    # výběr řádků a kontextové menu (skutečné události myši přes CDP)
+    def click_row(num, button="left", count=1, modifiers=0):
+        r = ev(f"""(()=>{{const tr=document.querySelector('#mem-table tbody tr[data-n="{num}"]');
+                 tr.scrollIntoView({{block:'center'}}); const b=tr.getBoundingClientRect();
+                 return [b.left+60, b.top+b.height/2];}})()""")
+        for typ in ("mousePressed", "mouseReleased"):
+            send("Input.dispatchMouseEvent", type=typ, x=r[0], y=r[1], button=button,
+                 clickCount=count, modifiers=modifiers)
+        return r
+    def names(lo, hi):
+        return ev(f"state.info.channels.filter(c=>c.number>={lo}&&c.number<={hi}).map(c=>c.empty?'':c.name)")
+    before = names(25, 31)
+    click_row(26)
+    click_row(28, modifiers=8)            # Shift = rozsah 26–28
+    check(ev("[...state.sel].sort((a,b)=>a-b).join(',')") == "26,27,28", "výběr Shift+klik 26–28")
+    click_row(27, button="right")
+    check(not ev("document.querySelector('#ctx-menu').hidden") and ev("state.sel.size") == 3,
+          "pravé tlačítko otevře menu a nechá výběr")
+    shot("03b-context-menu.png")
+    ev("$$('#ctx-menu button')[2].click()")   # ↓ Dolů
+    after = names(25, 31)
+    check(after[1] == before[4] and after[2:5] == before[1:4] and ev("[...state.sel].join(',')") == "27,28,29",
+          f"posun dolů: {after}")
+    ev("memOp('move', -1)")
+    check(names(25, 31) == before, "posun zpět nahoru")
+    ev("state.sel=new Set([26]); memOp('insert')")
+    check(names(26, 27) == ["", before[1]], "vložen prázdný řádek a zbytek posunut")
+    ev("window.confirm=()=>true; state.sel=new Set([26]); memOp('delete_shift')")
+    check(names(25, 31) == before, "smazat a posunout vrátí původní stav")
+    ev("state.sel=new Set([30]); memOp('erase')")
+    check(names(30, 31) == ["", before[6]], "vyprázdnit bez posunu")
+    click_row(25, count=2)
+    check(ev("document.querySelector('#edit-dlg').open && state.editing===25"), "dvojklik otevře úpravu")
+    ev("document.querySelector('#edit-dlg').close()")
     # rádio přes kabel: emulátor UV-5R místo skutečného portu
     with open(os.path.join(ROOT, "web", "test_fake_uv5r.js"), encoding="utf-8") as f:
         ev(f.read() + "; window.FakeUV5RPort = FakeUV5RPort; true")

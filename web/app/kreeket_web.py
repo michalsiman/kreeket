@@ -58,6 +58,7 @@ os.environ.setdefault("CHIRP_TESTENV", "1")
 from chirp import chirp_common, directory  # noqa: E402
 from chirp.okui import backend, blocks, i18n  # noqa: E402
 from chirp.okui.rcfg_names import rcfg_tr  # noqa: E402
+from chirp.okui import rgbcolor  # noqa: E402
 from chirp.okui import blockformat as bf  # noqa: E402
 
 WORK = "/tmp/kreeket"
@@ -334,7 +335,22 @@ def _rs_group(group) -> dict:
     import chirp.settings as cs
     out = {"label": rcfg_tr(group.get_shortname() or group.get_name()),
            "items": [], "groups": []}
+    # jas červená/zelená/modrá → jedna barva s paletou (jako desktop)
+    trips = rgbcolor.find_rgb(list(group))
+    first = {id(t[0]): t for t in trips}
+    member = {id(x) for t in trips for x in t}
     for el in group:
+        if id(el) in first:
+            vs = [_rs_value(rgbcolor._int_value(x)) for x in first[id(el)]]
+            if all(v is not None for v in vs):
+                out["items"].append({
+                    "label": rcfg_tr(rgbcolor.LABEL), "kind": "rgb",
+                    "values": vs, "custom": rcfg_tr(rgbcolor.CUSTOM),
+                    "palette": [{"label": rcfg_tr(n), "hex": h}
+                                for n, h in rgbcolor.PALETTE]})
+            continue
+        if id(el) in member:
+            continue
         if isinstance(el, cs.RadioSetting):
             vals = el.value if isinstance(el.value, list) else [el.value]
             # jedno vadné pole (chyba v ovladači) nesmí shodit celou stránku

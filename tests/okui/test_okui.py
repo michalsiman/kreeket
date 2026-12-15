@@ -902,3 +902,32 @@ def test_migrate_legacy_names(tmp_path):
     assert len(moved) == 2
     # podruhé už nic
     assert paths.migrate_legacy(home=str(home), cfg=str(cfg)) == []
+
+
+def test_rgb_backlight_colour():
+    """Jas R/G/B (UV-K10 Pro F4WAT) = jedna barva; paleta zapíše složky."""
+    from chirp.okui import rgbcolor
+    radio = backend.new_radio("Quansheng_UV-K10_Pro_F4WAT")
+    groups = list(radio.get_settings())
+    trips = [t for g in groups for t in rgbcolor.find_rgb(list(g))]
+    assert len(trips) == 1
+    assert [x.get_name() for x in trips[0]] == [
+        "red_brightness", "green_brightness", "blue_brightness"]
+    assert rgbcolor.to_hex([100, 50, 0], 0, 100) == "#ff8000"
+    assert rgbcolor.from_hex("#ff8000", 0, 100) == (100, 50, 0)
+    for _n, h in rgbcolor.PALETTE:       # stupnice 0–255 tam a zpět beze ztráty
+        assert rgbcolor.to_hex(rgbcolor.from_hex(h, 0, 255), 0, 255) == h
+    # desktop: editor s paletou, klik na vzorek nastaví všechny tři složky
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication, QPushButton
+    from chirp.okui import qt_app
+    QApplication.instance() or QApplication([])
+    w = qt_app.KreeketWindow()
+    ed = w._rgb_editor(trips[0])
+    sw = [b for b in ed.findChildren(QPushButton) if b.toolTip()]
+    assert len(sw) == len(rgbcolor.PALETTE)
+    blue = [b for b in sw if b.toolTip() in ("Blue", "Modrá")][0]
+    blue.click()
+    vals = [rgbcolor._int_value(x).get_value() for x in trips[0]]
+    assert vals == [0, 0, 100]

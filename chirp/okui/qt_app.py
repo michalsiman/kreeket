@@ -4563,9 +4563,26 @@ class KreeketWindow(QMainWindow):
         """Do layoutu karty poskládá položky skupiny dvousloupcově; podskupiny
         dostanou vlastní podnadpis a vlastní dvousloupcovou mřížku."""
         import chirp.settings as cs
+        from chirp.okui import rgbcolor
         pairs = []          # (label, editor) pro přímé RadioSetting
+        wides = []          # (label, editor) přes celou šířku (paleta barev)
         subgroups = []
+        # jas červená/zelená/modrá → jedna barva s paletou
+        trips = rgbcolor.find_rgb(list(group))
+        first = {id(t[0]): t for t in trips}
+        member = {id(x) for t in trips for x in t}
         for el in group:
+            if id(el) in first:
+                try:
+                    editor = self._rgb_editor(first[id(el)])
+                except Exception:
+                    LOG.exception("nelze sestavit výběr barvy")
+                    editor = None
+                if editor is not None:
+                    wides.append((QLabel(rcfg_tr(rgbcolor.LABEL) + ":"), editor))
+                continue
+            if id(el) in member:
+                continue
             if isinstance(el, cs.RadioSetting):
                 # jedno vadné pole (chyba v ovladači) nesmí shodit celou
                 # obrazovku nastavení – takovou položku jen přeskočíme
@@ -4601,12 +4618,85 @@ class KreeketWindow(QMainWindow):
             grid.setColumnStretch(1, 1)
             grid.setColumnStretch(4, 1)
             cl.addLayout(grid)
+        for lbl, editor in wides:
+            row = QHBoxLayout()
+            row.setContentsMargins(0, 4, 0, 0)
+            row.setSpacing(16)
+            row.addWidget(lbl)
+            row.addWidget(editor, 1)
+            cl.addLayout(row)
         for sub in subgroups:
             sub_name = sub.get_shortname() or sub.get_name()
             sub_head = QLabel(rcfg_tr(sub_name))
             sub_head.setObjectName("rcfgsub")
             cl.addWidget(sub_head)
             self._render_settings_items(cl, sub)
+
+    def _rgb_editor(self, trip):
+        """Barva podsvícení: paleta vzorků + vlastní barva (QColorDialog)
+        nad třemi nastaveními jasu červená/zelená/modrá."""
+        from chirp.okui import rgbcolor
+        from PySide6.QtWidgets import QColorDialog
+        vals = [rgbcolor._int_value(x) for x in trip]
+        lo, hi = int(vals[0].get_min()), int(vals[0].get_max())
+        box = QWidget()
+        hl = QHBoxLayout(box)
+        hl.setContentsMargins(0, 0, 0, 0)
+        hl.setSpacing(5)
+        prev = QFrame()
+        prev.setFixedSize(44, 24)
+        hl.addWidget(prev)
+        hl.addSpacing(6)
+        swatches = []
+        nums = QLabel()
+        nums.setObjectName("dim")
+
+        def cur_hex():
+            return rgbcolor.to_hex([v.get_value() for v in vals], lo, hi)
+
+        def show():
+            h = cur_hex()
+            prev.setStyleSheet(f"background:{h}; border:1px solid {T.LINE};"
+                               " border-radius:5px;")
+            nums.setText(" / ".join(str(v.get_value()) for v in vals))
+            cur = tuple(int(v.get_value()) for v in vals)
+            for b, bh in swatches:
+                # vybraný vzorek podle skutečných hodnot (hrubší stupnice)
+                ring = T.ACCENT if rgbcolor.from_hex(bh, lo, hi) == cur else T.LINE
+                b.setStyleSheet(f"background:{bh}; border:2px solid {ring};"
+                                " border-radius:11px;")
+
+        def apply(h):
+            try:
+                rgb = rgbcolor.from_hex(h, lo, hi)
+                for v, x in zip(vals, rgb):
+                    v.set_value(int(x))
+            except Exception as exc:
+                self.notify(t("rcfg.invalid", err=exc))
+            show()
+
+        for name, h in rgbcolor.PALETTE:
+            b = QPushButton()
+            b.setFixedSize(22, 22)
+            b.setCursor(Qt.PointingHandCursor)
+            b.setToolTip(rcfg_tr(name))
+            b.clicked.connect(lambda _=False, hh=h: apply(hh))
+            swatches.append((b, h))
+            hl.addWidget(b)
+
+        def custom():
+            c = QColorDialog.getColor(QColor(cur_hex()), box,
+                                      rcfg_tr(rgbcolor.LABEL))
+            if c.isValid():
+                apply(c.name())
+
+        hl.addSpacing(6)
+        hl.addWidget(self._btn(rcfg_tr(rgbcolor.CUSTOM), custom))
+        hl.addSpacing(6)
+        hl.addWidget(nums)
+        hl.addStretch(1)
+        show()
+        return box
 
     def _build_setting_editor(self, setting):
         """Z jednoho RadioSetting udělá editační widget (podle typu hodnoty)."""

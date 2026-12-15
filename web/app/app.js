@@ -220,6 +220,72 @@ function settingInput(v) {
   el.dataset.kind = v.kind;
   return el;
 }
+// barva podsvícení: tři složky (jas R/G/B) jako jedna barva s paletou
+function rgbHex(vals) {
+  const lo = vals[0].min, hi = vals[0].max;
+  return "#" + vals.map((v) => Math.round((Math.min(Math.max(v.value, lo), hi) - lo) / (hi - lo) * 255)
+    .toString(16).padStart(2, "0")).join("");
+}
+function rgbVals(hex, it) {
+  const lo = it.values[0].min, hi = it.values[0].max;
+  return [0, 1, 2].map((i) => lo + Math.round(parseInt(hex.substr(1 + i * 2, 2), 16) / 255 * (hi - lo)));
+}
+function rgbItem(it) {
+  const row = document.createElement("div");
+  row.className = "rcfg-item rcfg-rgb";
+  const sp = document.createElement("span");
+  sp.textContent = it.label;
+  const box = document.createElement("div");
+  box.className = "rcfg-vals rgb-box";
+  const prev = document.createElement("span");
+  prev.className = "rgb-preview";
+  const nums = document.createElement("span");
+  nums.className = "faint rgb-nums";
+  const sw = document.createElement("div");
+  sw.className = "rgb-swatches";
+  const pick = document.createElement("input");
+  pick.type = "color";
+  pick.title = it.custom;
+  const show = () => {
+    const hex = rgbHex(it.values);
+    prev.style.background = hex;
+    pick.value = hex;
+    nums.textContent = it.values.map((v) => v.value).join(" / ");
+    // vybraný vzorek podle skutečných hodnot (stupnice rádia může být hrubší)
+    const cur = it.values.map((v) => v.value).join(",");
+    sw.querySelectorAll("button").forEach((b) => b.classList.toggle("on", rgbVals(b.dataset.hex, it).join(",") === cur));
+  };
+  const apply = (hex) => {
+    const nv = rgbVals(hex, it);
+    for (let i = 0; i < 3; i++) {
+      const v = nv[i];
+      const res = call("set_setting", it.values[i].id, JSON.stringify(v));
+      if (!res.ok) { toast(T("rcfg.invalid", { err: res.error || "?" }), true); return; }
+      it.values[i].value = v;
+    }
+    state.rcfgPending = true;
+    $("#rcfg-save").textContent = T("rcfg.save") + " •";
+    show();
+  };
+  for (const p of it.palette) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "rgb-sw";
+    b.dataset.hex = p.hex;
+    b.title = p.label;
+    b.style.background = p.hex;
+    b.addEventListener("click", () => apply(p.hex));
+    sw.appendChild(b);
+  }
+  pick.addEventListener("input", (e) => apply(e.target.value));
+  const custom = document.createElement("label");
+  custom.className = "rgb-custom";
+  custom.append(pick, document.createTextNode(" " + it.custom));
+  box.append(prev, sw, custom, nums);
+  row.append(sp, box);
+  show();
+  return row;
+}
 function settingsGroup(g, sub) {
   const card = document.createElement(sub ? "div" : "section");
   if (!sub) card.className = "rcfg-card";
@@ -230,6 +296,7 @@ function settingsGroup(g, sub) {
     const grid = document.createElement("div");
     grid.className = "rcfg-grid";
     for (const it of g.items) {
+      if (it.kind === "rgb") { grid.appendChild(rgbItem(it)); continue; }
       const row = document.createElement("label");
       row.className = "rcfg-item";
       const sp = document.createElement("span");

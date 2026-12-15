@@ -473,6 +473,19 @@ try:
     ev("""(()=>{openEditor(5); document.querySelector('#f-name').value='TEST';
         document.querySelector('#f-freq').value='145.5000'; document.querySelector('#f-save').click();})()""")
     nxc = ev("$$('#mem-table th.x').length")
+    # barva podsvícení v Nastavení rádia: paleta místo tří čísel
+    ev("showPage('radio')")
+    time.sleep(0.3)
+    labels = ev("$$('.rcfg-item > span:first-child').map(s=>s.textContent)")
+    nsw = ev("$$('.rgb-sw').length")
+    ev("$$('.rgb-sw').find(b=>b.dataset.hex==='#ff8000').click()")
+    vals = ev("$$('.rgb-nums')[0].textContent")
+    prev = ev("getComputedStyle(document.querySelector('.rgb-preview')).backgroundColor")
+    check(nsw == 12 and "Barva podsvícení" in labels and not any("Jas –" in x for x in labels)
+          and vals == "100 / 50 / 0" and prev == "rgb(255, 128, 0)" and ev("state.rcfgPending"),
+          f"barva podsvícení: paleta {nsw} barev, oranžová = {vals}")
+    shot("05c-rgb.png")
+    ev("applySettings(); showPage('mem')")
     check(not ev("document.querySelector('#show-extra').disabled") and nxc > 5 and not ev("document.querySelector('#extra-why').textContent"),
           f"po uložení 1. kanálu se rozšířené sloupce objeví ({nxc})")
     check(ev("document.querySelector('#mem-nav-n').textContent") == "1", "menu Paměti: 1 obsazená")

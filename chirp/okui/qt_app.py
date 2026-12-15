@@ -2098,7 +2098,8 @@ class ChirpOKWindow(QMainWindow):
 
     def _fit_sidebar_width(self):
         """Šířka levého menu podle nejdelší položky (jazyk, počty v závorce),
-        aby se text vešel celý – min. 180 px, max. 300 px."""
+        aby se text vešel celý – min. 180 px, max. 300 px (u širšího písma
+        úměrně víc)."""
         if getattr(self, "sidebar_frame", None) is None:
             return
         if self._nav_collapsed:
@@ -2108,7 +2109,9 @@ class ChirpOKWindow(QMainWindow):
             need = self.nav.sizeHintForColumn(0) + 2 * self.nav.frameWidth() + 6
         except RuntimeError:
             return
-        width = max(180, min(300, need))
+        # strop roste s písmem (jiné systémové písmo, zvětšené písmo)
+        cap = max(300, self.nav.fontMetrics().horizontalAdvance("x" * 40))
+        width = max(180, min(cap, need))
         if self.sidebar_frame.width() != width:
             self.sidebar_frame.setFixedWidth(width)
 

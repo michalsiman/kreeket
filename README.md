@@ -12,10 +12,23 @@ blocks from GitHub and an interface in **10 languages**.
 
 **English** · [Čeština](README.cs.md)
 
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](COPYING)
-![Status](https://img.shields.io/badge/status-early%20development-orange)
-![Python](https://img.shields.io/badge/python-%E2%89%A5%203.10-blue)
-![Languages](https://img.shields.io/badge/languages-10-brightgreen)
+<p>
+<a href="https://github.com/michalsiman/kreeket/releases"><img alt="Release" src="https://img.shields.io/github/v/release/michalsiman/kreeket?include_prereleases&label=release&color=2ea44f"></a>
+<a href="https://github.com/michalsiman/kreeket/actions/workflows/build.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/michalsiman/kreeket/build.yml?branch=chirpok&label=build"></a>
+<a href="COPYING"><img alt="License GPLv3" src="https://img.shields.io/badge/license-GPLv3-blue"></a>
+<a href="SECURITY.md"><img alt="Signed updates" src="https://img.shields.io/badge/updates-signed%20Ed25519-6E40C9?logo=letsencrypt&logoColor=white"></a>
+<br>
+<a href="https://www.python.org"><img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white"></a>
+<a href="https://doc.qt.io/qtforpython-6/"><img alt="Qt 6 / PySide6" src="https://img.shields.io/badge/Qt%206-PySide6-41CD52?logo=qt&logoColor=white"></a>
+<a href="https://chirpmyradio.com"><img alt="CHIRP core" src="https://img.shields.io/badge/core-CHIRP-E8762D"></a>
+<img alt="Bluetooth LE" src="https://img.shields.io/badge/Bluetooth-LE-0082FC?logo=bluetooth&logoColor=white">
+<br>
+<img alt="Linux" src="https://img.shields.io/badge/Linux-FCC624?logo=linux&logoColor=black">
+<img alt="Windows" src="https://img.shields.io/badge/Windows-0078D6?logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDBoMTEuNHYxMS40SDB6TTEyLjYgMEgyNHYxMS40SDEyLjZ6TTAgMTIuNmgxMS40VjI0SDB6TTEyLjYgMTIuNkgyNFYyNEgxMi42eiIvPjwvc3ZnPg%3D%3D">
+<img alt="macOS" src="https://img.shields.io/badge/macOS-6E6E73?logo=apple&logoColor=white">
+<img alt="Radios" src="https://img.shields.io/badge/radios-580%2B-orange">
+<img alt="Languages" src="https://img.shields.io/badge/languages-10-brightgreen">
+</p>
 
 </div>
 

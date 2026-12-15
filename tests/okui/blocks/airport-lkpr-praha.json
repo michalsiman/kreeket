@@ -1,0 +1,159 @@
+{
+  "$schema": "https://raw.githubusercontent.com/michalsiman/kreeket-blocks/main/schema/block.schema.json",
+  "format": "kreeket-block",
+  "version": 1,
+  "name": "Prague Václav Havel Airport (LKPR) – ATC (listen only)",
+  "description": "Air traffic control frequencies of Praha/Ruzyně airport (AM). 8.33 kHz channels are given as published channel numbers. Listen only – never transmit on airband. Coordinates = aerodrome reference point.",
+  "i18n": {
+    "cs": {
+      "name": "Letiště Praha (LKPR) – řízení letového provozu (jen poslech)",
+      "description": "Kmitočty řízení letového provozu letiště Praha/Ruzyně (AM). Kanály 8,33 kHz jsou uvedeny jako publikovaná čísla kanálů. Jen poslech – na leteckém pásmu nikdy nevysílejte. Souřadnice = vztažný bod letiště (ARP)."
+    },
+    "sk": {
+      "name": "Letisko Praha (LKPR) – riadenie letovej prevádzky (len počúvanie)",
+      "description": "Frekvencie riadenia letovej prevádzky letiska Praha/Ruzyně (AM). Kanály 8,33 kHz sú uvedené ako publikované čísla kanálov. Len počúvanie – v leteckom pásme nikdy nevysielajte. Súradnice = vzťažný bod letiska (ARP)."
+    }
+  },
+  "countries": [
+    "CZ"
+  ],
+  "category": "aviation",
+  "tags": [
+    "airport",
+    "letiste",
+    "atc",
+    "lkpr",
+    "prague",
+    "praha",
+    "ruzyne"
+  ],
+  "source": "https://aim.rlp.cz/vfrmanual/actual/lkpr_text_en.html (ŘLP ČR VFR Manual, WEF 10 DEC 2026)",
+  "channels": [
+    {
+      "name": "LKPR ATIS",
+      "rx": 122.16,
+      "mode": "AM",
+      "rx_only": true,
+      "bandwidth": 8.33,
+      "location": "Praha/Ruzyně (LKPR)",
+      "lat": 50.100833,
+      "lon": 14.26,
+      "comment": "Ruzyně ATIS – automatic airport information. Listen only.",
+      "comment_i18n": {
+        "cs": "Ruzyně ATIS – automatické informace. Jen poslech.",
+        "sk": "Ruzyně ATIS – automatické informácie. Len počúvanie."
+      }
+    },
+    {
+      "name": "LKPR DEL",
+      "rx": 120.06,
+      "mode": "AM",
+      "rx_only": true,
+      "bandwidth": 8.33,
+      "location": "Praha/Ruzyně (LKPR)",
+      "lat": 50.100833,
+      "lon": 14.26,
+      "comment": "Ruzyně Delivery – departure clearances. Listen only.",
+      "comment_i18n": {
+        "cs": "Ruzyně Delivery – letová povolení. Jen poslech.",
+        "sk": "Ruzyně Delivery – letové povolenia. Len počúvanie."
+      }
+    },
+    {
+      "name": "LKPR GND",
+      "rx": 121.91,
+      "mode": "AM",
+      "rx_only": true,
+      "bandwidth": 8.33,
+      "location": "Praha/Ruzyně (LKPR)",
+      "lat": 50.100833,
+      "lon": 14.26,
+      "comment": "Ruzyně Ground – taxiing. Listen only.",
+      "comment_i18n": {
+        "cs": "Ruzyně Ground – pojíždění. Jen poslech.",
+        "sk": "Ruzyně Ground – rolovanie. Len počúvanie."
+      }
+    },
+    {
+      "name": "LKPR TWR",
+      "rx": 134.56,
+      "mode": "AM",
+      "rx_only": true,
+      "bandwidth": 8.33,
+      "location": "Praha/Ruzyně (LKPR)",
+      "lat": 50.100833,
+      "lon": 14.26,
+      "comment": "Ruzyně Tower – take-off and landing. Listen only.",
+      "comment_i18n": {
+        "cs": "Ruzyně Tower – vzlety a přistání. Jen poslech.",
+        "sk": "Ruzyně Tower – vzlety a pristátia. Len počúvanie."
+      }
+    },
+    {
+      "name": "LKPR RDR1",
+      "rx": 118.31,
+      "mode": "AM",
+      "rx_only": true,
+      "bandwidth": 8.33,
+      "location": "Praha/Ruzyně (LKPR)",
+      "lat": 50.100833,
+      "lon": 14.26,
+      "comment": "Ruzyně Radar. Listen only.",
+      "comment_i18n": {
+        "cs": "Ruzyně Radar. Jen poslech.",
+        "sk": "Ruzyně Radar. Len počúvanie."
+      }
+    },
+    {
+      "name": "LKPR RDR2",
+      "rx": 119.01,
+      "mode": "AM",
+      "rx_only": true,
+      "bandwidth": 8.33,
+      "location": "Praha/Ruzyně (LKPR)",
+      "lat": 50.100833,
+      "lon": 14.26,
+      "comment": "Ruzyně Radar. Listen only.",
+      "comment_i18n": {
+        "cs": "Ruzyně Radar. Jen poslech.",
+        "sk": "Ruzyně Radar. Len počúvanie."
+      }
+    },
+    {
+      "name": "PRAHA RDR1",
+      "rx": 120.53,
+      "mode": "AM",
+      "rx_only": true,
+      "bandwidth": 8.33,
+      "location": "Praha/Ruzyně (LKPR)",
+      "lat": 50.100833,
+      "lon": 14.26,
+      "comment": "Praha Radar. Listen only.",
+      "comment_i18n": {
+        "cs": "Praha Radar. Jen poslech.",
+        "sk": "Praha Radar. Len počúvanie."
+      }
+    },
+    {
+      "name": "PRAHA RDR2",
+      "rx": 127.58,
+      "mode": "AM",
+      "rx_only": true,
+      "bandwidth": 8.33,
+      "location": "Praha/Ruzyně (LKPR)",
+      "lat": 50.100833,
+      "lon": 14.26,
+      "comment": "Praha Radar. Listen only.",
+      "comment_i18n": {
+        "cs": "Praha Radar. Jen poslech.",
+        "sk": "Praha Radar. Len počúvanie."
+      }
+    }
+  ],
+  "author": {
+    "name": "OK1SIM",
+    "contact": "https://github.com/michalsiman"
+  },
+  "created": "2026-12-15",
+  "updated": "2026-12-15"
+}

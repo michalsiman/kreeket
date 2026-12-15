@@ -15,16 +15,19 @@ import logging
 import os
 import re
 import sys
+import time
 import traceback
+from html import escape as _html_escape
 from dataclasses import replace
 
 LOG = logging.getLogger(__name__)
 
 from PySide6.QtCore import (Qt, QAbstractTableModel, QModelIndex, QObject,
                             QRunnable, QThreadPool, Signal, QItemSelectionModel,
-                            QSize, QPointF, QRectF, QTimer)
+                            QSize, QPointF, QRectF, QTimer, QUrl)
 from PySide6.QtGui import (QAction, QBrush, QColor, QFont, QIcon, QPixmap,
-                           QPainter, QPen, QPolygonF, QKeySequence)
+                           QPainter, QPen, QPolygonF, QKeySequence,
+                           QDesktopServices)
 from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
                                QHBoxLayout, QLabel, QPushButton, QToolButton,
                                QMenu, QListWidget, QListWidgetItem, QTableView,
@@ -36,8 +39,9 @@ from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
                                QCompleter, QProgressBar, QPlainTextEdit,
                                QDoubleSpinBox)
 
-from chirp.okui import (APP_NAME, APP_VERSION, backend, presets, repeaters,
-                        updater, i18n)
+from chirp.okui import (APP_NAME, APP_VERSION, backend, blocks, updater,
+                        i18n)
+from chirp.okui import blockformat
 from chirp.okui import theme as T
 from chirp.okui.i18n import t
 from chirp import chirp_common
@@ -169,11 +173,7 @@ CFG_CONN_IS_BLE = "chirpok_conn_is_ble"   # poslední spojení bylo přes BLE?
 # cache seznamu „blankovatelných" modelů (prázdný obraz bez čtení z rádia)
 CFG_BLANK_SIG = "chirpok_blank_sig"       # otisk sady ovladačů (platnost cache)
 CFG_BLANK_IDENTS = "chirpok_blank_idents"  # identy oddělené \n
-
-_PRESET_GROUP_KEY = {
-    "Sdílené VKV/UKV": "presets.group.vhf",
-    "PMR446 (jen poslech)": "presets.group.pmr",
-}
+CFG_BLK_COUNTRY = "chirpok_blk_country"   # poslední filtr země v knihovně bloků
 
 # Sloupce tabulky kanálů: (i18n klíč, zarovnání, monospace, pevná šířka/None)
 (COL_NUM, COL_NAME, COL_RX, COL_DUP, COL_OFF, COL_MODE, COL_TONE, COL_CTC,
@@ -1709,7 +1709,6 @@ class ChirpOKWindow(QMainWindow):
         self.features = None
         self.channels: list[backend.Channel] = []
         self.loaded_path: str | None = None
-        self.repeater_channels: list[backend.Channel] = []
         self.scratch: list[backend.Channel] = []   # dočasný seznam pamětí
         self.scratch_model: ChannelModel | None = None
         # zapamatovaný stav seznamů (označení + odrolování) pro přepínání sekcí
@@ -3591,15 +3590,6 @@ class ChirpOKWindow(QMainWindow):
         self._render_radios_view()
 
     # ================= obrazovka: Dočasný seznam =================
-    @staticmethod
-    def _preset_to_channel(p, num):
-        dup = "off" if getattr(p, "rx_only", False) else (p.duplex or "")
-        return backend.Channel(
-            number=num, name=p.name, freq=p.freq, duplex=dup,
-            offset=p.offset or 0, mode=p.mode or "FM",
-            tmode=p.tmode or "", rtone=p.rtone, ctone=p.rtone,
-            comment=p.note or "")
-
     def _renumber_scratch(self):
         for i, c in enumerate(self.scratch):
             c.number = i + 1
@@ -3623,23 +3613,11 @@ class ChirpOKWindow(QMainWindow):
         load_btn.setObjectName("topaction")
         load_btn.setPopupMode(QToolButton.InstantPopup)
         lmenu = QMenu(load_btn)
-        for label, items in [
-            (t("temp.load_vhf"), presets.VHF_UHF_SHARED),
-            (t("temp.load_iaru_vhf"), presets.IARU_VHF_SIMPLEX),
-            (t("temp.load_iaru_uhf"), presets.IARU_UHF_SIMPLEX),
-            (t("temp.load_aprs"), presets.APRS_ISS),
-            (t("temp.load_rsk"), presets.RSK_SHARED_CR),
-            (t("temp.load_pmr"), presets.PMR446),
-            (t("temp.load_cb"), presets.CB_27MHZ),
-            (t("temp.load_marine"), presets.MARINE_VHF),
-            (t("temp.load_hzs"), presets.HZS_FIRE),
-        ]:
-            act = lmenu.addAction(label)
-            act.triggered.connect(
-                lambda _=False, it=items: self._scratch_load_presets(it))
-        lmenu.addSeparator()
-        rep_act = lmenu.addAction(t("temp.load_rep"))
-        rep_act.triggered.connect(lambda _=False: self._scratch_load_repeaters())
+        lib_act = lmenu.addAction("▦  " + t("blk.library"))
+        lib_act.triggered.connect(lambda _=False: self._blocks_dialog())
+        file_act = lmenu.addAction(t("blk.from_file"))
+        file_act.triggered.connect(lambda _=False: self._blocks_dialog(
+            open_file=True))
         load_btn.setMenu(lmenu)
         load.addWidget(load_btn)
         import_btn = self._toolbtn(t("temp.import"), self._scratch_import,
@@ -3767,9 +3745,6 @@ class ChirpOKWindow(QMainWindow):
             self.scratch.extend(new_channels)
         self._scratch_refresh()
 
-    def _scratch_load_presets(self, items):
-        self._scratch_add(self._preset_to_channel(p, 0) for p in items)
-
     def _scratch_import(self):
         path, _ = QFileDialog.getOpenFileName(
             self, t("temp.import"), os.path.expanduser("~"),
@@ -3791,27 +3766,417 @@ class ChirpOKWindow(QMainWindow):
             self.notify(t("temp.import_ok", n=len(channels),
                           file=os.path.basename(path)))
 
-    def _scratch_load_repeaters(self):
-        self._set_status(t("rep.downloading"))
+    # ================= knihovna bloků (GitHub) =================
+    def _block_library(self):
+        """Knihovna bloků z lokální cache (načte se líně, bez sítě)."""
+        if getattr(self, "_blk_lib", None) is None:
+            self._blk_lib = blocks.load_cached()
+        return self._blk_lib
+
+    def _blocks_dialog(self, open_file=False):
+        """Knihovna bloků: hledání, filtr země/kategorie, náhled kanálů,
+        aktualizace z GitHubu a přidání do dočasného seznamu."""
+        self._block_library()
+        lang = i18n.get_lang()
+        local: list = []                     # bloky načtené ze souboru
+        dlg = QDialog(self)
+        dlg.setWindowTitle(t("blk.title"))
+        dlg.resize(1080, 660)
+        root = QVBoxLayout(dlg)
+        root.setSpacing(8)
+
+        # --- horní lišta: hledání, země, kategorie, aktualizace ---
+        top = QHBoxLayout()
+        search = QLineEdit()
+        search.setPlaceholderText(t("blk.search_ph"))
+        search.setClearButtonEnabled(True)
+        top.addWidget(search, 1)
+        country = QComboBox()
+        category = QComboBox()
+        top.addWidget(country)
+        top.addWidget(category)
+        upd_btn = self._primary_btn("⟳  " + t("blk.update"), lambda: None)
+        top.addWidget(upd_btn)
+        root.addLayout(top)
+
+        status = QLabel("")
+        status.setObjectName("dim")
+        status.setWordWrap(True)
+        root.addWidget(status)
+
+        # --- seznam bloků | detail ---
+        body = QHBoxLayout()
+        lst = QListWidget()
+        lst.setObjectName("list")
+        lst.setMinimumWidth(330)
+        lst.setMaximumWidth(420)
+        lst.setAlternatingRowColors(True)
+        lst.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        lst.setTextElideMode(Qt.ElideRight)
+        lst.setWordWrap(False)
+        body.addWidget(lst)
+        right = QVBoxLayout()
+        d_title = QLabel("")
+        d_title.setStyleSheet("font-weight:700; font-size:15px;")
+        d_title.setWordWrap(True)
+        d_desc = QLabel("")
+        d_desc.setWordWrap(True)
+        d_meta = QLabel("")
+        d_meta.setObjectName("dim")
+        d_meta.setWordWrap(True)
+        d_meta.setTextFormat(Qt.RichText)
+        d_meta.setOpenExternalLinks(True)
+        right.addWidget(d_title)
+        right.addWidget(d_desc)
+        right.addWidget(d_meta)
+        cols = [t("blk.col.name"), t("blk.col.rx"), t("blk.col.tx"),
+                t("blk.col.mode"), t("blk.col.tone"), t("blk.col.power"),
+                t("blk.col.place"), t("blk.col.note")]
+        model = _SimpleModel(cols)
+        table = QTableView()
+        table.setModel(model)
+        table.verticalHeader().setVisible(False)
+        table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        table.setSelectionMode(QAbstractItemView.NoSelection)
+        table.setAlternatingRowColors(True)
+        hh = table.horizontalHeader()
+        hh.setSectionResizeMode(QHeaderView.Interactive)
+        hh.setStretchLastSection(True)
+        for i, wdt in enumerate((130, 90, 90, 60, 110, 60, 160)):
+            table.setColumnWidth(i, wdt)
+        right.addWidget(table, 1)
+        empty = QLabel("")
+        empty.setWordWrap(True)
+        empty.setAlignment(Qt.AlignCenter)
+        empty.setObjectName("dim")
+        right.addWidget(empty, 1)
+        body.addLayout(right, 1)
+        root.addLayout(body, 1)
+
+        # --- spodní lišta ---
+        bar = QHBoxLayout()
+        add_btn = self._primary_btn(t("blk.add"), lambda: None)
+        bar.addWidget(add_btn)
+        file_btn = self._btn(t("blk.from_file"), lambda: None)
+        bar.addWidget(file_btn)
+        how_btn = self._btn(t("blk.howto"), lambda: QDesktopServices.openUrl(
+            QUrl(blocks.HOWTO_URL)))
+        bar.addWidget(how_btn)
+        bar.addStretch(1)
+        bar.addWidget(self._btn(t("blk.close"), dlg.reject))
+        root.addLayout(bar)
+
+        state = {"shown": []}
+
+        def all_blocks():
+            return local + list(self._blk_lib.blocks)
+
+        def fill_filters():
+            cur_c = country.currentData() if country.count() else \
+                get_cfg(CFG_BLK_COUNTRY)
+            cur_k = category.currentData() if category.count() else ""
+            country.blockSignals(True)
+            category.blockSignals(True)
+            country.clear()
+            country.addItem(t("blk.country_all"), "")
+            codes = set(self._blk_lib.countries())
+            for b in local:
+                for c in b.countries:
+                    if c != "all":
+                        codes.update(blockformat.REGIONS.get(c, (c,)))
+            for c in sorted(codes):
+                country.addItem(c, c)
+            i = country.findData(cur_c or "")
+            country.setCurrentIndex(max(i, 0))
+            category.clear()
+            category.addItem(t("blk.cat_all"), "")
+            cats = sorted({b.category for b in all_blocks()},
+                          key=lambda c: blockformat.CATEGORIES.index(c))
+            for c in cats:
+                category.addItem(t("blk.cat." + c), c)
+            i = category.findData(cur_k or "")
+            category.setCurrentIndex(max(i, 0))
+            country.blockSignals(False)
+            category.blockSignals(False)
+
+        def update_status():
+            lib_ = self._blk_lib
+            if lib_.empty and not local:
+                status.setText(t("blk.status_none"))
+                return
+            when = ""
+            if lib_.fetched_at:
+                when = time.strftime("%Y-%m-%d %H:%M",
+                                     time.localtime(lib_.fetched_at))
+            txt = t("blk.status", n=len(lib_.blocks), date=when or "—")
+            if lib_.errors:
+                txt += "  ·  " + t("blk.invalid_some", n=len(lib_.errors))
+            status.setText(txt)
+
+        def show_detail(block):
+            has = block is not None
+            table.setVisible(has)
+            empty.setVisible(not has)
+            add_btn.setEnabled(has)
+            if not has:
+                d_title.setText("")
+                d_desc.setText("")
+                d_meta.setText("")
+                model.beginResetModel()
+                model.rows = []
+                model.endResetModel()
+                if self._blk_lib.empty and not local:
+                    empty.setText(t("blk.empty"))
+                else:
+                    empty.setText(t("blk.none_found") if not state["shown"]
+                                  else t("blk.pick"))
+                return
+            d_title.setText(block.name_for(lang))
+            d_desc.setText(block.description_for(lang))
+            esc = _html_escape
+            ctry = ", ".join(t("blk.all_countries") if c == "all" else c
+                             for c in block.countries)
+            meta = [f"<b>{esc(t('blk.countries'))}:</b> {esc(ctry)}",
+                    f"<b>{esc(t('blk.category'))}:</b> "
+                    f"{esc(t('blk.cat.' + block.category))}",
+                    f"<b>{esc(t('blk.channels_lbl'))}:</b> "
+                    f"{len(block.channels)}"
+                    + (f" ({esc(t('blk.with_pos', n=block.positioned_count))})"
+                       if block.positioned_count else "")]
+            who = esc(block.author_name)
+            contact = block.author_contact
+            if contact:
+                if contact.startswith(("http://", "https://")):
+                    who += (f' – <a style="color:{T.ACCENT}" '
+                            f'href="{esc(contact)}">{esc(contact)}</a>')
+                elif "@" in contact and " " not in contact:
+                    who += (f' – <a style="color:{T.ACCENT}" '
+                            f'href="mailto:{esc(contact)}">'
+                            f'{esc(contact)}</a>')
+                else:
+                    who += " – " + esc(contact)
+            meta.append(f"<b>{esc(t('blk.author'))}:</b> {who}")
+            meta.append(f"<b>{esc(t('blk.created'))}:</b> {esc(block.created)}"
+                        f"  ·  <b>{esc(t('blk.updated_on'))}:</b> "
+                        f"{esc(block.updated)}")
+            if block.source:
+                src = esc(block.source)
+                if block.source.startswith(("http://", "https://")):
+                    src = f'<a style="color:{T.ACCENT}" href="{src}">{src}</a>'
+                meta.append(f"<b>{esc(t('blk.source'))}:</b> {src}")
+            if block.path:
+                meta.append(f"<span>{esc(block.path)}</span>")
+            if block.is_dynamic:
+                prov = block.dynamic.get("provider", "")
+                meta.insert(2, f"<b>{esc(t('blk.online'))}:</b> "
+                               f"{esc(prov)}")
+            d_meta.setText("<br>".join(meta))
+            if block.is_dynamic:
+                table.setVisible(False)
+                empty.setVisible(True)
+                if not block.provider_supported:
+                    empty.setText(t("blk.online_unsupported"))
+                    add_btn.setEnabled(False)
+                else:
+                    empty.setText(t("blk.online_info"))
+                model.beginResetModel()
+                model.rows = []
+                model.endResetModel()
+                return
+            rows = []
+            for ch in block.channels:
+                tx = ""
+                if ch.rx_only:
+                    tx = t("blk.rx_only")
+                elif ch.tx_hz is not None:
+                    tx = f"{ch.tx_hz / 1e6:.5f}"
+                place = ch.location
+                if ch.has_position:
+                    pos = f"📍 {ch.lat:.4f}, {ch.lon:.4f}"
+                    place = f"{place}  {pos}" if place else pos
+                rows.append([ch.name, f"{ch.rx_hz / 1e6:.5f}", tx,
+                             ch.effective_mode, blocks.tone_text(ch),
+                             ch.power, place, ch.comment_for(lang)])
+            model.beginResetModel()
+            model.rows = rows
+            model.endResetModel()
+
+        def refresh(select_id=None):
+            q = search.text()
+            ctry = country.currentData() or ""
+            cat = category.currentData() or ""
+            shown = [b for b in all_blocks()
+                     if b.applies_to(ctry) and (not cat or b.category == cat)
+                     and b.matches(q)]
+            state["shown"] = shown
+            lst.blockSignals(True)
+            lst.clear()
+            sel_row = 0
+            for i, b in enumerate(shown):
+                ctxt = ", ".join(t("blk.all_countries") if c == "all" else c
+                                 for c in b.countries)
+                src = f"  ·  {t('blk.local')}" if b in local else ""
+                it = QListWidgetItem(
+                    f"{b.name_for(lang)}\n"
+                    f"{ctxt}  ·  "
+                    + (("🌐 " + t("blk.online")) if b.is_dynamic
+                       else t("blk.n_channels", n=len(b.channels))) +
+                    f"  ·  {t('blk.cat.' + b.category)}{src}")
+                it.setToolTip(b.description_for(lang))
+                lst.addItem(it)
+                if select_id is not None and b is select_id:
+                    sel_row = i
+            lst.blockSignals(False)
+            if shown:
+                lst.setCurrentRow(sel_row)
+                show_detail(shown[sel_row])
+            else:
+                show_detail(None)
+            update_status()
+
+        def current_block():
+            r = lst.currentRow()
+            return state["shown"][r] if 0 <= r < len(state["shown"]) else None
+
+        def on_country():
+            set_cfg(CFG_BLK_COUNTRY, country.currentData() or "")
+            refresh()
+
+        def do_update():
+            upd_btn.setEnabled(False)
+            status.setText(t("blk.updating"))
+
+            def job(sig):
+                return blocks.update(
+                    progress=lambda p: sig.progress_pct.emit(p))
+
+            worker = _Worker(job)
+
+            def done(new_lib):
+                self._blk_lib = new_lib
+                try:
+                    upd_btn.setEnabled(True)
+                    fill_filters()
+                    refresh()
+                except RuntimeError:          # dialog mezitím zavřen
+                    pass
+                msg = t("blk.updated", n=len(new_lib.blocks))
+                if new_lib.errors:
+                    msg += "  " + t("blk.invalid_some", n=len(new_lib.errors))
+                self.notify(msg)
+
+            def err(m):
+                try:
+                    upd_btn.setEnabled(True)
+                    update_status()
+                except RuntimeError:
+                    pass
+                self.notify(t("blk.update_err", err=m))
+
+            worker.signals.done.connect(done)
+            worker.signals.error.connect(err)
+            self._start(worker, comm=True, direction=t("blk.dir"))
+
+        def do_add():
+            b = current_block()
+            if b is None:
+                return
+            if b.is_dynamic:
+                dlg.accept()
+                self._blocks_add_dynamic(b)
+                return
+            chans = blocks.to_channels(b, lang)
+            dlg.accept()
+            before = len(self.scratch)
+            self._scratch_add(chans)
+            if len(self.scratch) != before or not before:
+                self.notify(t("blk.added", n=len(chans),
+                              name=b.name_for(lang)))
+
+        def do_file():
+            path, _ = QFileDialog.getOpenFileName(
+                dlg, t("blk.file_title"), os.path.expanduser("~"),
+                "KREEKET block (*.json);;JSON (*.json)")
+            if not path:
+                return
+            try:
+                b = blocks.load_file(path)
+            except blockformat.BlockError as exc:
+                QMessageBox.warning(dlg, t("blk.file_title"), t(
+                    "blk.file_err", err="\n".join(
+                        "• " + e for e in exc.errors[:15])))
+                return
+            except Exception as exc:
+                QMessageBox.warning(dlg, t("blk.file_title"), t(
+                    "blk.file_err", err=str(exc)))
+                return
+            local.insert(0, b)
+            search.clear()
+            fill_filters()
+            country.setCurrentIndex(0)
+            category.setCurrentIndex(0)
+            refresh(select_id=b)
+            self.notify(t("blk.file_ok", name=b.name_for(lang)))
+
+        upd_btn.clicked.disconnect()
+        upd_btn.clicked.connect(do_update)
+        add_btn.clicked.disconnect()
+        add_btn.clicked.connect(do_add)
+        file_btn.clicked.disconnect()
+        file_btn.clicked.connect(do_file)
+        search.textChanged.connect(lambda _t: refresh())
+        country.currentIndexChanged.connect(lambda _i: on_country())
+        category.currentIndexChanged.connect(lambda _i: refresh())
+        lst.currentRowChanged.connect(
+            lambda r: show_detail(current_block()))
+        lst.itemDoubleClicked.connect(lambda _it: do_add())
+
+        fill_filters()
+        refresh()
+        self._blk_dialog = dlg               # pro testy / snímky obrazovky
+        self._blk_widgets = {"search": search, "country": country,
+                             "category": category, "list": lst,
+                             "table": table, "status": status,
+                             "update": do_update, "add": do_add}
+        if open_file:
+            QTimer.singleShot(0, do_file)
+        if getattr(self, "_blk_no_exec", False):  # testy: bez modální smyčky
+            dlg.show()
+            return dlg
+        dlg.exec()
+        return dlg
+
+    def _blocks_add_dynamic(self, block):
+        """Online blok: stáhne kanály od poskytovatele a přidá je do
+        dočasného seznamu."""
+        lang = i18n.get_lang()
+        name = block.name_for(lang)
+        self._set_status(t("blk.online_fetching", name=name))
+        ctx = {"rb_token": get_cfg(CFG_RB_TOKEN),
+               "rb_contact": get_cfg(CFG_RB_CONTACT)}
 
         def job(sig):
-            return self._fetch_repeaters_src(
-                lambda s, p: sig.progress.emit(f"{s} ({p}%)"))
+            return blocks.fetch_dynamic(
+                block, ctx, progress=lambda s_, p: sig.progress_pct.emit(p))
 
         worker = _Worker(job)
-        worker.signals.progress.connect(self._set_status)
 
-        def done(res):
-            if res.ok:
-                self._set_status(t("rep.downloaded", n=len(res.channels)))
-                self._scratch_add(res.channels)
+        def done(chans):
+            self._set_status(t("blk.added", n=len(chans), name=name))
+            before = len(self.scratch)
+            self._scratch_add(chans)
+            if len(self.scratch) != before or not before:
+                self.notify(t("blk.added", n=len(chans), name=name))
+
+        def err(m):
+            if "RepeaterBook token missing" in str(m):
+                self.notify(t("blk.need_rb_token"))
             else:
-                self.notify(t("rep.failed", err=res.error))
+                self.notify(t("blk.online_err", name=name, err=m))
 
         worker.signals.done.connect(done)
-        worker.signals.error.connect(
-            lambda msg: self.notify(t("rep.failed", err=msg)))
-        self._start(worker)
+        worker.signals.error.connect(err)
+        self._start(worker, comm=True, direction=t("blk.dir"))
 
     def _scratch_clear(self):
         if not self.scratch:
@@ -3969,130 +4334,6 @@ class ChirpOKWindow(QMainWindow):
         self._update_nav_counts()
         if self._nav == NAV_KANALY:
             self._show_channels()
-
-    # ================= obrazovka: Předvolby =================
-    def _show_presets(self):
-        self.title.setText(t("presets.title"))
-        w = QWidget()
-        lay = QVBoxLayout(w)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(8)
-        intro = QLabel(t("presets.intro"))
-        intro.setObjectName("dim")
-        intro.setWordWrap(True)
-        lay.addWidget(intro)
-        if self._radio_loaded():
-            lay.addWidget(self._primary_btn(
-                t("presets.apply"),
-                lambda: self._apply_specs(presets.all_presets(),
-                                          t("what.presets"))))
-        else:
-            need = QLabel(t("presets.need_image"))
-            need.setObjectName("dim")
-            lay.addWidget(need)
-        warn = QLabel("⚠  " + t("presets.pmr_warn"))
-        warn.setObjectName("warn")
-        warn.setWordWrap(True)
-        lay.addWidget(warn)
-        for title, items in presets.GROUPS.items():
-            label = t(_PRESET_GROUP_KEY.get(title, "")) or title
-            head = QLabel(label)
-            head.setStyleSheet("font-weight:600;")
-            lay.addWidget(head)
-            lay.addWidget(self._preset_table(items))
-        lay.addStretch(1)
-        self._set_body(w)
-
-    def _preset_table(self, items):
-        view = QTableView()
-        cols = [t("presets.col.name"), t("presets.col.freq"),
-                t("presets.col.mode"), "", t("presets.col.note")]
-        model = _SimpleModel(cols)
-        for p in items:
-            rx = t("presets.rx_only") if p.rx_only else ""
-            model.rows.append([p.name, f"{p.freq/1_000_000:.5f}", p.mode, rx,
-                               p.note or ""])
-        view.setModel(model)
-        view.verticalHeader().setVisible(False)
-        view.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        view.setSelectionMode(QAbstractItemView.NoSelection)
-        view.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-        view.setFixedHeight(32 + ROW_H * len(items) + 2)
-        return view
-
-    # ================= obrazovka: Repeatery =================
-    def _show_repeaters(self):
-        self.title.setText(t("rep.title"))
-        w = QWidget()
-        lay = QVBoxLayout(w)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(8)
-        intro = QLabel(t("rep.intro"))
-        intro.setObjectName("dim")
-        intro.setWordWrap(True)
-        lay.addWidget(intro)
-        row = QHBoxLayout()
-        row.addWidget(self._primary_btn(t("rep.download"),
-                                        self._fetch_repeaters))
-        row.addStretch(1)
-        lay.addLayout(row)
-        if self.repeater_channels:
-            found = QLabel(t("rep.found", n=len(self.repeater_channels)))
-            found.setStyleSheet("font-weight:600;")
-            lay.addWidget(found)
-            if self._radio_loaded():
-                lay.addWidget(self._btn(
-                    t("rep.add"),
-                    lambda: self._apply_specs(self.repeater_channels,
-                                              t("what.repeaters"))))
-            lay.addWidget(self._simple_channel_table(self.repeater_channels),
-                          1)
-        else:
-            lay.addStretch(1)
-        self._set_body(w)
-
-    def _simple_channel_table(self, channels):
-        view = QTableView()
-        model = ChannelModel(self, channels)
-        view.setModel(model)
-        self._configure_table(view)
-        view.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        view.setSelectionMode(QAbstractItemView.NoSelection)
-        return view
-
-    def _fetch_repeaters_src(self, progress_cb):
-        """Vybere zdroj převaděčů: je-li nastavený RepeaterBook token, použije
-        RepeaterBook; jinak veřejný český zdroj smoce.net."""
-        token = get_cfg(CFG_RB_TOKEN)
-        if token:
-            return repeaters.fetch_repeaterbook(
-                token, get_cfg(CFG_RB_CONTACT), progress=progress_cb)
-        return repeaters.fetch_czech_repeaters(progress=progress_cb)
-
-    def _fetch_repeaters(self):
-        self._set_status(t("rep.downloading"))
-
-        def job(sig):
-            return self._fetch_repeaters_src(
-                lambda s, p: sig.progress.emit(f"{s} ({p}%)"))
-
-        worker = _Worker(job)
-        worker.signals.progress.connect(self._set_status)
-
-        def done(res):
-            if res.ok:
-                self.repeater_channels = res.channels
-                self._set_status(t("rep.downloaded", n=len(res.channels)))
-            else:
-                self.repeater_channels = []
-                self.notify(t("rep.failed", err=res.error))
-            if self._nav == NAV_REPEATERY:
-                self._show_repeaters()
-
-        worker.signals.done.connect(done)
-        worker.signals.error.connect(
-            lambda msg: self.notify(t("rep.failed", err=msg)))
-        self._start(worker)
 
     # ================= obrazovka: Nastavení rádia =================
     def _show_radio_settings(self):

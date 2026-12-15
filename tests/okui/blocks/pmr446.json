@@ -1,0 +1,243 @@
+{
+  "$schema": "https://raw.githubusercontent.com/michalsiman/kreeket-blocks/main/schema/block.schema.json",
+  "format": "kreeket-block",
+  "version": 1,
+  "name": "PMR446 (16 analogue channels)",
+  "description": "Licence-free PMR446, 16 analogue channels (harmonised 2021), 12.5 kHz, 0.5 W. Marked receive-only: transmitting is allowed only with a certified PMR446 radio, not with an amateur transceiver.",
+  "i18n": {
+    "cs": {
+      "name": "PMR446 (16 analogových kanálů)",
+      "description": "Bezlicenční PMR446, 16 analogových kanálů (harmonizace 2021), rozteč 12,5 kHz, 0,5 W. Označeno jen pro poslech: vysílat smí jen certifikovaná PMR446 stanice, ne amatérská radiostanice."
+    },
+    "sk": {
+      "name": "PMR446 (16 analógových kanálov)",
+      "description": "Bezlicenčné PMR446, 16 analógových kanálov (harmonizácia 2021), rozstup 12,5 kHz, 0,5 W. Označené len na počúvanie: vysielať smie len certifikovaná PMR446 stanica, nie amatérska rádiostanica."
+    }
+  },
+  "countries": [
+    "CEPT"
+  ],
+  "category": "pmr",
+  "tags": [
+    "pmr",
+    "pmr446",
+    "licence-free"
+  ],
+  "source": "ECC Decision (15)05, ČTÚ VO-R/1",
+  "channels": [
+    {
+      "name": "PMR 1",
+      "rx": 446.00625,
+      "mode": "NFM",
+      "rx_only": true,
+      "bandwidth": 12.5,
+      "power": 0.5,
+      "comment": "PMR446 – transmit only with a certified PMR446 radio",
+      "comment_i18n": {
+        "cs": "PMR446 – vysílat jen certifikovanou PMR stanicí",
+        "sk": "PMR446 – vysielať len certifikovanou PMR stanicou"
+      }
+    },
+    {
+      "name": "PMR 2",
+      "rx": 446.01875,
+      "mode": "NFM",
+      "rx_only": true,
+      "bandwidth": 12.5,
+      "power": 0.5,
+      "comment": "PMR446 – transmit only with a certified PMR446 radio",
+      "comment_i18n": {
+        "cs": "PMR446 – vysílat jen certifikovanou PMR stanicí",
+        "sk": "PMR446 – vysielať len certifikovanou PMR stanicou"
+      }
+    },
+    {
+      "name": "PMR 3",
+      "rx": 446.03125,
+      "mode": "NFM",
+      "rx_only": true,
+      "bandwidth": 12.5,
+      "power": 0.5,
+      "comment": "PMR446 – transmit only with a certified PMR446 radio",
+      "comment_i18n": {
+        "cs": "PMR446 – vysílat jen certifikovanou PMR stanicí",
+        "sk": "PMR446 – vysielať len certifikovanou PMR stanicou"
+      }
+    },
+    {
+      "name": "PMR 4",
+      "rx": 446.04375,
+      "mode": "NFM",
+      "rx_only": true,
+      "bandwidth": 12.5,
+      "power": 0.5,
+      "comment": "PMR446 – transmit only with a certified PMR446 radio",
+      "comment_i18n": {
+        "cs": "PMR446 – vysílat jen certifikovanou PMR stanicí",
+        "sk": "PMR446 – vysielať len certifikovanou PMR stanicou"
+      }
+    },
+    {
+      "name": "PMR 5",
+      "rx": 446.05625,
+      "mode": "NFM",
+      "rx_only": true,
+      "bandwidth": 12.5,
+      "power": 0.5,
+      "comment": "PMR446 – transmit only with a certified PMR446 radio",
+      "comment_i18n": {
+        "cs": "PMR446 – vysílat jen certifikovanou PMR stanicí",
+        "sk": "PMR446 – vysielať len certifikovanou PMR stanicou"
+      }
+    },
+    {
+      "name": "PMR 6",
+      "rx": 446.06875,
+      "mode": "NFM",
+      "rx_only": true,
+      "bandwidth": 12.5,
+      "power": 0.5,
+      "comment": "PMR446 – transmit only with a certified PMR446 radio",
+      "comment_i18n": {
+        "cs": "PMR446 – vysílat jen certifikovanou PMR stanicí",
+        "sk": "PMR446 – vysielať len certifikovanou PMR stanicou"
+      }
+    },
+    {
+      "name": "PMR 7",
+      "rx": 446.08125,
+      "mode": "NFM",
+      "rx_only": true,
+      "bandwidth": 12.5,
+      "power": 0.5,
+      "comment": "PMR446 – transmit only with a certified PMR446 radio",
+      "comment_i18n": {
+        "cs": "PMR446 – vysílat jen certifikovanou PMR stanicí",
+        "sk": "PMR446 – vysielať len certifikovanou PMR stanicou"
+      }
+    },
+    {
+      "name": "PMR 8",
+      "rx": 446.09375,
+      "mode": "NFM",
+      "rx_only": true,
+      "bandwidth": 12.5,
+      "power": 0.5,
+      "comment": "PMR446 – transmit only with a certified PMR446 radio",
+      "comment_i18n": {
+        "cs": "PMR446 – vysílat jen certifikovanou PMR stanicí",
+        "sk": "PMR446 – vysielať len certifikovanou PMR stanicou"
+      }
+    },
+    {
+      "name": "PMR 9",
+      "rx": 446.10625,
+      "mode": "NFM",
+      "rx_only": true,
+      "bandwidth": 12.5,
+      "power": 0.5,
+      "comment": "PMR446 – transmit only with a certified PMR446 radio",
+      "comment_i18n": {
+        "cs": "PMR446 – vysílat jen certifikovanou PMR stanicí",
+        "sk": "PMR446 – vysielať len certifikovanou PMR stanicou"
+      }
+    },
+    {
+      "name": "PMR 10",
+      "rx": 446.11875,
+      "mode": "NFM",
+      "rx_only": true,
+      "bandwidth": 12.5,
+      "power": 0.5,
+      "comment": "PMR446 – transmit only with a certified PMR446 radio",
+      "comment_i18n": {
+        "cs": "PMR446 – vysílat jen certifikovanou PMR stanicí",
+        "sk": "PMR446 – vysielať len certifikovanou PMR stanicou"
+      }
+    },
+    {
+      "name": "PMR 11",
+      "rx": 446.13125,
+      "mode": "NFM",
+      "rx_only": true,
+      "bandwidth": 12.5,
+      "power": 0.5,
+      "comment": "PMR446 – transmit only with a certified PMR446 radio",
+      "comment_i18n": {
+        "cs": "PMR446 – vysílat jen certifikovanou PMR stanicí",
+        "sk": "PMR446 – vysielať len certifikovanou PMR stanicou"
+      }
+    },
+    {
+      "name": "PMR 12",
+      "rx": 446.14375,
+      "mode": "NFM",
+      "rx_only": true,
+      "bandwidth": 12.5,
+      "power": 0.5,
+      "comment": "PMR446 – transmit only with a certified PMR446 radio",
+      "comment_i18n": {
+        "cs": "PMR446 – vysílat jen certifikovanou PMR stanicí",
+        "sk": "PMR446 – vysielať len certifikovanou PMR stanicou"
+      }
+    },
+    {
+      "name": "PMR 13",
+      "rx": 446.15625,
+      "mode": "NFM",
+      "rx_only": true,
+      "bandwidth": 12.5,
+      "power": 0.5,
+      "comment": "PMR446 – transmit only with a certified PMR446 radio",
+      "comment_i18n": {
+        "cs": "PMR446 – vysílat jen certifikovanou PMR stanicí",
+        "sk": "PMR446 – vysielať len certifikovanou PMR stanicou"
+      }
+    },
+    {
+      "name": "PMR 14",
+      "rx": 446.16875,
+      "mode": "NFM",
+      "rx_only": true,
+      "bandwidth": 12.5,
+      "power": 0.5,
+      "comment": "PMR446 – transmit only with a certified PMR446 radio",
+      "comment_i18n": {
+        "cs": "PMR446 – vysílat jen certifikovanou PMR stanicí",
+        "sk": "PMR446 – vysielať len certifikovanou PMR stanicou"
+      }
+    },
+    {
+      "name": "PMR 15",
+      "rx": 446.18125,
+      "mode": "NFM",
+      "rx_only": true,
+      "bandwidth": 12.5,
+      "power": 0.5,
+      "comment": "PMR446 – transmit only with a certified PMR446 radio",
+      "comment_i18n": {
+        "cs": "PMR446 – vysílat jen certifikovanou PMR stanicí",
+        "sk": "PMR446 – vysielať len certifikovanou PMR stanicou"
+      }
+    },
+    {
+      "name": "PMR 16",
+      "rx": 446.19375,
+      "mode": "NFM",
+      "rx_only": true,
+      "bandwidth": 12.5,
+      "power": 0.5,
+      "comment": "PMR446 – transmit only with a certified PMR446 radio",
+      "comment_i18n": {
+        "cs": "PMR446 – vysílat jen certifikovanou PMR stanicí",
+        "sk": "PMR446 – vysielať len certifikovanou PMR stanicou"
+      }
+    }
+  ],
+  "author": {
+    "name": "OK1SIM",
+    "contact": "https://github.com/michalsiman"
+  },
+  "created": "2026-12-15",
+  "updated": "2026-12-15"
+}

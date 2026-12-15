@@ -60,6 +60,15 @@ class Channel:
     # per-kanálové „extra" volby ovladače (APRS, scan-list, scrambler…),
     # zploštělé pro GUI: seznam dictů {name,label,kind,value,choices,min,max}.
     extra: list = field(default_factory=list)
+    # tóny navíc (DCS na příjmu, polarita, cross režim) – hlavně z bloků
+    rx_dtcs: int = 0
+    dtcs_polarity: str = "NN"
+    cross_mode: str = ""
+    # poloha pevné stanice (převaděč, letiště…) – z bloků; do rádia se
+    # nezapisuje, slouží pro budoucí hledání „v okolí"
+    lat: Optional[float] = None
+    lon: Optional[float] = None
+    location: str = ""
 
     @property
     def freq_mhz(self) -> str:
@@ -309,7 +318,7 @@ def _find_empty_slots(radio, count: int) -> list[int]:
 
 
 def apply_channels_to_radio(radio, specs) -> tuple[int, list[str]]:
-    """Zapíše kanály (PresetChannel nebo Channel) do volných pamětí radia.
+    """Zapíše kanály (Channel apod.) do volných pamětí radia.
 
     Vrací (počet zapsaných, seznam varování). Nevalidní kanály přeskočí.
     ``duplex == "off"`` znamená příjem bez vysílání (RX only).
@@ -321,38 +330,13 @@ def apply_channels_to_radio(radio, specs) -> tuple[int, list[str]]:
         warnings.append(
             f"Volných pamětí jen {len(slots)} z potřebných {len(specs)} – "
             f"zapíše se jen část.")
-
-    name_len = getattr(rf, "valid_name_length", 8) or 8
-    valid_modes = set(getattr(rf, "valid_modes", []) or [])
     written = 0
     for slot, spec in zip(slots, specs):
-        try:
-            mem = chirp_common.Memory()
-            mem.number = slot
-            mem.freq = int(spec.freq)
-            mem.name = ascii_name(spec.name, rf)[:name_len]
-            mode = spec.mode or "FM"
-            if valid_modes and mode not in valid_modes:
-                mode = "FM" if "FM" in valid_modes else next(iter(valid_modes))
-            mem.mode = mode
-            mem.duplex = getattr(spec, "duplex", "") or ""
-            mem.offset = int(getattr(spec, "offset", 0) or 0)
-            tmode = getattr(spec, "tmode", "") or ""
-            if tmode:
-                mem.tmode = tmode
-                mem.rtone = getattr(spec, "rtone", 88.5) or 88.5
-                mem.ctone = getattr(spec, "ctone", 88.5) or 88.5
-            msgs = radio.validate_memory(mem)
-            hard = [str(m) for m in msgs
-                    if isinstance(m, chirp_common.ValidationError)
-                    or not isinstance(m, chirp_common.ValidationWarning)]
-            if hard:
-                warnings.append(f"{spec.name}: {'; '.join(hard)}")
-                continue
-            radio.set_memory(mem)
+        ok, warn = _write_spec(radio, rf, slot, spec)
+        if ok:
             written += 1
-        except Exception as exc:
-            warnings.append(f"{getattr(spec, 'name', '?')}: {exc}")
+        elif warn:
+            warnings.append(warn)
     return written, warnings
 
 
@@ -388,17 +372,13 @@ def _write_spec(radio, rf, slot: int, spec) -> tuple[bool, str | None]:
             mem.comment = getattr(spec, "comment", "") or ""
         except Exception:
             pass
-        mode = getattr(spec, "mode", "") or "FM"
-        if valid_modes and mode not in valid_modes:
-            mode = "FM" if "FM" in valid_modes else next(iter(valid_modes))
-        mem.mode = mode
+        mem.mode = pick_mode(valid_modes, getattr(spec, "mode", "") or "FM")
         mem.duplex = _coerce_duplex(rf, getattr(spec, "duplex", "") or "")
         mem.offset = int(getattr(spec, "offset", 0) or 0)
-        tmode = getattr(spec, "tmode", "") or ""
-        if tmode:
-            mem.tmode = tmode
-            mem.rtone = getattr(spec, "rtone", 88.5) or 88.5
-            mem.ctone = getattr(spec, "ctone", 88.5) or 88.5
+        _apply_tones(mem, spec)
+        lvl = pick_power(rf, getattr(spec, "power", ""))
+        if lvl is not None:
+            mem.power = lvl
         msgs = radio.validate_memory(mem)
         hard = [str(m) for m in msgs
                 if isinstance(m, chirp_common.ValidationError)
@@ -416,9 +396,81 @@ def _coerce_duplex(rf, duplex: str) -> str:
     rádio nepodporuje (nemá 'off' ve valid_duplexes), zapíše se jako simplex
     ('') – poslouchat na něm jde, jen rádio neumí zakázat vysílání."""
     valid = getattr(rf, "valid_duplexes", None)
-    if duplex and valid is not None and duplex not in valid:
+    # jen „off" lze bezpečně nahradit simplexem (poslech); split/+/- ne –
+    # to by vysílalo na špatném kmitočtu, takže ať to zachytí validace
+    if duplex == "off" and valid is not None and duplex not in valid:
         return ""
     return duplex
+
+
+# náhrada módu, když ho rádio neumí (úzké ↔ široké stejného druhu)
+_MODE_FALLBACK = {"NFM": ("FM",), "FM": ("NFM",), "WFM": ("FM",),
+                  "NAM": ("AM",), "AM": ("NAM",), "LSB": ("USB",),
+                  "USB": ("LSB",), "CW": ("USB",)}
+
+
+def pick_mode(valid_modes, mode: str) -> str:
+    """Mód, který rádio umí: požadovaný, jinak příbuzný, jinak FM."""
+    mode = mode or "FM"
+    if not valid_modes or mode in valid_modes:
+        return mode
+    for alt in _MODE_FALLBACK.get(mode, ()):
+        if alt in valid_modes:
+            return alt
+    return "FM" if "FM" in valid_modes else next(iter(valid_modes))
+
+
+def _watts(level) -> float:
+    try:
+        return chirp_common.dBm_to_watts(float(level))
+    except Exception:
+        return 0.0
+
+
+def pick_power(rf, power):
+    """Výkon z textu ("low"/"high"/"5W"/"500mW"/štítek rádia) → úroveň
+    z ``rf.valid_power_levels`` (nejbližší). None = nenastavovat."""
+    levels = list(getattr(rf, "valid_power_levels", None) or [])
+    if not levels or not power:
+        return None
+    s = str(power).strip().lower()
+    for lvl in levels:
+        if str(lvl).strip().lower() == s:
+            return lvl
+    by_w = sorted(levels, key=_watts)
+    if s in ("min", "low"):
+        return by_w[0]
+    if s in ("max", "high"):
+        return by_w[-1]
+    if s in ("mid", "medium"):
+        return by_w[len(by_w) // 2]
+    m = re.match(r"^(\d+(?:\.\d+)?)\s*(mw|w)?$", s)
+    if not m:
+        return None
+    w = float(m.group(1)) / (1000 if m.group(2) == "mw" else 1)
+    if w <= 0:
+        return None
+    import math
+    return min(by_w, key=lambda lvl: abs(math.log(max(_watts(lvl), 1e-3) / w)))
+
+
+def _apply_tones(mem, spec) -> None:
+    """Tóny předlohy (Tone/TSQL/DTCS/Cross) → paměť CHIRP."""
+    tmode = getattr(spec, "tmode", "") or ""
+    if not tmode:
+        return
+    mem.tmode = tmode
+    mem.rtone = getattr(spec, "rtone", 88.5) or 88.5
+    mem.ctone = getattr(spec, "ctone", 0) or mem.rtone
+    dtcs = getattr(spec, "dtcs", 0) or 23
+    mem.dtcs = dtcs
+    try:
+        mem.rx_dtcs = getattr(spec, "rx_dtcs", 0) or dtcs
+        mem.dtcs_polarity = getattr(spec, "dtcs_polarity", "") or "NN"
+        if tmode == "Cross":
+            mem.cross_mode = getattr(spec, "cross_mode", "") or "Tone->Tone"
+    except Exception:
+        pass
 
 
 def place_channels_at(radio, specs, start: int) -> tuple[int, list[str]]:

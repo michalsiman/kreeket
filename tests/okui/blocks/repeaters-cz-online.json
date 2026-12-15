@@ -1,0 +1,38 @@
+{
+  "$schema": "https://raw.githubusercontent.com/michalsiman/kreeket-blocks/main/schema/block.schema.json",
+  "format": "kreeket-block",
+  "version": 1,
+  "name": "Czech amateur repeaters (online, prevadece.smoce.net)",
+  "description": "Live list of Czech amateur repeaters from the public GPX export of prevadece.smoce.net, including coordinates. Downloaded when you add the block.",
+  "i18n": {
+    "cs": {
+      "name": "Převaděče ČR (online, prevadece.smoce.net)",
+      "description": "Aktuální seznam českých radioamatérských převaděčů z veřejného GPX exportu prevadece.smoce.net, včetně souřadnic. Stáhne se při přidání bloku."
+    },
+    "sk": {
+      "name": "Prevádzače ČR (online, prevadece.smoce.net)",
+      "description": "Aktuálny zoznam českých rádioamatérskych prevádzačov z verejného GPX exportu prevadece.smoce.net, vrátane súradníc. Stiahne sa pri pridaní bloku."
+    }
+  },
+  "countries": [
+    "CZ"
+  ],
+  "category": "repeater",
+  "tags": [
+    "repeaters",
+    "prevadece",
+    "online",
+    "gpx"
+  ],
+  "source": "http://prevadece.smoce.net",
+  "dynamic": {
+    "provider": "smoce-cz-repeaters",
+    "params": {}
+  },
+  "author": {
+    "name": "OK1SIM",
+    "contact": "https://github.com/michalsiman"
+  },
+  "created": "2026-12-15",
+  "updated": "2026-12-15"
+}

@@ -67,6 +67,17 @@ def _parse_tone(tail: str):
     return "", 0.0
 
 
+def _latlon(lat, lon):
+    """(lat, lon) jako float, nebo (None, None) když chybí/nedávají smysl."""
+    try:
+        la, lo = float(lat), float(lon)
+    except (TypeError, ValueError):
+        return None, None
+    if -90 <= la <= 90 and -180 <= lo <= 180 and (la or lo):
+        return la, lo
+    return None, None
+
+
 def _parse_gpx(data: bytes) -> list[Channel]:
     """Rozparsuje GPX a vrátí převaděče jako seznam Channel."""
     root = ET.fromstring(data)
@@ -93,6 +104,7 @@ def _parse_gpx(data: bytes) -> list[Channel]:
         tail = " ".join(parts[2:]) if len(parts) > 2 else ""
         tmode, tone = _parse_tone(tail)
         duplex, offset = _derive_offset(freq)
+        lat, lon = _latlon(wpt.get("lat"), wpt.get("lon"))
         n += 1
         comment = location
         if tail and "nosn" not in tail.lower() and "ctcss" not in tail.lower():
@@ -108,6 +120,7 @@ def _parse_gpx(data: bytes) -> list[Channel]:
             ctone=tone or 88.5,
             mode="FM",
             comment=comment.strip(),
+            lat=lat, lon=lon, location=location,
         ))
     return out
 
@@ -198,11 +211,12 @@ def _parse_repeaterbook(obj) -> list[Channel]:
         name = (r.get("Callsign") or "").strip()
         where = (r.get("Landmark") or r.get("Region")
                  or r.get("Nearest City") or "").strip()
+        lat, lon = _latlon(r.get("Lat"), r.get("Long"))
         n += 1
         out.append(Channel(
             number=n, name=name[:16], freq=freq, duplex=duplex,
             offset=offset, tmode=tmode, rtone=rtone, ctone=ctone,
-            mode="FM", comment=where))
+            mode="FM", comment=where, lat=lat, lon=lon, location=where))
     return out
 
 

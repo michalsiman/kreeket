@@ -27,6 +27,18 @@ ENTRIES: list[tuple[str, list[str]]] = [
         "Sbalitelné levé menu s ikonami a vlastní tmavá/světlá lišta okna.",
         "Světlý i tmavý motiv, čeština / slovenština / angličtina.",
         "Kontrola jediné instance a automatická kontrola aktualizací.",
+        "Knihovna bloků kanálů: bloky (PMR446, CB, námořní VHF, letiště, "
+        "sdílené kanály, převaděče…) se stahují na vyžádání z veřejného "
+        "repozitáře github.com/michalsiman/kreeket-blocks – hledání, filtr "
+        "země a kategorie, náhled kanálů. Kdokoli může přidat vlastní blok.",
+        "Formát bloku (JSON): RX/TX, mód, šířka pásma, výkon, CTCSS/DCS tóny, "
+        "poznámka, souřadnice nebo lokátor pevné stanice, autor s kontaktem "
+        "a data vytvoření a aktualizace.",
+        "Online bloky: převaděče ČR (prevadece.smoce.net) a RepeaterBook se "
+        "stahují živě přes zabudované poskytovatele – bez spouštění kódu "
+        "z bloků.",
+        "Při zápisu bloků do rádia se nastaví i výkon, DCS a cross tóny; "
+        "nepodporovaný mód se nahradí příbuzným (NFM→FM, NAM→AM).",
     ]),
 ]
 

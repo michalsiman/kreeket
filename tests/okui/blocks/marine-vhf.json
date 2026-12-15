@@ -1,0 +1,277 @@
+{
+  "$schema": "https://raw.githubusercontent.com/michalsiman/kreeket-blocks/main/schema/block.schema.json",
+  "format": "kreeket-block",
+  "version": 1,
+  "name": "Marine VHF – international simplex channels (listen only)",
+  "description": "International simplex channels of the maritime mobile service (156–157 MHz, FM, 25 kHz). Ch 16 = distress and calling, ch 70 = DSC data. Listen only – transmitting needs a marine licence.",
+  "i18n": {
+    "cs": {
+      "name": "Námořní VHF – mezinárodní simplexní kanály (jen poslech)",
+      "description": "Mezinárodní simplexní kanály námořní pohyblivé služby (156–157 MHz, FM, 25 kHz). Kanál 16 = tíseň a volání, kanál 70 = DSC data. Jen poslech – vysílat smí jen držitel námořní licence."
+    },
+    "sk": {
+      "name": "Námorné VHF – medzinárodné simplexné kanály (len počúvanie)",
+      "description": "Medzinárodné simplexné kanály námornej pohyblivej služby (156–157 MHz, FM, 25 kHz). Kanál 16 = tiesň a volanie, kanál 70 = DSC dáta. Len počúvanie – vysielať smie len držiteľ námornej licencie."
+    }
+  },
+  "countries": [
+    "all"
+  ],
+  "category": "marine",
+  "tags": [
+    "marine",
+    "vhf",
+    "ship",
+    "boat",
+    "lodni"
+  ],
+  "source": "ITU-R M.1084 / RR Appendix 18",
+  "channels": [
+    {
+      "name": "Marine 06",
+      "rx": 156.3,
+      "mode": "FM",
+      "rx_only": true,
+      "bandwidth": 25,
+      "comment": "Marine VHF ch 06 – Ship-to-ship (safety). LISTEN ONLY.",
+      "comment_i18n": {
+        "cs": "Námořní VHF kanál 06 – Ship-ship (bezpečnost). JEN POSLECH, nevysílat!",
+        "sk": "Námorný VHF kanál 06 – Ship-ship (bezpečnosť). LEN POČÚVANIE, nevysielať!"
+      }
+    },
+    {
+      "name": "Marine 08",
+      "rx": 156.4,
+      "mode": "FM",
+      "rx_only": true,
+      "bandwidth": 25,
+      "comment": "Marine VHF ch 08 – Ship-to-ship. LISTEN ONLY.",
+      "comment_i18n": {
+        "cs": "Námořní VHF kanál 08 – Ship-ship. JEN POSLECH, nevysílat!",
+        "sk": "Námorný VHF kanál 08 – Ship-ship. LEN POČÚVANIE, nevysielať!"
+      }
+    },
+    {
+      "name": "Marine 09",
+      "rx": 156.45,
+      "mode": "FM",
+      "rx_only": true,
+      "bandwidth": 25,
+      "comment": "Marine VHF ch 09 – Ship-to-ship, ports. LISTEN ONLY.",
+      "comment_i18n": {
+        "cs": "Námořní VHF kanál 09 – Ship-ship, přístavy. JEN POSLECH, nevysílat!",
+        "sk": "Námorný VHF kanál 09 – Ship-ship, prístavy. LEN POČÚVANIE, nevysielať!"
+      }
+    },
+    {
+      "name": "Marine 10",
+      "rx": 156.5,
+      "mode": "FM",
+      "rx_only": true,
+      "bandwidth": 25,
+      "comment": "Marine VHF ch 10 – Ship-to-ship, ports. LISTEN ONLY.",
+      "comment_i18n": {
+        "cs": "Námořní VHF kanál 10 – Ship-ship, přístavy. JEN POSLECH, nevysílat!",
+        "sk": "Námorný VHF kanál 10 – Ship-ship, prístavy. LEN POČÚVANIE, nevysielať!"
+      }
+    },
+    {
+      "name": "Marine 11",
+      "rx": 156.55,
+      "mode": "FM",
+      "rx_only": true,
+      "bandwidth": 25,
+      "comment": "Marine VHF ch 11 – Port operations (VTS). LISTEN ONLY.",
+      "comment_i18n": {
+        "cs": "Námořní VHF kanál 11 – Přístavní provoz (VTS). JEN POSLECH, nevysílat!",
+        "sk": "Námorný VHF kanál 11 – Prístavná prevádzka (VTS). LEN POČÚVANIE, nevysielať!"
+      }
+    },
+    {
+      "name": "Marine 12",
+      "rx": 156.6,
+      "mode": "FM",
+      "rx_only": true,
+      "bandwidth": 25,
+      "comment": "Marine VHF ch 12 – Port operations (VTS). LISTEN ONLY.",
+      "comment_i18n": {
+        "cs": "Námořní VHF kanál 12 – Přístavní provoz (VTS). JEN POSLECH, nevysílat!",
+        "sk": "Námorný VHF kanál 12 – Prístavná prevádzka (VTS). LEN POČÚVANIE, nevysielať!"
+      }
+    },
+    {
+      "name": "Marine 13",
+      "rx": 156.65,
+      "mode": "FM",
+      "rx_only": true,
+      "bandwidth": 25,
+      "comment": "Marine VHF ch 13 – Bridge-to-bridge (navigation safety). LISTEN ONLY.",
+      "comment_i18n": {
+        "cs": "Námořní VHF kanál 13 – Můstek-můstek (bezpečnost plavby). JEN POSLECH, nevysílat!",
+        "sk": "Námorný VHF kanál 13 – Mostík-mostík (bezpečnosť plavby). LEN POČÚVANIE, nevysielať!"
+      }
+    },
+    {
+      "name": "Marine 14",
+      "rx": 156.7,
+      "mode": "FM",
+      "rx_only": true,
+      "bandwidth": 25,
+      "comment": "Marine VHF ch 14 – Port operations (VTS). LISTEN ONLY.",
+      "comment_i18n": {
+        "cs": "Námořní VHF kanál 14 – Přístavní provoz (VTS). JEN POSLECH, nevysílat!",
+        "sk": "Námorný VHF kanál 14 – Prístavná prevádzka (VTS). LEN POČÚVANIE, nevysielať!"
+      }
+    },
+    {
+      "name": "Marine 15",
+      "rx": 156.75,
+      "mode": "FM",
+      "rx_only": true,
+      "bandwidth": 25,
+      "comment": "Marine VHF ch 15 – Ship-to-ship, ports (low power). LISTEN ONLY.",
+      "comment_i18n": {
+        "cs": "Námořní VHF kanál 15 – Ship-ship, přístavy (nízký výkon). JEN POSLECH, nevysílat!",
+        "sk": "Námorný VHF kanál 15 – Ship-ship, prístavy (nízky výkon). LEN POČÚVANIE, nevysielať!"
+      }
+    },
+    {
+      "name": "Marine 16",
+      "rx": 156.8,
+      "mode": "FM",
+      "rx_only": true,
+      "bandwidth": 25,
+      "comment": "Marine VHF ch 16 – DISTRESS and calling. LISTEN ONLY.",
+      "comment_i18n": {
+        "cs": "Námořní VHF kanál 16 – TÍSEŇ a volání (distress/calling). JEN POSLECH, nevysílat!",
+        "sk": "Námorný VHF kanál 16 – TIESŇ a volanie (distress/calling). LEN POČÚVANIE, nevysielať!"
+      }
+    },
+    {
+      "name": "Marine 17",
+      "rx": 156.85,
+      "mode": "FM",
+      "rx_only": true,
+      "bandwidth": 25,
+      "comment": "Marine VHF ch 17 – Ship-to-ship (low power). LISTEN ONLY.",
+      "comment_i18n": {
+        "cs": "Námořní VHF kanál 17 – Ship-ship (nízký výkon). JEN POSLECH, nevysílat!",
+        "sk": "Námorný VHF kanál 17 – Ship-ship (nízky výkon). LEN POČÚVANIE, nevysielať!"
+      }
+    },
+    {
+      "name": "Marine 67",
+      "rx": 156.375,
+      "mode": "FM",
+      "rx_only": true,
+      "bandwidth": 25,
+      "comment": "Marine VHF ch 67 – Safety, ship-to-ship. LISTEN ONLY.",
+      "comment_i18n": {
+        "cs": "Námořní VHF kanál 67 – Bezpečnost, ship-ship. JEN POSLECH, nevysílat!",
+        "sk": "Námorný VHF kanál 67 – Bezpečnosť, ship-ship. LEN POČÚVANIE, nevysielať!"
+      }
+    },
+    {
+      "name": "Marine 68",
+      "rx": 156.425,
+      "mode": "FM",
+      "rx_only": true,
+      "bandwidth": 25,
+      "comment": "Marine VHF ch 68 – Marinas, yachts. LISTEN ONLY.",
+      "comment_i18n": {
+        "cs": "Námořní VHF kanál 68 – Mariny, jachty. JEN POSLECH, nevysílat!",
+        "sk": "Námorný VHF kanál 68 – Mariny, jachty. LEN POČÚVANIE, nevysielať!"
+      }
+    },
+    {
+      "name": "Marine 69",
+      "rx": 156.475,
+      "mode": "FM",
+      "rx_only": true,
+      "bandwidth": 25,
+      "comment": "Marine VHF ch 69 – Ship-to-ship, marinas. LISTEN ONLY.",
+      "comment_i18n": {
+        "cs": "Námořní VHF kanál 69 – Ship-ship, mariny. JEN POSLECH, nevysílat!",
+        "sk": "Námorný VHF kanál 69 – Ship-ship, mariny. LEN POČÚVANIE, nevysielať!"
+      }
+    },
+    {
+      "name": "Marine 70",
+      "rx": 156.525,
+      "mode": "FM",
+      "rx_only": true,
+      "bandwidth": 25,
+      "comment": "Marine VHF ch 70 – DSC – digital selective calling (data only). LISTEN ONLY.",
+      "comment_i18n": {
+        "cs": "Námořní VHF kanál 70 – DSC – digitální tísňové volání. JEN POSLECH, nevysílat!",
+        "sk": "Námorný VHF kanál 70 – DSC – digitálne tiesňové volanie. LEN POČÚVANIE, nevysielať!"
+      }
+    },
+    {
+      "name": "Marine 71",
+      "rx": 156.575,
+      "mode": "FM",
+      "rx_only": true,
+      "bandwidth": 25,
+      "comment": "Marine VHF ch 71 – Marinas, ports. LISTEN ONLY.",
+      "comment_i18n": {
+        "cs": "Námořní VHF kanál 71 – Mariny, přístavy. JEN POSLECH, nevysílat!",
+        "sk": "Námorný VHF kanál 71 – Mariny, prístavy. LEN POČÚVANIE, nevysielať!"
+      }
+    },
+    {
+      "name": "Marine 72",
+      "rx": 156.625,
+      "mode": "FM",
+      "rx_only": true,
+      "bandwidth": 25,
+      "comment": "Marine VHF ch 72 – Ship-to-ship. LISTEN ONLY.",
+      "comment_i18n": {
+        "cs": "Námořní VHF kanál 72 – Ship-ship. JEN POSLECH, nevysílat!",
+        "sk": "Námorný VHF kanál 72 – Ship-ship. LEN POČÚVANIE, nevysielať!"
+      }
+    },
+    {
+      "name": "Marine 73",
+      "rx": 156.675,
+      "mode": "FM",
+      "rx_only": true,
+      "bandwidth": 25,
+      "comment": "Marine VHF ch 73 – Ship-to-ship, safety. LISTEN ONLY.",
+      "comment_i18n": {
+        "cs": "Námořní VHF kanál 73 – Ship-ship, bezpečnost. JEN POSLECH, nevysílat!",
+        "sk": "Námorný VHF kanál 73 – Ship-ship, bezpečnosť. LEN POČÚVANIE, nevysielať!"
+      }
+    },
+    {
+      "name": "Marine 74",
+      "rx": 156.725,
+      "mode": "FM",
+      "rx_only": true,
+      "bandwidth": 25,
+      "comment": "Marine VHF ch 74 – Ports, marinas. LISTEN ONLY.",
+      "comment_i18n": {
+        "cs": "Námořní VHF kanál 74 – Přístavy, mariny. JEN POSLECH, nevysílat!",
+        "sk": "Námorný VHF kanál 74 – Prístavy, mariny. LEN POČÚVANIE, nevysielať!"
+      }
+    },
+    {
+      "name": "Marine 77",
+      "rx": 156.875,
+      "mode": "FM",
+      "rx_only": true,
+      "bandwidth": 25,
+      "comment": "Marine VHF ch 77 – Ship-to-ship (low power). LISTEN ONLY.",
+      "comment_i18n": {
+        "cs": "Námořní VHF kanál 77 – Ship-ship (nízký výkon). JEN POSLECH, nevysílat!",
+        "sk": "Námorný VHF kanál 77 – Ship-ship (nízky výkon). LEN POČÚVANIE, nevysielať!"
+      }
+    }
+  ],
+  "author": {
+    "name": "OK1SIM",
+    "contact": "https://github.com/michalsiman"
+  },
+  "created": "2026-12-15",
+  "updated": "2026-12-15"
+}

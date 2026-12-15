@@ -13,10 +13,16 @@ from chirp.okui import compat
 compat.ensure()
 from chirp import directory
 directory.import_drivers()
-from chirp.okui import comm, backend, i18n, theme, presets
+from chirp.okui import comm, backend, i18n, theme, blocks, blockformat
 comm.register_ext_drivers()
 
 IMAGES = os.path.join(os.path.dirname(__file__), "..", "images")
+BLOCKS = os.path.join(os.path.dirname(__file__), "blocks")
+
+
+def _fixture_block(name):
+    with open(os.path.join(BLOCKS, name), "rb") as f:
+        return blockformat.parse_block(f.read(), path=name, strict=True)
 PLACEHOLDER = re.compile(r"\{[a-zA-Z_]+\}")
 
 
@@ -112,7 +118,8 @@ def test_insert_rx_only_preset():
     empty = next((c.number for c in chans if c.empty), None)
     if empty is None:
         pytest.skip("obraz nemá volný slot")
-    item = presets.MARINE_VHF[0]        # rx_only, duplex 'off'
+    item = blocks.to_channels(_fixture_block("marine-vhf.json"))[0]
+    assert item.duplex == "off"          # rx_only → duplex 'off'
     written, warns = backend.place_channels_at(radio, [item], empty)
     assert written == 1, warns
 
@@ -412,3 +419,237 @@ def test_settings_auto_blank_for_fixed_model():
     w2.conn_ident, w2.conn_label = "Quansheng_UV-K5", "UV-K5"
     assert w2._ensure_model_image() is False
     assert w2._radio_loaded() is False
+
+
+# ------------------- bloky kanálů (kreeket-block) -------------------
+def _mini(**over):
+    """Minimální platný blok (dict) s možností přepsat pole."""
+    b = {"format": "kreeket-block", "version": 1, "name": "Test",
+         "countries": ["all"], "author": {"name": "OK1SIM",
+                                          "contact": "https://example.org"},
+         "created": "2026-01-01", "updated": "2026-01-02",
+         "channels": [{"name": "A", "rx": 145.5}]}
+    b.update(over)
+    return b
+
+
+def test_blockformat_tables_match_chirp():
+    from chirp import chirp_common
+    assert blockformat.CTCSS_TONES == tuple(chirp_common.TONES)
+    assert blockformat.DCS_CODES == tuple(chirp_common.DTCS_CODES)
+    assert set(blockformat.MODES) <= set(chirp_common.MODES)
+
+
+def test_block_fixtures_valid_strict():
+    for name in os.listdir(BLOCKS):
+        assert blockformat.validate_file(os.path.join(BLOCKS, name)) == [], \
+            name
+
+
+@pytest.mark.parametrize("over, needle", [
+    ({"author": None}, "author"),
+    ({"author": {"name": "X"}}, "author.contact"),
+    ({"created": "2026/01/01"}, "created"),
+    ({"updated": "2025-01-01"}, "earlier than created"),
+    ({"countries": ["Czechia"]}, "countries"),
+    ({"countries": ["all", "CZ"]}, "cannot be combined"),
+    ({"channels": []}, "non-empty"),
+    ({"channels": [{"name": "A", "rx": 145.5, "tone_tx": 88.0}]},
+     "CTCSS"),
+    ({"channels": [{"name": "A", "rx": 145.5, "tone_rx": "D999N"}]}, "DCS"),
+    ({"channels": [{"name": "A", "rx": 145.5, "tx": 145.6,
+                    "rx_only": True}]}, "rx_only"),
+    ({"channels": [{"name": "A", "rx": 145.5, "lat": 50}]}, "together"),
+    ({"channels": [{"name": "A", "rx": 145.5, "mode": "XYZ"}]}, "mode"),
+    ({"channels": [{"name": "A", "rx": 145.5, "power": "lots"}]}, "power"),
+    ({"dynamic": {"provider": "repeaterbook", "params": {}}}, "country"),
+])
+def test_block_errors(over, needle):
+    with pytest.raises(blockformat.BlockError) as ei:
+        blockformat.parse_block(_mini(**over))
+    assert any(needle in e for e in ei.value.errors), ei.value.errors
+
+
+def test_block_version_too_new():
+    with pytest.raises(blockformat.BlockError) as ei:
+        blockformat.parse_block(_mini(version=99))
+    assert "update KREEKET" in str(ei.value)
+
+
+def test_block_strict_vs_lenient():
+    data = _mini(colour="red", category="spaceships")
+    b = blockformat.parse_block(data, strict=False)      # aplikace snese
+    assert b.category == "other" and b.warnings
+    with pytest.raises(blockformat.BlockError):
+        blockformat.parse_block(data, strict=True)        # CI ne
+    dyn = _mini(dynamic={"provider": "future-service", "params": {}})
+    del dyn["channels"]
+    b = blockformat.parse_block(dyn, strict=False)
+    assert b.is_dynamic and not b.provider_supported
+
+
+def test_block_countries_regions_and_search():
+    pmr = _fixture_block("pmr446.json")
+    assert pmr.countries == ["CEPT"]
+    assert pmr.applies_to("CZ") and pmr.applies_to("") and \
+        not pmr.applies_to("US")
+    b = blockformat.parse_block(_mini(countries="cz, sk"))
+    assert b.countries == ["CZ", "SK"]
+    air = _fixture_block("airport-lkpr-praha.json")
+    assert air.matches("ruzyne") and air.matches("Ruzyně TWR")
+    assert air.matches("134.56") and not air.matches("pmr")
+    assert pmr.matches("446") and pmr.matches("pmr 16")
+    assert air.positioned_count == len(air.channels)
+    assert air.name_for("cs").startswith("Letiště")
+    assert air.name_for("de") == air.name               # fallback
+
+
+def test_block_locator():
+    lat, lon = blockformat.locator_to_latlon("JO70fc")
+    assert 50.08 < lat < 50.13 and 14.41 < lon < 14.5
+    b = blockformat.parse_block(_mini(channels=[
+        {"name": "R", "rx": 145.6, "tx": 145.0, "locator": "jo70FC"}]))
+    assert b.channels[0].locator == "JO70fc"
+    assert b.channels[0].has_position
+
+
+def test_block_to_channels_tones_duplex():
+    b = blockformat.parse_block(_mini(channels=[
+        {"name": "T", "rx": 145.6, "tx": 145.0, "tone_tx": 88.5},
+        {"name": "S", "rx": 438.7, "tx": 431.1, "tone_tx": 77, "tone_rx": 77},
+        {"name": "D", "rx": 433.5, "tone_tx": "D023N", "tone_rx": "D023N"},
+        {"name": "X", "rx": 145.5, "tone_tx": 88.5, "tone_rx": "D754I"},
+        {"name": "B", "rx": 145.8, "tx": 435.1},
+        {"name": "R", "rx": 156.8, "rx_only": True},
+        {"name": "N", "rx": 446.00625, "mode": "FM", "bandwidth": 12.5,
+         "power": "500 mW", "lat": 50, "lon": 14, "location": "X"},
+    ]))
+    c = blocks.to_channels(b)
+    assert (c[0].duplex, c[0].offset, c[0].tmode, c[0].rtone) == \
+        ("-", 600000, "Tone", 88.5)
+    assert (c[1].duplex, c[1].offset, c[1].tmode, c[1].ctone) == \
+        ("-", 7600000, "TSQL", 77.0)
+    assert (c[2].tmode, c[2].dtcs, c[2].rx_dtcs) == ("DTCS", 23, 23)
+    assert (c[3].tmode, c[3].cross_mode, c[3].rx_dtcs,
+            c[3].dtcs_polarity) == ("Cross", "Tone->DTCS", 754, "NR")
+    assert (c[4].duplex, c[4].offset) == ("split", 435100000)
+    assert c[5].duplex == "off"
+    assert (c[6].mode, c[6].power, c[6].lat, c[6].location) == \
+        ("NFM", "0.5W", 50.0, "X")
+
+
+def test_pick_power_and_mode():
+    from chirp import chirp_common
+
+    class RF:
+        valid_power_levels = [chirp_common.PowerLevel("Low", watts=1),
+                              chirp_common.PowerLevel("Mid", watts=4),
+                              chirp_common.PowerLevel("High", watts=8)]
+    pp = backend.pick_power
+    assert str(pp(RF, "low")) == "Low" and str(pp(RF, "max")) == "High"
+    assert str(pp(RF, "mid")) == "Mid" and str(pp(RF, "high")) == "High"
+    assert str(pp(RF, "0.5W")) == "Low" and str(pp(RF, "5W")) == "Mid"
+    assert str(pp(RF, "HIGH")) == "High" and pp(RF, "") is None
+    assert backend.pick_mode({"FM", "AM"}, "NFM") == "FM"
+    assert backend.pick_mode({"NFM", "NAM"}, "AM") == "NAM"
+    assert backend.pick_mode({"FM"}, "USB") == "FM"
+
+
+def _zip_of(files):
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        for name, text in files.items():
+            zf.writestr("kreeket-blocks-main/" + name, text)
+    return buf.getvalue()
+
+
+def test_blocks_zip_update_and_cache(tmp_path):
+    import json
+    good = open(os.path.join(BLOCKS, "pmr446.json"), encoding="utf-8").read()
+    files = {"blocks/international/pmr446.json": good,
+             "blocks/_template.json": good,                 # šablona – ne
+             "README.md": "x", "tools/kreeket_block.py": "x",
+             "blocks/bad.json": json.dumps({"format": "kreeket-block"})}
+    got = blocks.files_from_zip(_zip_of(files))
+    assert set(got) == {"blocks/international/pmr446.json", "blocks/bad.json"}
+
+    zpath = tmp_path / "repo.zip"
+    zpath.write_bytes(_zip_of(files))
+    cache = str(tmp_path / "cache.json")
+    assert blocks.load_cached(cache).empty               # čerstvá instalace
+    lib = blocks.update(url=zpath.as_uri(), cache_path=cache)
+    assert [b.id for b in lib.blocks] == ["pmr446"]
+    assert lib.errors and lib.errors[0][0] == "blocks/bad.json"
+    again = blocks.load_cached(cache)
+    assert [b.id for b in again.blocks] == ["pmr446"] and again.fetched_at
+    assert again.search("pmr") and not again.search("", country="US")
+    assert "CZ" in again.countries()
+
+
+def test_blocks_update_failure_keeps_cache(tmp_path):
+    cache = str(tmp_path / "cache.json")
+    blocks.save_cache({"blocks/a.json": open(
+        os.path.join(BLOCKS, "pmr446.json"), encoding="utf-8").read()},
+        "x", cache)
+    with pytest.raises(Exception):
+        blocks.update(url=(tmp_path / "missing.zip").as_uri(),
+                      cache_path=cache)
+    assert len(blocks.load_cached(cache).blocks) == 1
+
+
+def test_dynamic_block_errors_without_network():
+    b = _fixture_block("repeaters-cz-online.json")
+    assert b.is_dynamic and b.provider_supported
+    data = _mini(dynamic={"provider": "repeaterbook",
+                          "params": {"country": "Czech Republic"}})
+    del data["channels"]
+    rb = blockformat.parse_block(data, strict=True)
+    with pytest.raises(blocks.ProviderError) as ei:
+        blocks.fetch_dynamic(rb, {"rb_token": ""})
+    assert ei.value.code == "need_rb_token"
+
+
+def test_blocks_write_to_image():
+    img = _first_image()
+    if img is None:
+        pytest.skip("chybí testovací obraz")
+    radio = backend.open_image(img)
+    chans, _ = backend.read_channels(radio)
+    empty = [c.number for c in chans if c.empty]
+    if len(empty) < 3:
+        pytest.skip("málo volných slotů")
+    items = blocks.to_channels(_fixture_block("pmr446.json"))[:3]
+    written, warns = backend.place_channels_at(radio, items, empty[0])
+    assert written >= 1, warns
+
+
+def test_blocks_dialog(tmp_path, monkeypatch):
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication
+    from chirp.okui import qt_app
+    QApplication.instance() or QApplication([])
+    monkeypatch.setattr(blocks, "_cache_path",
+                        lambda: str(tmp_path / "c.json"))
+    w = qt_app.ChirpOKWindow()
+    w._blk_no_exec = True
+    w._blk_lib = None
+    dlg = w._blocks_dialog()                      # čerstvá instalace
+    wd = w._blk_widgets
+    assert wd["list"].count() == 0
+    dlg.close()
+    lib = blocks.Library(blocks=[_fixture_block(n) for n in (
+        "pmr446.json", "airport-lkpr-praha.json", "repeaters-cz-online.json")])
+    w._blk_lib = lib
+    w.scratch.clear()
+    dlg = w._blocks_dialog()
+    wd = w._blk_widgets
+    wd["country"].setCurrentIndex(0)
+    assert wd["list"].count() == 3
+    wd["search"].setText("ruzyne")
+    assert wd["list"].count() == 1
+    assert wd["table"].model().rowCount() == 8
+    wd["add"]()                                   # přidá do dočasného seznamu
+    assert len(w.scratch) == 8 and w.scratch[0].lat is not None

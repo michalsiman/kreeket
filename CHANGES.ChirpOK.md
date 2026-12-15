@@ -12,11 +12,16 @@ ChirpOK je odvozené dílo projektu CHIRP (GPLv3). Tento soubor dokumentuje
     O programu).
   - `backend.py` – tenká vrstva nad jádrem CHIRP (seznam radií, otevření
     obrazu, čtení a zápis kanálů).
-  - `presets.py` – sdílené VKV/UKV kanály a kanály PMR446. PMR446 jsou
-    označeny jako „jen pro poslech" (na amatérské radiostanici se na nich
-    nesmí vysílat).
-  - `repeaters.py` – stažení seznamu českých repeaterů (využívá zabudovaný
-    zdroj CHIRP `chirp.sources.repeaterbook`).
+  - `blockformat.py` – formát a validace „bloků" kanálů (JSON
+    `kreeket-block`). Čistě standardní knihovna; kopie slouží jako validátor
+    ve veřejném repozitáři bloků.
+  - `blocks.py` – knihovna bloků: stažení repozitáře
+    github.com/michalsiman/kreeket-blocks (ZIP) na vyžádání, lokální cache,
+    hledání, převod na kanály a online bloky (zabudovaní poskytovatelé).
+    Bloky nejsou součástí aplikace (dřívější `presets.py` byl odstraněn a jeho
+    data převedena do repozitáře bloků).
+  - `repeaters.py` – stažení seznamu převaděčů (prevadece.smoce.net,
+    RepeaterBook) včetně souřadnic; používají ho online bloky.
   - `updater.py` – kontrola a nabídka automatické aktualizace.
   - `compat.py` – lehký shim, aby šly datové zdroje CHIRP (`chirp.sources`)
     použít bez wxPython.

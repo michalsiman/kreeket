@@ -78,8 +78,15 @@ jobs:
           python-version: "3.12"
 
       - name: Install project + build deps
+        shell: bash
         run: |
           python -m pip install --upgrade pip
+          # cryptography ≥ 49 nemá hotový balíček pro macOS Intel – překlad
+          # proti OpenSSL z Homebrew se v PyInstalleru srazí s libssl
+          # Pythonu. 48.0.1 (universal2) má OpenSSL staticky v sobě.
+          if [ "${{ matrix.key }}" = "macos-x86_64" ]; then
+            pip install --only-binary cryptography "cryptography==48.0.1"
+          fi
           pip install -e ".[ok,ble,build]"
 
       - name: Tag must match APP_VERSION

@@ -71,8 +71,18 @@
         <div class="toolbar">
           <input id="mem-filter" type="search" data-t-ph="ch.filter_hint">
           <label class="chk"><input id="hide-empty" type="checkbox"> <span data-t="ch.hide_empty"></span></label>
-          <label class="chk" id="l-show-extra" hidden><input id="show-extra" type="checkbox"> <span data-t="ch.show_extra"></span></label>
+          <label class="chk" id="l-show-extra"><input id="show-extra" type="checkbox"> <span data-t="ch.show_extra"></span></label>
+          <span id="extra-why" class="faint"></span>
+        </div>
+        <div class="toolbar">
+          <button id="mem-edit" data-t="ed.edit"></button>
+          <button id="mem-up">↑ <span data-t="ed.move_up"></span></button>
+          <button id="mem-down">↓ <span data-t="ed.move_down"></span></button>
+          <button id="mem-insert" data-t="ed.insert"></button>
+          <button id="mem-delshift" data-t="ed.delete_shift"></button>
+          <button id="mem-erase" data-t="ed.erase"></button>
           <span id="sel-info" class="faint sel-info"></span>
+          <button id="mem-clearsel" data-t="ed.clear_sel"></button>
         </div>
         <div class="table-wrap" id="mem-wrap">
           <table id="mem-table">
@@ -81,7 +91,7 @@
               <th class="num" data-t="ch.col.rx"></th><th data-t="ch.col.duptx"></th>
               <th class="num" data-t="ch.col.offset"></th><th data-t="ch.col.mode"></th>
               <th data-t="ch.col.tone"></th><th data-t="blk.col.power"></th>
-              <th data-t="ch.col.note"></th>
+              <th class="note" data-t="ch.col.note"></th>
             </tr></thead>
             <tbody></tbody>
           </table>
@@ -111,6 +121,7 @@
         <button id="scr-del" data-t="ed.delete"></button>
         <button id="scr-clear" class="danger" data-t="temp.clear"></button>
         <span id="scr-sel-info" class="faint sel-info"></span>
+        <button id="scr-clearsel" data-t="ed.clear_sel"></button>
       </div>
       <div class="table-wrap" id="scr-wrap">
         <table id="scr-table">
@@ -119,7 +130,7 @@
             <th class="num" data-t="ch.col.rx"></th><th data-t="ch.col.duptx"></th>
             <th class="num" data-t="ch.col.offset"></th><th data-t="ch.col.mode"></th>
             <th data-t="ch.col.tone"></th><th data-t="blk.col.power"></th>
-            <th data-t="ch.col.note"></th>
+            <th class="note" data-t="ch.col.note"></th>
           </tr></thead>
           <tbody></tbody>
         </table>
@@ -253,6 +264,7 @@
   </div>
 </dialog>
 
+<div id="new-ver" hidden><span data-t="web.new_version"></span> <button id="new-ver-btn" class="primary" data-t="web.reload"></button></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="web_strings.js"></script>

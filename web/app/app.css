@@ -212,6 +212,21 @@ p.pre { white-space: pre-line; }
 .btn-link { align-self: center; font-size: 13px; }
 
 /* zaškrtávací pole výběru v 1. sloupci (jako na desktopu) */
-td.n, th.num:first-child { white-space: nowrap; }
-input.rc, input.chk-all { float: left; margin: 2px 8px 0 0; cursor: pointer; accent-color: var(--accent); }
+td.n, th.num:first-child { white-space: nowrap; width: 1%; text-align: left; }
+input.rc, input.chk-all { vertical-align: middle; margin: 0 8px 0 0; cursor: pointer; accent-color: var(--accent); }
+td.n .nn, th.num:first-child span { display: inline-block; min-width: 3ch; text-align: right; vertical-align: middle; }
 .back-row { margin: 0 0 10px; }
+
+/* sloupce těsně podle obsahu (jako desktop), zbylé místo dostane Poznámka */
+#mem-table th, #scr-table th { width: 1%; }
+#mem-table th.note, #scr-table th.note { width: auto; }
+#mem-table td.note, #scr-table td.note { max-width: none; }
+#mem-table th, #mem-table td, #scr-table th, #scr-table td { padding-left: 8px; padding-right: 8px; }
+.toolbar .sel-info { margin-left: auto; }
+label.chk.off { opacity: .55; }
+
+/* nová verze webu je nasazená – nabídka načíst znovu */
+#new-ver { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 50;
+  background: var(--panel); border: 1px solid var(--accent); border-radius: 8px;
+  padding: 8px 12px; box-shadow: 0 4px 16px rgba(0, 0, 0, .25); display: flex; gap: 10px; align-items: center; }
+#new-ver[hidden] { display: none; }

@@ -113,6 +113,9 @@ try:
             break
         time.sleep(0.1)
     check(ready, f"aplikace naběhla ({time.time() - t0:.1f} s)")
+    if not ready:                       # syntaktická chyba v app.js apod.
+        print("\n".join(logs[-15:]))
+        raise SystemExit(1)
     shot("01-start.png")
     ev("setLang('cs')")
     shot("02-start-cs.png")
@@ -176,7 +179,7 @@ try:
     check(ev("document.querySelector('#edit-dlg').open && state.editing===25"), "dvojklik otevře úpravu")
     ev("document.querySelector('#edit-dlg').close()")
     # rozšířené sloupce
-    check(not ev("document.querySelector('#l-show-extra').hidden"), "přepínač rozšířených sloupců je vidět")
+    check(not ev("document.querySelector('#show-extra').disabled"), "přepínač rozšířených sloupců je aktivní")
     check(ev("document.querySelector('#show-extra').checked"), "rozšířené sloupce jsou ve výchozím stavu zapnuté")
     ev("document.querySelector('#show-extra').checked=true; document.querySelector('#show-extra').dispatchEvent(new Event('change'))")
     xs = ev("$$('#mem-table thead th.x').map(t=>t.textContent)")
@@ -190,6 +193,17 @@ try:
                return [...tr.querySelectorAll('td.x')].map(t=>t.textContent).join('|');})()""")
     check(nx == 3 and pt == "Both" and "Both" in cell, f"rozšířená volba v editoru: PTT ID = {pt}, buňky {cell}")
     shot("03c-extra-cols.png")
+    # lišta tlačítek v Pamětech (jako desktop)
+    ev("grids.mem.sel=new Set([26]); renderSel(grids.mem)")
+    nm = ev("state.info.channels.find(c=>c.number===26).name")
+    ev("document.querySelector('#mem-up').click()")
+    moved = ev("state.info.channels.find(c=>c.number===25).name") == nm
+    ev("document.querySelector('#mem-down').click()")
+    back = ev("state.info.channels.find(c=>c.number===26).name") == nm
+    ev("document.querySelector('#mem-clearsel').click()")
+    check(moved and back and ev("grids.mem.sel.size") == 0, "lišta Pamětí: nahoru/dolů/zrušit výběr")
+    tw = ev("document.querySelector('#mem-table thead th:nth-child(3)').offsetWidth")
+    check(tw < 140, f"sloupce těsné podle obsahu (RX {tw}px)")
     # zaškrtávací pole v 1. sloupci (jako na desktopu)
     ev("grids.mem.sel.clear(); renderSel(grids.mem)")
     ev("$$('#mem-table tbody tr')[0].querySelector('input.rc').click()")
@@ -407,6 +421,8 @@ try:
     nm = ev("state.info.name")
     head = ev("(()=>{const p=state.kw.save_image(); const b=p.toJs(); p.destroy(); return new TextDecoder().decode(b.slice(0,8));})()")
     check(nm.endswith(".csv") and head.startswith("Location"), f"univerzální seznam: {nm}, uloží se jako CSV ({head})")
+    why = ev("document.querySelector('#extra-why').textContent")
+    check("CSV" in why and ev("document.querySelector('#show-extra').disabled"), f"CSV seznam: vysvětlí, proč nejsou rozšířené sloupce ({why})")
     check(not ev("document.querySelector('#hide-empty').checked") and ev("$$('#mem-table tbody tr').length") > 100,
           "nový CSV seznam ukazuje prázdné řádky k úpravě")
     ev("openRw('write')")
@@ -417,6 +433,12 @@ try:
     ev("document.querySelector('#model-search').value='UV-K5'; renderModels()")
     shot("06-models.png")
     ident = ev("(state.models.find(m=>m.model==='UV-5R')||{}).ident")
+    # nová verze webu: banner se ukáže, když se build na serveru liší
+    ev("lastVerCheck=0; window.__fetch=window.fetch; window.fetch=async()=>new Response('<meta name=\"kreeket-build\" content=\"zzz\">')")
+    ev("checkNewVersion()")
+    nv = not ev("document.querySelector('#new-ver').hidden")
+    ev("window.fetch=window.__fetch; document.querySelector('#new-ver').hidden=true")
+    check(nv, "nová verze webu: nabídne Načíst znovu")
     # neuložené změny: Zrušit nechá obraz, Uložit stáhne soubor a pak teprve nový obraz
     before = ev("state.info.name")
     ev(f"state.dirty=true; void newImage({json.dumps(ident)})")
@@ -445,11 +467,13 @@ try:
     check(ev("state.info.channels.length") == 100 and nrow == 100, f"nový obraz Alinco DJ175: {nrow} řádků k úpravě")
     shot("06b-new-dj175.png")
     ev("state.dirty=false; newImage('Quansheng_UV-K10_Pro_F4WAT')")
-    check(ev("document.querySelector('#l-show-extra').hidden"), "prázdný UV-K10 Pro: rozšířené sloupce zatím nejsou")
+    why = ev("document.querySelector('#extra-why').textContent")
+    check(ev("document.querySelector('#show-extra').disabled") and "kanál" in why,
+          f"prázdný UV-K10 Pro: rozšířené sloupce zatím nejsou a řekne proč ({why})")
     ev("""(()=>{openEditor(5); document.querySelector('#f-name').value='TEST';
         document.querySelector('#f-freq').value='145.5000'; document.querySelector('#f-save').click();})()""")
     nxc = ev("$$('#mem-table th.x').length")
-    check(not ev("document.querySelector('#l-show-extra').hidden") and nxc > 5,
+    check(not ev("document.querySelector('#show-extra').disabled") and nxc > 5 and not ev("document.querySelector('#extra-why').textContent"),
           f"po uložení 1. kanálu se rozšířené sloupce objeví ({nxc})")
     check(ev("document.querySelector('#mem-nav-n').textContent") == "1", "menu Paměti: 1 obsazená")
     # jazyky a téma

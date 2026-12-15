@@ -484,6 +484,11 @@ try:
     check(nsw == 12 and "Barva podsvícení" in labels and not any("Jas –" in x for x in labels)
           and vals == "100 / 50 / 0" and prev == "rgb(255, 128, 0)" and ev("state.rcfgPending"),
           f"barva podsvícení: paleta {nsw} barev, oranžová = {vals}")
+    xs = ev("""(()=>{const box=document.querySelector('.rgb-box');
+        const grid=box.closest('.rcfg-grid');
+        const left=[...grid.querySelectorAll('.rcfg-item:not(.rcfg-rgb) .rcfg-vals')].map(e=>e.getBoundingClientRect().left);
+        return [box.getBoundingClientRect().left, Math.min(...left)];})()""")
+    check(abs(xs[0] - xs[1]) < 3, f"paleta zarovnaná s hodnotami levého sloupce ({xs[0]:.0f} vs {xs[1]:.0f})")
     shot("05c-rgb.png")
     ev("applySettings(); showPage('mem')")
     check(not ev("document.querySelector('#show-extra').disabled") and nxc > 5 and not ev("document.querySelector('#extra-why').textContent"),

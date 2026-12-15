@@ -35,8 +35,13 @@ ASSET_RE = re.compile(
     r"^kreeket-(linux|windows|macos)-(x86_64|arm64)\.(tar\.gz|zip)$")
 
 
+# vždy výslovně náš repozitář – v klonu je i remote „upstream" (CHIRP)
+# a gh by bez -R mohl sáhnout na něj
+REPO = os.environ.get("KREEKET_REPO", "michalsiman/kreeket")
+
+
 def gh(*args, capture=True):
-    r = subprocess.run(["gh", *args], check=True, text=True,
+    r = subprocess.run(["gh", *args, "-R", REPO], check=True, text=True,
                        capture_output=capture)
     return r.stdout if capture else ""
 

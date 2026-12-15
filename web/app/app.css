@@ -195,3 +195,5 @@ tbody tr.sel td.n { font-weight: 700; }
 .rcfg-actions { margin-top: 14px; position: sticky; bottom: 0; padding: 8px 0; background: var(--bg); }
 #f-extra-box h4 { margin: 14px 0 8px; color: var(--dim); font-size: 13px; }
 td.x { color: var(--dim); }
+th.x { white-space: nowrap; max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+td.x { white-space: nowrap; }

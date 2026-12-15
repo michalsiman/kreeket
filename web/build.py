@@ -114,6 +114,33 @@ def build_blocks(out: str, blocks_dir: str | None) -> None:
             f.write(_download(BLOCKS_URL))
 
 
+# soubory aplikace, které dostanou ?v=<otisk buildu>: GitHub Pages dovolí
+# prohlížeči držet soubory 10 minut, bez otisku by se po nasazení mohla
+# smíchat nová stránka se starým jádrem (nebo naopak)
+VERSIONED = ["app.css", "web_strings.js", "serial.js", "app.js",
+             "kreeket_web.py", "chirp.whl", "blocks.zip", "version.json"]
+
+
+def stamp_build(out: str) -> str:
+    h = hashlib.sha256()
+    for name in VERSIONED:
+        path = os.path.join(out, name)
+        if os.path.exists(path):
+            with open(path, "rb") as f:
+                h.update(name.encode() + b"\0" + f.read())
+    build = h.hexdigest()[:12]
+    path = os.path.join(out, "index.html")
+    with open(path, encoding="utf-8") as f:
+        html = f.read()
+    for name in ("app.css", "web_strings.js", "serial.js", "app.js"):
+        for attr in ("href", "src"):
+            html = html.replace(f'{attr}="{name}"', f'{attr}="{name}?v={build}"')
+    html = html.replace("<head>", f'<head>\n<meta name="kreeket-build" content="{build}">', 1)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(html)
+    return build
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=os.path.join(HERE, "_site"))
@@ -140,6 +167,7 @@ def main() -> None:
     with open(os.path.join(out, "version.json"), "w") as f:
         json.dump({"version": APP_VERSION, "commit": commit,
                    "built": datetime.date.today().isoformat()}, f)
+    stamp_build(out)
     open(os.path.join(out, ".nojekyll"), "w").close()
     total = sum(os.path.getsize(os.path.join(d, f))
                 for d, _, fs in os.walk(out) for f in fs)

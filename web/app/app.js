@@ -4,6 +4,9 @@
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => Array.from(document.querySelectorAll(s));
+// otisk buildu (doplní web/build.py) – nové soubory po každém nasazení
+const BUILD = (document.querySelector('meta[name="kreeket-build"]') || {}).content || "dev";
+const vurl = (name) => `${name}?v=${BUILD}`;
 
 const state = {
   py: null, kw: null, lang: "en", S: {}, info: null, dirty: false,
@@ -77,8 +80,8 @@ async function boot() {
   state.py = py;
   progress(T("web.loading"), 40);
   const [whl, glue] = await Promise.all([
-    fetch("chirp.whl").then((r) => { if (!r.ok) throw new Error("chirp.whl " + r.status); return r.arrayBuffer(); }),
-    fetch("kreeket_web.py").then((r) => r.text()),
+    fetch(vurl("chirp.whl")).then((r) => { if (!r.ok) throw new Error("chirp.whl " + r.status); return r.arrayBuffer(); }),
+    fetch(vurl("kreeket_web.py")).then((r) => r.text()),
   ]);
   py.FS.writeFile("/tmp/chirp.whl", new Uint8Array(whl));
   py.FS.writeFile("/tmp/kreeket_web.py", glue);
@@ -103,7 +106,7 @@ sys.path.insert(0, "/tmp")
   setLang(lang);
 
   try {
-    const v = await fetch("version.json").then((r) => r.json());
+    const v = await fetch(vurl("version.json")).then((r) => r.json());
     $("#ver").textContent = v.version || "";
     $("#build-info").textContent = `web build ${v.commit || ""} · ${v.built || ""} · ${init.drivers} drivers`;
   } catch (e) { /* lokální vývoj bez version.json */ }
@@ -320,6 +323,7 @@ function renderTable() {
     const th = document.createElement("th");
     th.className = "x";
     th.textContent = x.label;
+    th.title = x.label;
     head.appendChild(th);
   }
   const xcells = (c) => xcols.map((x) => {
@@ -585,7 +589,7 @@ async function ensureBlocks() {
   if (state.blocksLoaded) return;
   $("#blk-status").textContent = T("blk.updating");
   try {
-    const r = await fetch("blocks.zip");
+    const r = await fetch(vurl("blocks.zip"));
     if (!r.ok) throw new Error("HTTP " + r.status);
     const data = new Uint8Array(await r.arrayBuffer());
     state.blockMeta = call("load_blocks", data);

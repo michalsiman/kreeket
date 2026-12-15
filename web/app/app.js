@@ -34,11 +34,19 @@ function applyTexts() {
   $$("[data-t-ph]").forEach((el) => { el.placeholder = T(el.dataset.tPh); });
   $$("[data-t-title]").forEach((el) => { el.title = T(el.dataset.tTitle); });
 }
+function sysLang() {
+  return state.kw.system_lang(JSON.stringify(navigator.languages || [navigator.language]));
+}
+function setLangPref(v) {
+  localStorage.setItem("kreeket.lang", v);
+  setLang(v === "auto" ? sysLang() : v);
+}
 function setLang(code) {
   state.lang = code;
   state.S = JSON.parse(state.kw.strings(code));
-  localStorage.setItem("kreeket.lang", code);
-  $("#lang").value = code;
+  const auto = $("#lang").querySelector('option[value="auto"]');
+  if (auto) auto.textContent = T("settings.lang_auto");
+  $("#lang").value = localStorage.getItem("kreeket.lang") === "auto" ? "auto" : code;
   applyTexts();
   renderThemeBtn();
   renderTitle();
@@ -135,12 +143,10 @@ sys.path.insert(0, "/tmp")
 
   // jazyky
   const sel = $("#lang");
+  sel.add(new Option("Automaticky", "auto"));
   init.langs.forEach(([code, name]) => sel.add(new Option(name, code)));
   const saved = localStorage.getItem("kreeket.lang");
-  const lang = saved && init.langs.some((l) => l[0] === saved)
-    ? saved : state.kw.system_lang(JSON.stringify(navigator.languages || [navigator.language]));
-  sel.value = lang;
-  setLang(lang);
+  setLang(saved && init.langs.some((l) => l[0] === saved) ? saved : sysLang());
 
   try {
     const v = await fetch(vurl("version.json")).then((r) => r.json());
@@ -163,12 +169,13 @@ function showPage(p) {
   state.page = p;
   $$(".page").forEach((el) => { el.hidden = el.id !== "page-" + p; });
   // knihovna bloků se otevírá z Dočasného seznamu (jako na desktopu)
-  const navP = p === "blocks" ? "scr" : p;
+  const navP = p === "blocks" ? "scr" : p === "models" ? "mem" : p;
   $$("button.nav").forEach((b) => b.classList.toggle("active", b.dataset.page === navP));
   if (p === "blocks") ensureBlocks();
   if (p === "models") ensureModels();
   if (p === "radio") renderSettings();
   if (p === "scr") renderScratch();
+  if (p === "settings") renderSettingsPage();
   closeCtx();
   renderTitle();
 }
@@ -182,6 +189,7 @@ function renderTitle() {
     } else t = T("nav.channels");
   } else if (state.page === "blocks") t = T("blk.title");
   else if (state.page === "models") t = T("web.new_nav");
+  else if (state.page === "settings") t = T("nav.settings");
   else if (state.page === "scr") t = T("temp.title");
   else if (state.page === "radio") t = T("nav.radio_cfg") + (state.info ? ` – ${state.info.features.vendor} ${state.info.features.model}` : "");
   else t = T("nav.about");
@@ -538,10 +546,17 @@ function scrollToSel(g) {
   const first = $(`${g.table} tbody tr.sel`);
   if (first) first.scrollIntoView({ block: "nearest" });
 }
-function memOp(op, delta) {
+async function memOp(op, delta) {
   const g = grids.mem;
   if (!g.sel.size) { toast(T("ed.need_sel"), true); return; }
-  if (op === "delete_shift" && !confirm(T("del.shift_confirm", { n: g.sel.size }))) return;
+  if (op === "delete_shift" && flagOn("kreeket.warn_delshift")) {
+    const r = await ask(T("del.shift_title"), T("del.shift_confirm", { n: g.sel.size }), [
+      { id: null, label: T("edit.cancel") },
+      { id: "yes", label: T("del.shift_yes"), cls: "danger" },
+    ], { check: T("common.dont_warn") });
+    if (r !== "yes") return;
+    if (ask.checked) localStorage.setItem("kreeket.warn_delshift", "0");
+  }
   const res = call("mem_op", op, JSON.stringify([...g.sel]), delta || 0);
   if (!res.ok) { toast(T("web.error", { err: res.error || "?" }), true); return; }
   state.info.channels = res.channels;
@@ -616,12 +631,19 @@ async function confirmLeave() {
   if (r === "save") { saveImage(); return !state.dirty; }
   return r === "discard";
 }
-function ask(title, text, buttons) {
-  // buttons: [{id, label, cls}] – vrací id zvoleného, null = zrušeno (Esc)
+function ask(title, text, buttons, opts) {
+  // buttons: [{id, label, cls}] – vrací id zvoleného, null = zrušeno (Esc);
+  // opts.check = popisek zaškrtávátka (stav pak v ask.checked)
+  opts = opts || {};
   return new Promise((resolve) => {
     const dlg = $("#ask-dlg");
     $("#ask-title").textContent = title;
     $("#ask-text").textContent = text;
+    $("#ask-chk-row").hidden = !opts.check;
+    $("#ask-chk").checked = false;
+    $("#ask-chk-lbl").textContent = opts.check || "";
+    ask.checked = false;
+    dlg.addEventListener("close", () => { ask.checked = !!opts.check && $("#ask-chk").checked; }, { once: true });
     const box = $("#ask-btns");
     box.innerHTML = "";
     let result = null;
@@ -1092,6 +1114,31 @@ async function loadBlockFile(file) {
   toast(T("blk.file_ok", { name: res.name }));
 }
 
+// ---------- Nastavení (jako desktop) ----------
+function flagOn(key) { return localStorage.getItem(key) !== "0"; }
+async function renderSettingsPage() {
+  if (!state.models) state.models = JSON.parse(state.kw.models());
+  const last = localStorage.getItem("kreeket.model");
+  $("#set-model").textContent = last ? modelLabel(last) : T("web.set_none");
+  $("#set-model-forget").disabled = !last;
+  $("#set-confirm-rw").checked = flagOn("kreeket.confirm_rw");
+  $("#set-warn-del").checked = flagOn("kreeket.warn_delshift");
+  let n = 0;
+  if (serialSupported() && navigator.serial.getPorts) {
+    try { n = (await navigator.serial.getPorts()).length; } catch (e) { n = 0; }
+    $("#set-ports").textContent = n ? String(n) : T("web.set_none");
+  } else $("#set-ports").textContent = T("web.serial_need");
+  $("#set-ports-forget").disabled = !n;
+}
+async function forgetPorts() {
+  try {
+    for (const p of await navigator.serial.getPorts()) { if (p.forget) await p.forget(); }
+  } catch (e) { /* nic */ }
+  localStorage.removeItem("kreeket.port");
+  toast(T("web.ports_forgot"));
+  renderSettingsPage();
+}
+
 // ---------- rádio přes kabel (Web Serial) ----------
 // Model se nevybírá znovu, když je známý (otevřený obraz, „Nový obraz“,
 // poslední čtení), a port se pamatuje – prohlížeč se ptá jen poprvé.
@@ -1178,7 +1225,7 @@ function openRw(mode, opts) {
   const sure = read && currentIdent();
   showModelPicker(read && !sure);
   const n = usedCount();
-  const confirmRead = read && state.dirty && n > 0;
+  const confirmRead = read && state.dirty && n > 0 && flagOn("kreeket.confirm_rw");
   $("#rw-text").textContent = read ? (confirmRead ? T("rw.read_confirm", { n }) : "") : T("rw.write_confirm", { n });
   $("#rw-go").textContent = T(read ? "conn.read" : "rw.write_yes");
   $("#rw-go").className = read ? "primary" : "danger";
@@ -1251,7 +1298,7 @@ async function runRw(forcePick) {
 // ---------- události ----------
 function wire() {
   $$("button.nav").forEach((b) => b.addEventListener("click", () => showPage(b.dataset.page)));
-  $("#lang").addEventListener("change", (e) => setLang(e.target.value));
+  $("#lang").addEventListener("change", (e) => setLangPref(e.target.value));
   $("#theme-sel").addEventListener("change", (e) => {
     localStorage.setItem("kreeket.theme", e.target.value);
     applyTheme(e.target.value);
@@ -1266,6 +1313,11 @@ function wire() {
   $("#empty-read").addEventListener("click", () => openRw("read"));
   $("#write-btn").addEventListener("click", () => openRw("write"));
   $("#rw-go").addEventListener("click", () => runRw());
+  $("#new-btn").addEventListener("click", () => showPage("models"));
+  $("#set-model-forget").addEventListener("click", () => { localStorage.removeItem("kreeket.model"); renderSettingsPage(); });
+  $("#set-ports-forget").addEventListener("click", forgetPorts);
+  $("#set-confirm-rw").addEventListener("change", (e) => localStorage.setItem("kreeket.confirm_rw", e.target.checked ? "1" : "0"));
+  $("#set-warn-del").addEventListener("change", (e) => localStorage.setItem("kreeket.warn_delshift", e.target.checked ? "1" : "0"));
   $("#rw-port").addEventListener("click", () => runRw(true));
   $("#rw-change").addEventListener("click", () => showModelPicker(true));
   $("#rw-cancel").addEventListener("click", () => { if (!rw.busy) $("#rw-dlg").close(); });

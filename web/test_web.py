@@ -171,8 +171,13 @@ try:
     check(names(25, 31) == before, "posun zpět nahoru")
     ev("grids.mem.sel=new Set([26]); memOp('insert')")
     check(names(26, 27) == ["", before[1]], "vložen prázdný řádek a zbytek posunut")
-    ev("window.confirm=()=>true; grids.mem.sel=new Set([26]); memOp('delete_shift')")
-    check(names(25, 31) == before, "smazat a posunout vrátí původní stav")
+    ev("grids.mem.sel=new Set([26]); void memOp('delete_shift')")
+    time.sleep(0.2)
+    dlg = ev("[document.querySelector('#ask-dlg').open, !document.querySelector('#ask-chk-row').hidden]")
+    ev("$$('#ask-btns button').find(b=>b.dataset.id==='yes').click()")
+    time.sleep(0.2)
+    check(dlg == [True, True] and names(25, 31) == before,
+          "smazat a posunout: dialog jako desktop (s „Příště neupozorňovat“), vrátí původní stav")
     ev("grids.mem.sel=new Set([30]); memOp('erase')")
     check(names(30, 31) == ["", before[6]], "vyprázdnit bez posunu")
     click_row(25, count=2)
@@ -305,7 +310,9 @@ try:
     # bloky
     # menu jako na desktopu: Paměti, Rádio, Dočasný seznam…; knihovna bloků je v Dočasném seznamu
     navs = ev("$$('button.nav').map(b=>b.dataset.page)")
-    check(navs == ["mem", "radio", "scr", "models", "about"], f"pořadí menu jako desktop: {navs}")
+    check(navs == ["mem", "radio", "scr", "settings", "about"], f"pořadí menu jako desktop: {navs}")
+    tops = ev("$$('#top .actions > button').map(b=>b.id)")
+    check(tops == ["new-btn", "open-btn", "save-btn", "read-btn", "write-btn"], f"horní lišta jako desktop: {tops}")
     ev("showPage('scr'); document.querySelector('#scr-lib').click()")
     act = ev("(document.querySelector('button.nav.active')||{}).dataset.page")
     check(ev("state.page") == "blocks" and act == "scr", f"knihovna bloků z Dočasného seznamu (aktivní: {act})")
@@ -505,6 +512,36 @@ try:
     check(not ev("document.querySelector('#show-extra').disabled") and nxc > 5 and not ev("document.querySelector('#extra-why').textContent"),
           f"po uložení 1. kanálu se rozšířené sloupce objeví ({nxc})")
     check(ev("document.querySelector('#mem-nav-n').textContent") == "1", "menu Paměti: 1 obsazená")
+    # Nastavení (jako desktop)
+    ev("showPage('settings')")
+    time.sleep(0.3)
+    heads = ev("$$('#page-settings h3').map(h=>h.textContent)")
+    check(len(heads) == 5 and ev("document.querySelector('#lang').options[0].value") == "auto"
+          and ev("!!document.querySelector('#page-settings #theme-sel')"), f"Nastavení: {heads}")
+    shot("13-settings.png")
+    ev("{const s=document.querySelector('#lang'); s.value='de'; s.dispatchEvent(new Event('change'))}")
+    de = ev("document.querySelector('#title').textContent")
+    ev("{const s=document.querySelector('#lang'); s.value='auto'; s.dispatchEvent(new Event('change'))}")
+    auto = [ev("localStorage.getItem('kreeket.lang')"), ev("document.querySelector('#lang').value")]
+    ev("setLangPref('cs')")
+    check(de.startswith("Einstellungen") and auto == ["auto", "auto"], f"jazyk z Nastavení: {de}, automaticky {auto}")
+    # „Příště neupozorňovat“ u mazání → v Nastavení vypnuté, další mazání bez dotazu
+    ev("showPage('mem'); grids.mem.sel=new Set([3]); void memOp('delete_shift')")
+    time.sleep(0.2)
+    ev("document.querySelector('#ask-chk').checked=true; $$('#ask-btns button').find(b=>b.dataset.id==='yes').click()")
+    time.sleep(0.2)
+    ev("showPage('settings')")
+    time.sleep(0.2)
+    warn = ev("document.querySelector('#set-warn-del').checked")
+    ev("showPage('mem'); grids.mem.sel=new Set([3]); void memOp('delete_shift')")
+    time.sleep(0.2)
+    nodlg = not ev("document.querySelector('#ask-dlg').open")
+    check(not warn and nodlg, "Příště neupozorňovat: vypne upozornění i v Nastavení")
+    ev("localStorage.setItem('kreeket.warn_delshift','1')")
+    # Nový obraz z horní lišty, Paměti zůstanou zvýrazněné
+    ev("document.querySelector('#new-btn').click()")
+    act = ev("(document.querySelector('button.nav.active')||{}).dataset.page")
+    check(ev("state.page") == "models" and act == "mem", f"Nový obraz z lišty (aktivní: {act})")
     # jazyky a téma
     ev("showPage('mem'); setLang('hi')")
     shot("07-hindi.png")

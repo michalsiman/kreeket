@@ -243,3 +243,12 @@ label.chk.off { opacity: .55; }
 /* paleta přes celou šířku, hned za popiskem */
 .rcfg-rgb { display: flex; align-items: center; gap: 16px; }
 .rcfg-rgb > span { flex: none; }
+
+/* Nastavení (jako desktop) */
+.settings { max-width: 760px; }
+.settings h3 { margin: 22px 0 8px; font-size: 14px; color: var(--accent); }
+.settings h3:first-child { margin-top: 4px; }
+.set-row { display: flex; align-items: center; gap: 10px; margin: 6px 0; flex-wrap: wrap; }
+.set-row select { min-width: 240px; }
+#ask-chk-row { display: flex; margin: 8px 0 0; }
+#ask-chk-row[hidden] { display: none; }

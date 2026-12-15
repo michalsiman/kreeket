@@ -28,16 +28,14 @@
     </div>
     <nav>
       <button data-page="mem" class="nav"><span class="ico">▤</span><span data-t="nav.channels"></span><span id="mem-nav-n" class="nav-n"></span></button>
-      <button data-page="radio" class="nav"><span class="ico">⚙</span><span data-t="nav.radio_cfg"></span></button>
+      <button data-page="radio" class="nav"><span class="ico">◎</span><span data-t="nav.radio_cfg"></span></button>
       <button data-page="scr" class="nav"><span class="ico">☰</span><span data-t="nav.temp"></span><span id="scr-nav-n" class="nav-n"></span></button>
-      <button data-page="models" class="nav"><span class="ico">＋</span><span data-t="web.new_nav"></span></button>
+      <button data-page="settings" class="nav"><span class="ico">⚙</span><span data-t="nav.settings"></span></button>
       <button data-page="about" class="nav"><span class="ico">ⓘ</span><span data-t="nav.about"></span></button>
     </nav>
     <div class="grow"></div>
     <div class="side-foot">
       <span class="badge" data-t="web.experimental"></span>
-      <label class="lang"><span data-t="app.language"></span><select id="lang"></select></label>
-      <label class="lang"><span data-t="settings.theme"></span><select id="theme-sel"></select></label>
     </div>
   </aside>
 
@@ -45,10 +43,11 @@
     <header id="top">
       <h1 id="title"></h1>
       <div class="actions">
-        <button id="read-btn" class="rw-read"><span>↓</span> <span data-t="rw.read"></span></button>
-        <button id="write-btn" class="rw-write" disabled><span>↑</span> <span data-t="rw.write"></span></button>
+        <button id="new-btn"><span>＋</span> <span data-t="web.new_nav"></span></button>
         <button id="open-btn"><span>📂</span> <span data-t="app.open_image"></span></button>
         <button id="save-btn" class="primary" disabled><span>⬇</span> <span data-t="app.save_image"></span></button>
+        <button id="read-btn" class="rw-read"><span>↓</span> <span data-t="rw.read"></span></button>
+        <button id="write-btn" class="rw-write" disabled><span>↑</span> <span data-t="rw.write"></span></button>
         <input id="file-in" type="file" accept=".img,.csv" hidden>
         <input id="scr-file" type="file" accept=".img,.csv,.txt" hidden>
         <input id="blk-file" type="file" accept=".json,application/json" hidden>
@@ -180,6 +179,27 @@
     </section>
 
     <!-- O programu -->
+    <section id="page-settings" class="page" hidden>
+      <div class="settings">
+        <h3 data-t="settings.connection"></h3>
+        <div class="set-row"><span data-t="web.set_model"></span> <b id="set-model"></b>
+          <button id="set-model-forget" data-t="web.forget"></button></div>
+        <div class="set-row"><span data-t="web.set_ports"></span> <b id="set-ports"></b>
+          <button id="set-ports-forget" data-t="web.forget"></button></div>
+        <p class="faint" data-t="web.cable_info"></p>
+        <h3 data-t="settings.appearance"></h3>
+        <label class="set-row"><span data-t="settings.theme"></span> <select id="theme-sel"></select></label>
+        <h3 data-t="settings.language"></h3>
+        <label class="set-row"><span data-t="settings.language"></span> <select id="lang"></select></label>
+        <h3 data-t="settings.radio"></h3>
+        <label class="chk"><input id="set-confirm-rw" type="checkbox"> <span data-t="settings.confirm_rw"></span></label>
+        <p class="faint" data-t="settings.confirm_rw_hint"></p>
+        <label class="chk"><input id="set-warn-del" type="checkbox"> <span data-t="web.set_warn_delshift"></span></label>
+        <h3 data-t="settings.repeaters"></h3>
+        <p class="faint" data-t="web.repeaters_desktop"></p>
+      </div>
+    </section>
+
     <section id="page-about" class="page" hidden>
       <div class="about">
         <img src="icon.png" alt="" width="96" height="96">
@@ -236,6 +256,7 @@
 <dialog id="ask-dlg">
   <h3 id="ask-title"></h3>
   <p id="ask-text" class="pre"></p>
+  <label class="chk" id="ask-chk-row" hidden><input type="checkbox" id="ask-chk"> <span id="ask-chk-lbl"></span></label>
   <div class="dlg-btns" id="ask-btns"></div>
 </dialog>
 

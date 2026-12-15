@@ -50,7 +50,7 @@ test = [
 [project.scripts]
 chirpc = 'chirp.cli.main:main'
 chirp = 'chirp.wxui:chirpmain'
-chirpok = 'chirp.okui:run'
+kreeket = 'chirp.okui:run'
 experttune = 'chirp.cli.experttune:main'
 
 [tool.setuptools.packages.find]

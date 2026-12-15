@@ -367,7 +367,7 @@ def test_update_dialog_end_to_end(keys, server, tmp_path, monkeypatch):
                         applied.append((new_top, r, args)))
     monkeypatch.setattr(QApplication, "quit", lambda *a: None)
 
-    w = qt_app.ChirpOKWindow()
+    w = qt_app.KreeketWindow()
     w._upd_no_exec = True
     res = updater.check("1.0.0", allow_beta=False)
     assert res.info and res.info.version == "99.0.0"
@@ -395,7 +395,7 @@ def test_update_dialog_from_source_disables_install(monkeypatch):
     from PySide6.QtWidgets import QApplication
     from chirp.okui import qt_app
     QApplication.instance() or QApplication([])
-    w = qt_app.ChirpOKWindow()
+    w = qt_app.KreeketWindow()
     w._upd_no_exec = True
     info = updater.UpdateInfo(version="99.0.0", notes="**Novinky**")
     dlg = w._update_dialog(info)                 # běh ze zdrojů → nejde

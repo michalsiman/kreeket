@@ -14,7 +14,7 @@ blocks from GitHub and an interface in **18 languages**.
 
 <p>
 <a href="https://github.com/michalsiman/kreeket/releases"><img alt="Release" src="https://img.shields.io/github/v/release/michalsiman/kreeket?include_prereleases&label=release&color=2ea44f"></a>
-<a href="https://github.com/michalsiman/kreeket/actions/workflows/build.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/michalsiman/kreeket/build.yml?branch=chirpok&label=build"></a>
+<a href="https://github.com/michalsiman/kreeket/actions/workflows/build.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/michalsiman/kreeket/build.yml?branch=main&label=build"></a>
 <a href="COPYING"><img alt="License GPLv3" src="https://img.shields.io/badge/license-GPLv3-blue"></a>
 <a href="SECURITY.md"><img alt="Signed updates" src="https://img.shields.io/badge/updates-signed%20Ed25519-6E40C9?logo=letsencrypt&logoColor=white"></a>
 <a href="https://michalsiman.github.io/kreeket/"><img alt="Web" src="https://img.shields.io/badge/web-try%20in%20browser-2FD4BF?logo=webassembly&logoColor=white"></a>
@@ -289,7 +289,7 @@ cd kreeket
 python3 -m venv .venv
 . .venv/bin/activate
 pip install -e '.[ok,ble]'     # Qt GUI + Bluetooth LE
-chirpok                         # start KREEKET
+kreeket                         # start KREEKET
 ```
 
 For serial (USB cable) access your user usually has to be in the `dialout`
@@ -311,7 +311,7 @@ sudo usermod -aG dialout "$USER"   # then log out and back in
    py -m venv .venv
    .\.venv\Scripts\Activate.ps1
    pip install -e ".[ok,ble]"
-   chirpok
+   kreeket
    ```
 
 ## Supported radios

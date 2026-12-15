@@ -1,8 +1,8 @@
-# ChirpOK - kontrola jediné instance
+# KREEKET - kontrola jediné instance
 # Copyright (C) 2026 OK1SIM
 # Licence: GPLv3 (viz COPYING). Fork projektu CHIRP (KK7DS a přispěvatelé).
 
-"""Zajištění, že běží jen jedna instance ChirpOK.
+"""Zajištění, že běží jen jedna instance KREEKET.
 
 Důvod: zápis do radia přes USB/sériový port – dvě současně běžící instance
 by se mohly plést a kolidovat. Zámek je nad souborem pomocí ``flock`` (Unix),
@@ -21,9 +21,9 @@ _lock_fd = None
 def _lock_path() -> str:
     try:
         from chirp import platform as chirp_platform
-        return chirp_platform.get_platform().config_file("chirpok.lock")
+        return chirp_platform.get_platform().config_file("kreeket.lock")
     except Exception:
-        return os.path.join(os.path.expanduser("~"), ".chirpok.lock")
+        return os.path.join(os.path.expanduser("~"), ".kreeket.lock")
 
 
 def acquire() -> bool:

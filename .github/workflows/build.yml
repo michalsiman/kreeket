@@ -9,11 +9,11 @@ name: build
 on:
   workflow_dispatch:
   push:
-    branches: [chirpok]
+    branches: [main]
     tags: ["v*"]
     paths-ignore: ["docs/**", "*.md", "web/**", ".github/workflows/pages.yml"]
   pull_request:
-    branches: [chirpok]
+    branches: [main]
 
 permissions:
   contents: write        # kvůli vytvoření konceptu vydání na tagu

@@ -1,4 +1,4 @@
-# ChirpOK - moderní GUI nad jádrem CHIRP pro programování radiostanic
+# KREEKET - moderní GUI nad jádrem CHIRP pro programování radiostanic
 # Copyright (C) 2026 OK1SIM
 #
 # This program is free software: you can redistribute it and/or modify
@@ -14,10 +14,10 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #
-# ChirpOK je fork projektu CHIRP (https://chirpmyradio.com), autor Dan Smith
+# KREEKET je fork projektu CHIRP (https://chirpmyradio.com), autor Dan Smith
 # (KK7DS) a přispěvatelé CHIRP. Toto je odvozené dílo pod licencí GPLv3.
 
-"""ChirpOK - moderní nástroj pro programování radiostanic."""
+"""KREEKET - moderní nástroj pro programování radiostanic."""
 
 APP_NAME = "KREEKET"
 APP_VERSION = "0.2.0-beta.1"
@@ -69,7 +69,7 @@ def selftest(result_path=None) -> int:
         from PySide6.QtWidgets import QApplication
         app = QApplication.instance() or QApplication([])
         from chirp.okui import qt_app
-        win = qt_app.ChirpOKWindow()
+        win = qt_app.KreeketWindow()
         win.close()
         del app
         lines.append(f"version={APP_VERSION}")
@@ -90,7 +90,7 @@ def selftest(result_path=None) -> int:
 
 
 def run():
-    """Vstupní bod konzolového příkazu ``chirpok``."""
+    """Vstupní bod konzolového příkazu ``kreeket``."""
     import sys
     argv = sys.argv
     if any(a == "--selftest" or a.startswith("--selftest=") for a in argv):
@@ -110,6 +110,11 @@ def run():
         os_env["KREEKET_UPDATED_FROM"] = upd_from
     if _pop_arg(argv, "--update-failed"):
         os_env["KREEKET_UPDATE_FAILED"] = "1"
+    try:
+        from chirp.okui import paths
+        paths.migrate_legacy()    # ~/ChirpOK a chirpok_* ze starších verzí
+    except Exception:
+        pass
     from chirp.okui import singleton
     if not singleton.acquire():
         print("KREEKET už běží – druhá instance se nespustí "

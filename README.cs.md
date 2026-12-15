@@ -14,7 +14,7 @@ bloky kanálů z GitHubu a rozhraní v **18 jazycích**.
 
 <p>
 <a href="https://github.com/michalsiman/kreeket/releases"><img alt="Release" src="https://img.shields.io/github/v/release/michalsiman/kreeket?include_prereleases&label=vyd%C3%A1n%C3%AD&color=2ea44f"></a>
-<a href="https://github.com/michalsiman/kreeket/actions/workflows/build.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/michalsiman/kreeket/build.yml?branch=chirpok&label=sestaven%C3%AD"></a>
+<a href="https://github.com/michalsiman/kreeket/actions/workflows/build.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/michalsiman/kreeket/build.yml?branch=main&label=sestaven%C3%AD"></a>
 <a href="COPYING"><img alt="License GPLv3" src="https://img.shields.io/badge/licence-GPLv3-blue"></a>
 <a href="SECURITY.md"><img alt="Signed updates" src="https://img.shields.io/badge/aktualizace-podepsan%C3%A9%20Ed25519-6E40C9?logo=letsencrypt&logoColor=white"></a>
 <a href="https://michalsiman.github.io/kreeket/"><img alt="Web" src="https://img.shields.io/badge/web-vyzkou%C5%A1et%20v%20prohl%C3%AD%C5%BEe%C4%8Di-2FD4BF?logo=webassembly&logoColor=white"></a>
@@ -290,7 +290,7 @@ cd kreeket
 python3 -m venv .venv
 . .venv/bin/activate
 pip install -e '.[ok,ble]'     # Qt rozhraní + Bluetooth LE
-chirpok                         # spustí KREEKET
+kreeket                         # spustí KREEKET
 ```
 
 Pro přístup k sériovému portu (USB kabel) musí být uživatel obvykle ve skupině
@@ -312,7 +312,7 @@ sudo usermod -aG dialout "$USER"   # pak se odhlaste a znovu přihlaste
    py -m venv .venv
    .\.venv\Scripts\Activate.ps1
    pip install -e ".[ok,ble]"
-   chirpok
+   kreeket
    ```
 
 ## Podporované radiostanice

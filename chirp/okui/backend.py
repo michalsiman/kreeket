@@ -1,4 +1,4 @@
-# ChirpOK - backend: tenká vrstva nad jádrem CHIRP
+# KREEKET - backend: tenká vrstva nad jádrem CHIRP
 # Copyright (C) 2026 OK1SIM
 # Licence: GPLv3 (viz COPYING). Fork projektu CHIRP (KK7DS a přispěvatelé).
 

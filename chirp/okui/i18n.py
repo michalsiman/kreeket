@@ -1,8 +1,8 @@
-# ChirpOK - vícejazyčnost (i18n)
+# KREEKET - vícejazyčnost (i18n)
 # Copyright (C) 2026 OK1SIM
 # Licence: GPLv3 (viz COPYING). Fork projektu CHIRP (KK7DS a přispěvatelé).
 
-"""Jednoduchý překladový systém pro ChirpOK (čeština, slovenština, angličtina).
+"""Jednoduchý překladový systém pro KREEKET (čeština, slovenština, angličtina).
 
 Použití::
 
@@ -1224,7 +1224,7 @@ def _lang_from_locale(loc: str) -> str:
 def _config_path() -> str | None:
     try:
         from chirp import platform as chirp_platform
-        return chirp_platform.get_platform().config_file("chirpok_lang")
+        return chirp_platform.get_platform().config_file("kreeket_lang")
     except Exception:
         return None
 

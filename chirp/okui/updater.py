@@ -126,7 +126,7 @@ class CheckResult:
 def _beta_cfg_path():
     try:
         from chirp import platform as chirp_platform
-        return chirp_platform.get_platform().config_file("chirpok_beta")
+        return chirp_platform.get_platform().config_file("kreeket_beta")
     except Exception:
         return None
 

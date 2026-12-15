@@ -1,8 +1,8 @@
-# ChirpOK - technický vzhled (palety tmavá/světlá)
+# KREEKET - technický vzhled (palety tmavá/světlá)
 # Copyright (C) 2026 OK1SIM
 # Licence: GPLv3 (viz COPYING). Fork projektu CHIRP (KK7DS a přispěvatelé).
 
-"""Barevné palety a konstanty pro technický vzhled ChirpOK.
+"""Barevné palety a konstanty pro technický vzhled KREEKET.
 
 Modul drží aktuální paletu v modulových proměnných (BG, PANEL, …). Přepnutí
 světlá/tmavá se provede funkcí :func:`apply`, která tyto proměnné přepíše;
@@ -157,7 +157,7 @@ def apply(new_mode: str) -> None:
 def _cfg_path():
     try:
         from chirp import platform as chirp_platform
-        return chirp_platform.get_platform().config_file("chirpok_theme")
+        return chirp_platform.get_platform().config_file("kreeket_theme")
     except Exception:
         return None
 

@@ -181,7 +181,7 @@ def test_memories_toggles_persist_after_rebuild():
     from PySide6.QtWidgets import QApplication
     from chirp.okui import qt_app
     QApplication.instance() or QApplication([])
-    w = qt_app.ChirpOKWindow()
+    w = qt_app.KreeketWindow()
     radio = backend.open_image(_first_image())
     chans, feats = backend.read_channels(radio)
     w.radio, w.channels, w.features, w.conn_label = radio, chans, feats, "test"
@@ -359,7 +359,7 @@ def test_ble_row_visible_only_for_ble_model():
     QApplication.instance() or QApplication([])
     uv = comm._load_model_driver("uvk10pro")
     other = next(i for i in directory.DRV_TO_RADIO if i != uv)
-    w = qt_app.ChirpOKWindow()
+    w = qt_app.KreeketWindow()
     w._show_settings()
     w._conn_set_model(None, "")                    # explicitně bez modelu
     assert w.ble_row_w.isHidden() is True          # bez modelu se BLE nenabízí
@@ -386,7 +386,7 @@ def test_new_list_uses_selected_model():
     from chirp.okui import qt_app
     QApplication.instance() or QApplication([])
     uv = comm._load_model_driver("uvk10pro")
-    w = qt_app.ChirpOKWindow()
+    w = qt_app.KreeketWindow()
     w.conn_ident, w.conn_label = uv, "UV-K10 Pro"
     w._new_list()
     assert len(w.channels) == 999                  # dle modelu
@@ -436,7 +436,7 @@ def test_models_list_marks_blankable():
     from PySide6.QtWidgets import QApplication
     from chirp.okui import qt_app
     QApplication.instance() or QApplication([])
-    w = qt_app.ChirpOKWindow()
+    w = qt_app.KreeketWindow()
     models = backend.list_radio_models()
     m_yes = next(m for m in models if m.ident == "Baofeng_UV-5R")
     m_no = next(m for m in models if m.ident == "Quansheng_UV-K5")
@@ -453,7 +453,7 @@ def test_settings_auto_blank_for_fixed_model():
     from chirp.okui import qt_app
     QApplication.instance() or QApplication([])
     uv = comm._load_model_driver("uvk10pro")
-    w = qt_app.ChirpOKWindow()
+    w = qt_app.KreeketWindow()
     w.radio = None                                 # nic načteno
     w.conn_ident, w.conn_label = uv, "UV-K10 Pro"  # přímo, bez zápisu configu
     assert w._radio_loaded() is False
@@ -462,7 +462,7 @@ def test_settings_auto_blank_for_fixed_model():
     assert len(w.channels) == 999
     assert w._auto_blank_model is True
     # proměnná velikost → nevytvoří nic
-    w2 = qt_app.ChirpOKWindow()
+    w2 = qt_app.KreeketWindow()
     w2.radio = None
     w2.conn_ident, w2.conn_label = "Quansheng_UV-K5", "UV-K5"
     assert w2._ensure_model_image() is False
@@ -681,7 +681,7 @@ def test_blocks_dialog(tmp_path, monkeypatch):
     QApplication.instance() or QApplication([])
     monkeypatch.setattr(blocks, "_cache_path",
                         lambda: str(tmp_path / "c.json"))
-    w = qt_app.ChirpOKWindow()
+    w = qt_app.KreeketWindow()
     w._blk_no_exec = True
     w._blk_lib = None
     dlg = w._blocks_dialog()                      # čerstvá instalace
@@ -709,7 +709,7 @@ def test_scratch_fulltext_filter(tmp_path):
     from PySide6.QtWidgets import QApplication
     from chirp.okui import qt_app
     QApplication.instance() or QApplication([])
-    w = qt_app.ChirpOKWindow()
+    w = qt_app.KreeketWindow()
     w.scratch[:] = blocks.to_channels(_fixture_block("airport-lkpr-praha.json"),
                                       "en")
     w.scratch.append(backend.Channel(number=0, name="Rpt", freq=145_600_000,
@@ -789,7 +789,7 @@ def test_framed_dialogs_use_app_titlebar(tmp_path, monkeypatch):
     QApplication.instance() or QApplication([])
     monkeypatch.setattr(blocks, "_cache_path",
                         lambda: str(tmp_path / "c.json"))
-    w = qt_app.ChirpOKWindow()
+    w = qt_app.KreeketWindow()
     w._blk_no_exec = True
     dlg = w._blocks_dialog()
     assert isinstance(dlg, qt_app.FramedDialog)
@@ -829,7 +829,7 @@ def test_sidebar_fits_labels_no_hscroll(lang):
     from PySide6.QtWidgets import QApplication
     from chirp.okui import qt_app
     QApplication.instance() or QApplication([])
-    w = qt_app.ChirpOKWindow()
+    w = qt_app.KreeketWindow()
     i18n._current["lang"] = lang
     try:
         w._rebuild()
@@ -846,3 +846,29 @@ def test_sidebar_fits_labels_no_hscroll(lang):
     finally:
         i18n._current["lang"] = "en"
         w.close()
+
+
+def test_migrate_legacy_names(tmp_path):
+    """Složka ~/ChirpOK a nastavení chirpok_* se při startu přejmenují."""
+    from chirp.okui import paths
+    home = tmp_path / "home"
+    cfg = tmp_path / "cfg"
+    (home / "ChirpOK").mkdir(parents=True)
+    (home / "ChirpOK" / "radio.img").write_bytes(b"x")
+    (home / "KREEKET").mkdir()                       # prázdná nová nevadí
+    cfg.mkdir()
+    (cfg / "chirpok_lang").write_text("cs")
+    (cfg / "chirpok_theme").write_text("nord")
+    (cfg / "kreeket_theme").write_text("dark")      # novější vyhrává
+    (cfg / "chirpok.lock").write_text("")
+    (cfg / "kreeket_blocks_cache.json").write_text("{}")
+    moved = paths.migrate_legacy(home=str(home), cfg=str(cfg))
+    assert (home / "KREEKET" / "radio.img").read_bytes() == b"x"
+    assert not (home / "ChirpOK").exists()
+    assert (cfg / "kreeket_lang").read_text() == "cs"
+    assert (cfg / "kreeket_theme").read_text() == "dark"
+    assert (cfg / "chirpok_theme").exists()          # nic se nepřepsalo
+    assert not (cfg / "chirpok.lock").exists()
+    assert len(moved) == 2
+    # podruhé už nic
+    assert paths.migrate_legacy(home=str(home), cfg=str(cfg)) == []

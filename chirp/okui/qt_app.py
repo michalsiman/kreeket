@@ -1,8 +1,8 @@
-# ChirpOK - moderní GUI (Qt / PySide6) nad jádrem CHIRP, technický vzhled
+# KREEKET - moderní GUI (Qt / PySide6) nad jádrem CHIRP, technický vzhled
 # Copyright (C) 2026 OK1SIM
 # Licence: GPLv3 (viz COPYING). Fork projektu CHIRP (KK7DS a přispěvatelé).
 
-"""Nativní (Qt) uživatelské rozhraní ChirpOK.
+"""Nativní (Qt) uživatelské rozhraní KREEKET.
 
 Nahrazuje původní Flet UI – důvodem je rychlost: tabulka kanálů je nativní
 ``QTableView`` nad modelem, takže tisíce řádků se vykreslují a scrollují
@@ -42,7 +42,7 @@ from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
 
 from chirp.okui import (APP_NAME, APP_VERSION, backend, blocks, updater,
                         i18n)
-from chirp.okui import blockformat
+from chirp.okui import blockformat, paths
 from chirp.okui import theme as T
 from chirp.okui.i18n import t
 from chirp import chirp_common
@@ -105,7 +105,7 @@ def extra_col_short(name: str) -> str:
 (NAV_KANALY, NAV_RADIO_CFG, NAV_TEMP, NAV_SETTINGS, NAV_ABOUT) = range(5)
 
 
-# --- jednoduché uložení příznaků (bool) do konfigurace, jako chirpok_beta ---
+# --- jednoduché uložení příznaků (bool) do konfigurace, jako kreeket_beta ---
 def _flag_path(name):
     try:
         from chirp import platform as chirp_platform
@@ -158,26 +158,26 @@ def set_cfg(name, value) -> None:
             pass
 
 
-CFG_CONFIRM_RW = "chirpok_confirm_rw"   # ptát se před přepsáním při čtení/zápisu
-CFG_WARN_DELSHIFT = "chirpok_warn_delshift"  # upozornit na posun čísel při mazání
-CFG_DEBUG_LOG = "chirpok_debug_log"     # podrobné (DEBUG) logování komunikace
-CFG_FILE_LOG = "chirpok_file_log"       # zápis logu do souboru (rotace dle velikosti)
-CFG_RB_TOKEN = "chirpok_rb_token"       # RepeaterBook API token (per-user)
-CFG_RB_CONTACT = "chirpok_rb_contact"   # kontaktní e-mail do User-Agent (volí uživatel)
+CFG_CONFIRM_RW = "kreeket_confirm_rw"   # ptát se před přepsáním při čtení/zápisu
+CFG_WARN_DELSHIFT = "kreeket_warn_delshift"  # upozornit na posun čísel při mazání
+CFG_DEBUG_LOG = "kreeket_debug_log"     # podrobné (DEBUG) logování komunikace
+CFG_FILE_LOG = "kreeket_file_log"       # zápis logu do souboru (rotace dle velikosti)
+CFG_RB_TOKEN = "kreeket_rb_token"       # RepeaterBook API token (per-user)
+CFG_RB_CONTACT = "kreeket_rb_contact"   # kontaktní e-mail do User-Agent (volí uživatel)
 # poslední použité spojení s rádiem (pamatuje se přes restart)
 # fulltextový filtr dočasného seznamu začne filtrovat od tolika znaků
 SCRATCH_FILTER_MIN = 3
 
-CFG_CONN_IDENT = "chirpok_conn_ident"
-CFG_CONN_LABEL = "chirpok_conn_label"
-CFG_CONN_DEVICE = "chirpok_conn_device"
-CFG_CONN_BAUD = "chirpok_conn_baud"
-CFG_CONN_BLE = "chirpok_conn_ble"
-CFG_CONN_IS_BLE = "chirpok_conn_is_ble"   # poslední spojení bylo přes BLE?
+CFG_CONN_IDENT = "kreeket_conn_ident"
+CFG_CONN_LABEL = "kreeket_conn_label"
+CFG_CONN_DEVICE = "kreeket_conn_device"
+CFG_CONN_BAUD = "kreeket_conn_baud"
+CFG_CONN_BLE = "kreeket_conn_ble"
+CFG_CONN_IS_BLE = "kreeket_conn_is_ble"   # poslední spojení bylo přes BLE?
 # cache seznamu „blankovatelných" modelů (prázdný obraz bez čtení z rádia)
-CFG_BLANK_SIG = "chirpok_blank_sig"       # otisk sady ovladačů (platnost cache)
-CFG_BLANK_IDENTS = "chirpok_blank_idents"  # identy oddělené \n
-CFG_BLK_COUNTRY = "chirpok_blk_country"   # poslední filtr země v knihovně bloků
+CFG_BLANK_SIG = "kreeket_blank_sig"       # otisk sady ovladačů (platnost cache)
+CFG_BLANK_IDENTS = "kreeket_blank_idents"  # identy oddělené \n
+CFG_BLK_COUNTRY = "kreeket_blk_country"   # poslední filtr země v knihovně bloků
 
 # Sloupce tabulky kanálů: (i18n klíč, zarovnání, monospace, pevná šířka/None)
 (COL_NUM, COL_NAME, COL_RX, COL_DUP, COL_OFF, COL_MODE, COL_TONE, COL_CTC,
@@ -1761,7 +1761,7 @@ class SizeGrip(QWidget):
 
 # ======================= hlavní okno =======================
 
-class ChirpOKWindow(QMainWindow):
+class KreeketWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.radio = None
@@ -2673,7 +2673,7 @@ class ChirpOKWindow(QMainWindow):
                 return
         self._is_new = True
         self._dirty = False              # nový prázdný seznam = beze změn
-        d = os.path.expanduser("~/ChirpOK")
+        d = paths.docs_dir()
         os.makedirs(d, exist_ok=True)
         self.loaded_path = os.path.join(d, name)
         if made_for_model:
@@ -2709,7 +2709,7 @@ class ChirpOKWindow(QMainWindow):
         self._is_new = True
         self._dirty = False
         self._auto_blank_model = True
-        d = os.path.expanduser("~/ChirpOK")
+        d = paths.docs_dir()
         os.makedirs(d, exist_ok=True)
         self.loaded_path = os.path.join(d, "Untitled.img")
         return True
@@ -3448,7 +3448,7 @@ class ChirpOKWindow(QMainWindow):
             self._conn_say(t("conn.read_empty", label=label))
             return
         try:
-            d = os.path.expanduser("~/ChirpOK")
+            d = paths.docs_dir()
             os.makedirs(d, exist_ok=True)
             if radio is not None:
                 # nativní obraz rádia (.img)
@@ -5424,9 +5424,9 @@ def main(argv=None):
     app = QApplication.instance() or QApplication(argv)
     app.setApplicationName(APP_NAME)
     app.setApplicationDisplayName(APP_NAME)
-    # sváže okno se systémovým záznamem chirpok.desktop (ikona, název v liště)
-    app.setDesktopFileName("chirpok")
-    win = ChirpOKWindow()
+    # sváže okno se systémovým záznamem kreeket.desktop (ikona, název v liště)
+    app.setDesktopFileName("kreeket")
+    win = KreeketWindow()
     win.show()
     QTimer.singleShot(400, win._show_update_result_from_args)
     # volitelně otevřít soubor zadaný na příkazové řádce (asociace souborů)

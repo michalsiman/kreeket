@@ -1,8 +1,8 @@
-# ChirpOK - seznam změn (changelog)
+# KREEKET - seznam změn (changelog)
 # Copyright (C) 2026 OK1SIM
 # Licence: GPLv3 (viz COPYING). Fork projektu CHIRP (KK7DS a přispěvatelé).
 
-"""Seznam změn ChirpOK pro zobrazení v sekci „O programu".
+"""Seznam změn KREEKET pro zobrazení v sekci „O programu".
 
 Novější verze nahoře. Pro aktuálně spuštěnou verzi (``APP_VERSION``) se
 v okně „O programu" zobrazí její body. Překládá se jen UI okolo; samotné

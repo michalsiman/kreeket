@@ -1,11 +1,11 @@
-# ChirpOK - kompatibilní vrstva
+# KREEKET - kompatibilní vrstva
 # Copyright (C) 2026 OK1SIM
 # Licence: GPLv3 (viz COPYING). Fork projektu CHIRP (KK7DS a přispěvatelé).
 
 """Umožňuje použít datové zdroje CHIRP (``chirp.sources.*``) bez wxPython.
 
 Některé moduly v ``chirp/sources`` importují ``wx`` jen kvůli
-``_ = wx.GetTranslation``. Aby ChirpOK nemusel tahat celé wxPython,
+``_ = wx.GetTranslation``. Aby KREEKET nemusel tahat celé wxPython,
 nastrčíme před jejich importem lehký náhradní modul ``wx``.
 """
 
@@ -45,5 +45,5 @@ def ensure_wx_stub() -> None:
         pass
     stub = types.ModuleType("wx")
     stub.GetTranslation = lambda s, *a, **k: s  # type: ignore[attr-defined]
-    stub.__chirpok_stub__ = True  # type: ignore[attr-defined]
+    stub.__kreeket_stub__ = True  # type: ignore[attr-defined]
     sys.modules["wx"] = stub

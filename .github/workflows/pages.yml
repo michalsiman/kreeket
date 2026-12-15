@@ -6,7 +6,7 @@ name: web
 # byla čerstvá.
 on:
   push:
-    branches: [chirpok]
+    branches: [main]
     paths: ["chirp/**", "web/**", ".github/workflows/pages.yml"]
   schedule:
     - cron: "17 3 * * *"

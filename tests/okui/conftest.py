@@ -12,5 +12,15 @@ def _no_blankable_scan(monkeypatch):
         from chirp.okui import qt_app
     except Exception:                    # bez PySide6 – nic k vypnutí
         return
-    monkeypatch.setattr(qt_app.ChirpOKWindow, "_load_blankable_async",
+    monkeypatch.setattr(qt_app.KreeketWindow, "_load_blankable_async",
                         lambda self: None)
+
+
+@pytest.fixture(autouse=True)
+def _docs_in_tmp(monkeypatch, tmp_path):
+    """Obrazy z testů nesmí končit ve skutečné ~/KREEKET uživatele."""
+    from chirp.okui import paths
+    d = tmp_path / "KREEKET"
+    monkeypatch.setattr(paths, "docs_dir",
+                        lambda create=False: (d.mkdir(exist_ok=True) or str(d))
+                        if create else str(d))

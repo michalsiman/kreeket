@@ -1,6 +1,6 @@
-# Změny ChirpOK oproti CHIRP
+# Změny KREEKET oproti CHIRP
 
-ChirpOK je odvozené dílo projektu CHIRP (GPLv3). Tento soubor dokumentuje
+KREEKET (pracovní název ChirpOK) je odvozené dílo projektu CHIRP (GPLv3). Tento soubor dokumentuje
 úpravy oproti upstreamu, jak vyžaduje licence GPL (uvedení provedených změn).
 
 ## Přidáno
@@ -33,7 +33,7 @@ ChirpOK je odvozené dílo projektu CHIRP (GPLv3). Tento soubor dokumentuje
 
 ## Upraveno
 
-- `pyproject.toml` – přidán konzolový příkaz `chirpok` a volitelná skupina
+- `pyproject.toml` – přidán konzolový příkaz `kreeket` a volitelná skupina
   závislostí `ok` (Flet).
 
 ## Nezměněno

@@ -44,6 +44,8 @@ def selftest(result_path=None) -> int:
     import os
     import traceback
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    # testovací okno se hned zavře – bez kontroly aktualizací na pozadí
+    os.environ.setdefault("KREEKET_NO_UPDATE_CHECK", "1")
     lines = []
     code = 0
     try:

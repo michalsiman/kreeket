@@ -135,11 +135,53 @@ def build_themes(out: str) -> None:
                    "dark": {n: d for n, (_p, d) in theme.THEMES.items()}}, f)
 
 
+def build_blankable(out: str) -> None:
+    """blankable.json = modely, pro které jde prázdný obraz (značka ✓ jako na
+    desktopu). Výpočet projde všechny ovladače (~100 s), proto se výsledek
+    drží v mezipaměti podle otisku zdrojů ovladačů a backend.py."""
+    h = hashlib.sha256()
+    for d in ("chirp/drivers", "chirp/okui/drivers_ext"):
+        for name in sorted(os.listdir(os.path.join(ROOT, d))):
+            if name.endswith(".py"):
+                with open(os.path.join(ROOT, d, name), "rb") as f:
+                    h.update(name.encode() + f.read())
+    for p in ("chirp/okui/backend.py", "chirp/okui/comm.py"):
+        with open(os.path.join(ROOT, p), "rb") as f:
+            h.update(f.read())
+    key = h.hexdigest()[:16]
+    cache_dir = os.path.join(os.path.expanduser("~"), ".cache", "kreeket-web")
+    cache = os.path.join(cache_dir, f"blankable-{key}.json")
+    data = None
+    if os.path.exists(cache):
+        with open(cache, encoding="utf-8") as f:
+            data = json.load(f)
+    if data is None:
+        code = ("import json,sys,logging; logging.disable(logging.CRITICAL);"
+                "sys.path.insert(0, sys.argv[1]);"
+                "from chirp.okui import backend;"
+                "print(json.dumps(backend.blankable_idents()[1]))")
+        r = subprocess.run([sys.executable, "-c", code, ROOT], cwd=ROOT,
+                           capture_output=True, text=True)
+        try:
+            data = json.loads(r.stdout.strip().splitlines()[-1])
+        except Exception:
+            print("  ! blankable.json: výpočet selhal – web bez značky ✓")
+            print(r.stderr[-800:])
+            data = []
+        if data:
+            os.makedirs(cache_dir, exist_ok=True)
+            with open(cache, "w", encoding="utf-8") as f:
+                json.dump(data, f)
+    with open(os.path.join(out, "blankable.json"), "w", encoding="utf-8") as f:
+        json.dump(data, f)
+    print(f"  prázdný obraz: {len(data)} modelů")
+
+
 # soubory aplikace, které dostanou ?v=<otisk buildu>: GitHub Pages dovolí
 # prohlížeči držet soubory 10 minut, bez otisku by se po nasazení mohla
 # smíchat nová stránka se starým jádrem (nebo naopak)
 VERSIONED = ["app.css", "themes.css", "themes.json", "web_strings.js", "serial.js", "app.js",
-             "kreeket_web.py", "chirp.whl", "blocks.zip", "version.json"]
+             "kreeket_web.py", "chirp.whl", "blocks.zip", "version.json", "blankable.json"]
 
 
 def stamp_build(out: str) -> str:
@@ -189,6 +231,7 @@ def main() -> None:
         json.dump({"version": APP_VERSION, "commit": commit,
                    "built": datetime.date.today().isoformat()}, f)
     build_themes(out)
+    build_blankable(out)
     stamp_build(out)
     open(os.path.join(out, ".nojekyll"), "w").close()
     total = sum(os.path.getsize(os.path.join(d, f))

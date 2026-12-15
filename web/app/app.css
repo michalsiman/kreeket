@@ -252,3 +252,10 @@ label.chk.off { opacity: .55; }
 .set-row select { min-width: 240px; }
 #ask-chk-row { display: flex; margin: 8px 0 0; }
 #ask-chk-row[hidden] { display: none; }
+
+/* výběr modelu: značky → modely, ✓ = prázdný obraz */
+.models-head { margin: 14px 0 6px; font-size: 14px; }
+#model-nav { gap: 10px; align-items: center; margin: 6px 0; }
+#model-nav[hidden] { display: none; }
+.grid-list button.can-blank b { color: var(--accent); }
+.grid-list.brands button .faint { margin-left: 4px; }

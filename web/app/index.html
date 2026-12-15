@@ -173,8 +173,11 @@
     <section id="page-models" class="page" hidden>
       <p data-t="web.pick_model"></p>
       <p><button id="new-csv"><span>＋</span> <span data-t="web.new_csv"></span></button></p>
+      <h3 class="models-head" data-t="radios.models_heading"></h3>
       <input id="model-search" type="search" data-t-ph="radios.search_hint">
       <div id="model-count" class="faint"></div>
+      <div id="model-nav" class="row" hidden><button id="model-back"></button> <b id="model-vendor"></b></div>
+      <p id="model-legend" class="faint" data-t="radios.blankable_legend" hidden></p>
       <div id="model-list" class="grid-list"></div>
     </section>
 

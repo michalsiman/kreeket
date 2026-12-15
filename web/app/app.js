@@ -53,6 +53,8 @@ function setLang(code) {
   if (state.info) renderTable();
   renderScratch();
   renderWhatsNew();
+  renderModels();
+  if (state.page === "settings") renderSettingsPage();
   if (state.page === "radio" && !state.rcfgPending) renderSettings();
   if (state.blocksLoaded) { fillBlockFilters(); renderBlocks(); if (state.blockSel) showBlock(state.blockSel); }
 }
@@ -965,17 +967,43 @@ async function insertFlow(source, start) {
 }
 
 // ---------- nový obraz podle modelu ----------
-function ensureModels() {
-  if (state.models) return;
-  state.models = JSON.parse(state.kw.models());
+async function ensureModels() {
+  if (!state.models) state.models = JSON.parse(state.kw.models());
+  if (!state.blankable) {
+    try { state.blankable = new Set(await fetch(vurl("blankable.json")).then((r) => r.json())); } catch (e) { state.blankable = new Set(); }
+  }
   renderModels();
 }
+// výběr modelu jako desktop: značky → modely; ✓ = jde začít bez rádia
 function renderModels() {
+  if (!state.models) return;
   const q = fold($("#model-search").value.trim());
-  const list = state.models.filter((m) => !q || fold(m.label).includes(q));
+  const blank = state.blankable || new Set();
+  const nav = $("#model-nav"), legend = $("#model-legend"), box = $("#model-list");
+  $("#model-back").textContent = "← " + T("radios.back");
+  if (!q && !state.modelVendor) {
+    const vendors = [...new Set(state.models.map((m) => m.vendor))].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+    nav.hidden = true;
+    legend.hidden = true;
+    $("#model-count").textContent = T("radios.brand_count", { n: vendors.length });
+    box.className = "grid-list brands";
+    box.innerHTML = vendors.map((v) => {
+      const n = state.models.filter((m) => m.vendor === v).length;
+      return `<button data-vendor="${esc(v)}">${esc(v)} <span class="faint">${n}</span></button>`;
+    }).join("");
+    return;
+  }
+  const list = state.models.filter((m) => (q ? fold(m.label).includes(q) : m.vendor === state.modelVendor));
+  nav.hidden = !!q;
+  $("#model-vendor").textContent = state.modelVendor || "";
+  legend.hidden = !list.some((m) => blank.has(m.ident));
   $("#model-count").textContent = T("radios.count", { n: list.length });
-  $("#model-list").innerHTML = list.slice(0, 600).map((m) =>
-    `<button data-ident="${esc(m.ident)}" title="${esc(m.label)}">${esc(m.label)}</button>`).join("");
+  box.className = "grid-list";
+  box.innerHTML = list.slice(0, 600).map((m) => {
+    const ok = blank.has(m.ident);
+    const tip = ok ? T("radios.blankable_hint", { label: m.label }) : m.label;
+    return `<button data-ident="${esc(m.ident)}" title="${esc(tip)}"${ok ? ' class="can-blank"' : ""}>${esc(m.label)}${ok ? " <b>✓</b>" : ""}</button>`;
+  }).join("");
 }
 async function newImage(ident) {
   if (!(await confirmLeave())) return;
@@ -1314,6 +1342,11 @@ function wire() {
   $("#write-btn").addEventListener("click", () => openRw("write"));
   $("#rw-go").addEventListener("click", () => runRw());
   $("#new-btn").addEventListener("click", () => showPage("models"));
+  $("#model-back").addEventListener("click", () => { state.modelVendor = null; renderModels(); });
+  $("#model-list").addEventListener("click", (e) => {
+    const v = e.target.closest("button[data-vendor]");
+    if (v) { state.modelVendor = v.dataset.vendor; renderModels(); $("#page-models").scrollTop = 0; }
+  });
   $("#set-model-forget").addEventListener("click", () => { localStorage.removeItem("kreeket.model"); renderSettingsPage(); });
   $("#set-ports-forget").addEventListener("click", forgetPorts);
   $("#set-confirm-rw").addEventListener("change", (e) => localStorage.setItem("kreeket.confirm_rw", e.target.checked ? "1" : "0"));

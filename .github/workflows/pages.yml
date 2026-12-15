@@ -30,7 +30,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Build site
-        run: python web/build.py --out _site
+        run: |
+          pip install pyserial requests yattag suds lark
+          python web/build.py --out _site
       - name: Browser test (headless Chrome)
         run: |
           pip install websocket-client

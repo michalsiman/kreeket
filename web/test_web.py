@@ -449,6 +449,16 @@ try:
           and ev("currentIdent()") is None, "CSV seznam: zápis do rádia srozumitelně odmítnut, čtení nebere CSV jako model")
     # nový obraz podle modelu
     ev("showPage('models')")
+    time.sleep(0.5)
+    nbr = ev("$$('#model-list button[data-vendor]').length")
+    ev("$$('#model-list button[data-vendor]').find(b=>b.dataset.vendor==='Alinco').click()")
+    dj = ev("(()=>{const b=document.querySelector('#model-list button[data-ident=\"Alinco_DJ175\"]'); return b ? b.textContent : null})()")
+    leg = not ev("document.querySelector('#model-legend').hidden")
+    shot("06a-models-alinco.png")
+    ev("document.querySelector('#model-back').click()")
+    back = ev("$$('#model-list button[data-vendor]').length")
+    check(nbr > 50 and dj and "✓" in dj and leg and back == nbr,
+          f"výběr modelu jako desktop: {nbr} značek, {dj}, legenda ✓")
     ev("document.querySelector('#model-search').value='UV-K5'; renderModels()")
     shot("06-models.png")
     ident = ev("(state.models.find(m=>m.model==='UV-5R')||{}).ident")

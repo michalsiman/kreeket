@@ -27,6 +27,7 @@
     </div>
     <nav>
       <button data-page="mem" class="nav"><span class="ico">▤</span><span data-t="nav.channels"></span></button>
+      <button data-page="radio" class="nav"><span class="ico">⚙</span><span data-t="nav.radio_cfg"></span></button>
       <button data-page="blocks" class="nav"><span class="ico">▦</span><span data-t="blk.title"></span></button>
       <button data-page="models" class="nav"><span class="ico">＋</span><span data-t="web.new_nav"></span></button>
       <button data-page="about" class="nav"><span class="ico">ⓘ</span><span data-t="nav.about"></span></button>
@@ -67,6 +68,7 @@
         <div class="toolbar">
           <input id="mem-filter" type="search" data-t-ph="ch.filter_hint">
           <label class="chk"><input id="hide-empty" type="checkbox"> <span data-t="ch.hide_empty"></span></label>
+          <label class="chk" id="l-show-extra" hidden><input id="show-extra" type="checkbox"> <span data-t="ch.show_extra"></span></label>
           <span id="sel-info" class="faint"></span>
         </div>
         <div class="table-wrap">
@@ -81,6 +83,17 @@
             <tbody></tbody>
           </table>
         </div>
+      </div>
+    </section>
+
+    <!-- Nastavení rádia -->
+    <section id="page-radio" class="page" hidden>
+      <p id="rcfg-msg" class="faint"></p>
+      <div id="rcfg-body" hidden>
+        <p class="faint" data-t="rcfg.intro"></p>
+        <p class="warn">⚠ <span data-t="rcfg.warn"></span></p>
+        <div id="rcfg-groups"></div>
+        <div class="rcfg-actions"><button id="rcfg-save" class="primary" data-t="rcfg.save"></button></div>
       </div>
     </section>
 
@@ -146,6 +159,10 @@
       <label id="l-dtcs"><span data-t="web.dtcs"></span><select id="f-dtcs"></select></label>
       <label id="l-power"><span data-t="blk.col.power"></span><select id="f-power"></select></label>
       <label id="l-comment"><span data-t="ch.col.note"></span><input id="f-comment" autocomplete="off"></label>
+    </div>
+    <div id="f-extra-box" hidden>
+      <h4 data-t="ch.show_extra"></h4>
+      <div class="form" id="f-extra"></div>
     </div>
     <div id="edit-err" class="err"></div>
     <div class="dlg-btns">

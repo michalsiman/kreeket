@@ -162,6 +162,36 @@ try:
     click_row(25, count=2)
     check(ev("document.querySelector('#edit-dlg').open && state.editing===25"), "dvojklik otevře úpravu")
     ev("document.querySelector('#edit-dlg').close()")
+    # rozšířené sloupce
+    check(not ev("document.querySelector('#l-show-extra').hidden"), "přepínač rozšířených sloupců je vidět")
+    ev("document.querySelector('#show-extra').checked=true; document.querySelector('#show-extra').dispatchEvent(new Event('change'))")
+    xs = ev("$$('#mem-table thead th.x').map(t=>t.textContent)")
+    check(len(xs) == 3, f"rozšířené sloupce: {xs}")
+    ev("openEditor(25)")
+    nx = ev("$$('#f-extra [data-i]').length")
+    ev("""(()=>{const s=$$('#f-extra select').find(x=>[...x.options].some(o=>o.value==='Both'));
+           s.value='Both'; document.querySelector('#f-save').click();})()""")
+    pt = ev("state.info.channels.find(c=>c.number===25).extra.find(e=>e.name==='pttid').value")
+    cell = ev("""(()=>{const tr=document.querySelector('#mem-table tbody tr[data-n="25"]');
+               return [...tr.querySelectorAll('td.x')].map(t=>t.textContent).join('|');})()""")
+    check(nx == 3 and pt == "Both" and "Both" in cell, f"rozšířená volba v editoru: PTT ID = {pt}, buňky {cell}")
+    shot("03c-extra-cols.png")
+    # nastavení rádia
+    ev("showPage('radio')")
+    cards = ev("$$('#rcfg-groups .rcfg-card').length")
+    nin = ev("$$('#rcfg-groups [data-id]').length")
+    check(cards >= 4 and nin > 50, f"nastavení rádia: {cards} skupin, {nin} polí")
+    shot("05-radio-settings.png")
+    ev("""(()=>{const el=$$('#rcfg-groups input[type=number]')[0]; window.__rsLabel=el.closest('label').querySelector('span').textContent;
+           el.value='5'; el.dispatchEvent(new Event('change',{bubbles:true}));
+           document.querySelector('#rcfg-save').click();})()""")
+    ev("renderSettings()")
+    v = ev("$$('#rcfg-groups input[type=number]')[0].value")
+    check(v == "5" and ev("state.dirty"), f"nastavení změněno a uloženo do obrazu: {ev('window.__rsLabel')} = {v}")
+    ev("""(()=>{const el=$$('#rcfg-groups input[type=number]')[0]; el.value='99';
+           el.dispatchEvent(new Event('change',{bubbles:true}));})()""")
+    check(ev("$$('#rcfg-groups input[type=number]')[0].value") != "99", "neplatná hodnota se odmítne a vrátí")
+    ev("window.confirm=()=>false; showPage('mem')")
     # rádio přes kabel: emulátor UV-5R místo skutečného portu
     with open(os.path.join(ROOT, "web", "test_fake_uv5r.js"), encoding="utf-8") as f:
         ev(f.read() + "; window.FakeUV5RPort = FakeUV5RPort; true")

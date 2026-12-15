@@ -56,12 +56,14 @@ os.environ.setdefault("CHIRP_TESTENV", "1")
 
 from chirp import chirp_common, directory  # noqa: E402
 from chirp.okui import backend, blocks, i18n  # noqa: E402
+from chirp.okui.rcfg_names import rcfg_tr  # noqa: E402
 from chirp.okui import blockformat as bf  # noqa: E402
 
 WORK = "/tmp/kreeket"
 os.makedirs(WORK, exist_ok=True)
 
-STATE: dict = {"radio": None, "name": "", "lib": None, "models": None}
+STATE: dict = {"radio": None, "name": "", "lib": None, "models": None,
+               "rs_tree": None, "rs_radio": None, "rs_vals": []}
 
 
 def _j(obj) -> str:
@@ -126,7 +128,21 @@ def _ch(c) -> dict:
             "freq": c.freq, "duplex": c.duplex, "offset": c.offset,
             "tmode": c.tmode, "rtone": c.rtone, "ctone": c.ctone,
             "dtcs": c.dtcs, "mode": c.mode, "power": c.power,
-            "comment": c.comment}
+            "comment": c.comment, "extra": list(c.extra or [])}
+
+
+def _extra_cols(chans) -> list:
+    """Rozšířené sloupce (per-kanálové volby ovladače) – metadata z prvního
+    kanálu, který je má; všechny kanály modelu sdílejí stejnou sadu."""
+    for c in chans:
+        if c.extra:
+            out = []
+            for e in c.extra:
+                m = {k: v for k, v in e.items() if k != "value"}
+                m["label"] = rcfg_tr(m.get("label") or m["name"])
+                out.append(m)
+            return out
+    return []
 
 
 def _info() -> str:
@@ -134,8 +150,10 @@ def _info() -> str:
     if radio is None:
         return _j({"ok": False})
     chans, _rf = backend.read_channels(radio)
-    return _j({"ok": True, "name": STATE["name"],
-               "features": _features(radio),
+    feats = _features(radio)
+    feats["extra_cols"] = _extra_cols(chans)
+    feats["has_settings"] = bool(getattr(radio.get_features(), "has_settings", False))
+    return _j({"ok": True, "name": STATE["name"], "features": feats,
                "channels": [_ch(c) for c in chans]})
 
 
@@ -176,7 +194,8 @@ def _spec(d: dict) -> backend.Channel:
         offset=int(d.get("offset") or 0), tmode=d.get("tmode", "") or "",
         rtone=float(d.get("rtone") or 88.5), ctone=float(d.get("ctone") or 88.5),
         dtcs=int(d.get("dtcs") or 23), mode=d.get("mode", "") or "",
-        power=d.get("power", "") or "", comment=d.get("comment", "") or "")
+        power=d.get("power", "") or "", comment=d.get("comment", "") or "",
+        extra=list(d.get("extra") or []))
 
 
 def set_channel(number: int, spec_json: str) -> str:
@@ -246,6 +265,113 @@ def mem_op(op: str, numbers_json: str, delta: int = 0) -> str:
     except Exception as exc:
         return _j({"ok": False, "error": str(exc)})
     return _after_op(sel)
+
+
+# --- nastavení rádia (get_settings / set_settings ovladače) --------------------
+def _rs_value(v) -> dict | None:
+    import chirp.settings as cs
+    vid = len(STATE["rs_vals"])
+    try:
+        mutable = bool(v.get_mutable())
+    except Exception:
+        mutable = True
+    d = {"id": vid, "mutable": mutable}
+    try:
+        if isinstance(v, cs.RadioSettingValueBoolean):
+            d.update(kind="bool", value=bool(v.get_value()))
+        elif isinstance(v, cs.RadioSettingValueList):          # i Map
+            d.update(kind="list", value=str(v.get_value()),
+                     options=[str(o) for o in v.get_options()])
+        elif isinstance(v, cs.RadioSettingValueInteger):
+            try:
+                step = int(v.get_step()) or 1
+            except Exception:
+                step = 1
+            d.update(kind="int", value=int(v.get_value()),
+                     min=int(v.get_min()), max=int(v.get_max()), step=step)
+        elif isinstance(v, cs.RadioSettingValueFloat):
+            lo, hi = v.get_min(), v.get_max()
+            d.update(kind="float", value=float(v.get_value()),
+                     min=None if lo is None else float(lo),
+                     max=None if hi is None else float(hi))
+        elif isinstance(v, cs.RadioSettingValueString):
+            d.update(kind="str", value=str(v.get_value()).rstrip(),
+                     maxlen=int(getattr(v, "maxlength", 0) or 0))
+        else:
+            d.update(kind="str", value=str(v.get_value()), mutable=False)
+    except Exception:
+        return None
+    STATE["rs_vals"].append(v)
+    return d
+
+
+def _rs_group(group) -> dict:
+    import chirp.settings as cs
+    out = {"label": rcfg_tr(group.get_shortname() or group.get_name()),
+           "items": [], "groups": []}
+    for el in group:
+        if isinstance(el, cs.RadioSetting):
+            vals = el.value if isinstance(el.value, list) else [el.value]
+            # jedno vadné pole (chyba v ovladači) nesmí shodit celou stránku
+            vs = [x for x in (_rs_value(v) for v in vals) if x is not None]
+            if vs:
+                out["items"].append({"label": rcfg_tr(el.get_shortname() or el.get_name()),
+                                     "values": vs})
+        elif isinstance(el, cs.RadioSettingGroup):
+            out["groups"].append(_rs_group(el))
+    return out
+
+
+def settings(lang: str) -> str:
+    """Strom nastavení rádia pro UI; hodnoty mají id pro set_setting."""
+    radio = STATE["radio"]
+    if radio is None:
+        return _j({"ok": False, "code": "need_image"})
+    if not getattr(radio.get_features(), "has_settings", False):
+        return _j({"ok": False, "code": "unsupported"})
+    i18n._current["lang"] = lang
+    try:
+        tree = radio.get_settings()
+    except Exception as exc:
+        return _j({"ok": False, "code": "read_err", "error": str(exc)})
+    STATE["rs_tree"] = tree
+    STATE["rs_radio"] = radio
+    STATE["rs_vals"] = []
+    return _j({"ok": True, "groups": [_rs_group(g) for g in tree]})
+
+
+def set_setting(vid: int, value_json: str) -> str:
+    """Změní jednu hodnotu v načteném stromu (do obrazu až apply_settings)."""
+    try:
+        if STATE["rs_radio"] is not STATE["radio"]:
+            raise IndexError
+        v = STATE["rs_vals"][int(vid)]
+    except (KeyError, IndexError):
+        return _j({"ok": False, "error": "stale"})
+    try:
+        v.set_value(json.loads(value_json))
+    except Exception as exc:
+        return _j({"ok": False, "error": str(exc), "value": _rs_cur(v)})
+    return _j({"ok": True, "value": _rs_cur(v)})
+
+
+def _rs_cur(v):
+    try:
+        val = v.get_value()
+    except Exception:
+        return None
+    return val if isinstance(val, (bool, int, float)) else str(val).rstrip()
+
+
+def apply_settings() -> str:
+    tree = STATE.get("rs_tree")
+    if tree is None or STATE["radio"] is None or STATE["rs_radio"] is not STATE["radio"]:
+        return _j({"ok": False, "error": "no settings"})
+    try:
+        STATE["radio"].set_settings(tree)
+    except Exception as exc:
+        return _j({"ok": False, "error": str(exc)})
+    return _j({"ok": True})
 
 
 def save_image():

@@ -181,3 +181,17 @@ tbody tr.sel td.n { font-weight: 700; }
   padding: 6px 12px; border-radius: 5px; white-space: pre; }
 #ctx-menu button:hover, #ctx-menu button:focus { background: var(--hover); outline: none; }
 #ctx-menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 6px; }
+/* nastavení rádia */
+.warn { color: var(--warn); }
+#rcfg-groups { display: flex; flex-direction: column; gap: 12px; }
+.rcfg-card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px 12px; }
+.rcfg-card h3 { margin: 0 0 8px; font-size: 14px; color: var(--accent); }
+.rcfg-card h4 { margin: 10px 0 6px; font-size: 13px; color: var(--dim); }
+.rcfg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 6px 24px; }
+.rcfg-item { display: grid; grid-template-columns: minmax(140px, 45%) 1fr; gap: 10px; align-items: center; }
+.rcfg-item > span { color: var(--dim); font-size: 13px; overflow-wrap: anywhere; }
+.rcfg-vals { display: flex; gap: 6px; flex-wrap: wrap; }
+.rcfg-vals select, .rcfg-vals input[type=text], .rcfg-vals input[type=number] { min-width: 0; width: 100%; max-width: 260px; }
+.rcfg-actions { margin-top: 14px; position: sticky; bottom: 0; padding: 8px 0; background: var(--bg); }
+#f-extra-box h4 { margin: 14px 0 8px; color: var(--dim); font-size: 13px; }
+td.x { color: var(--dim); }

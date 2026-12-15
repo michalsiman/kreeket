@@ -116,11 +116,15 @@ sys.path.insert(0, "/tmp")
 
 // ---------- navigace ----------
 function showPage(p) {
+  if (state.page === "radio" && p !== "radio" && state.rcfgPending) {
+    if (confirm(T("web.rcfg_pending"))) applySettings(); else state.rcfgPending = false;
+  }
   state.page = p;
   $$(".page").forEach((el) => { el.hidden = el.id !== "page-" + p; });
   $$("button.nav").forEach((b) => b.classList.toggle("active", b.dataset.page === p));
   if (p === "blocks") ensureBlocks();
   if (p === "models") ensureModels();
+  if (p === "radio") renderSettings();
   renderTitle();
 }
 function renderTitle() {
@@ -133,10 +137,114 @@ function renderTitle() {
     } else t = T("nav.channels");
   } else if (state.page === "blocks") t = T("blk.title");
   else if (state.page === "models") t = T("web.new_nav");
+  else if (state.page === "radio") t = T("nav.radio_cfg") + (state.info ? ` – ${state.info.features.vendor} ${state.info.features.model}` : "");
   else t = T("nav.about");
   $("#title").textContent = t + (state.dirty ? " •" : "");
   $("#save-btn").disabled = !state.info;
   $("#write-btn").disabled = !state.info;
+}
+
+// ---------- nastavení rádia ----------
+function settingInput(v) {
+  let el;
+  if (v.kind === "bool") {
+    el = document.createElement("input");
+    el.type = "checkbox";
+    el.checked = !!v.value;
+  } else if (v.kind === "list") {
+    el = document.createElement("select");
+    v.options.forEach((o) => el.add(new Option(o, o)));
+    el.value = String(v.value);
+  } else {
+    el = document.createElement("input");
+    el.autocomplete = "off";
+    if (v.kind === "int" || v.kind === "float") {
+      el.type = "number";
+      if (v.min != null) el.min = v.min;
+      if (v.max != null) el.max = v.max;
+      el.step = v.kind === "int" ? String(v.step || 1) : "any";
+    } else {
+      el.type = "text";
+      if (v.maxlen) el.maxLength = v.maxlen;
+    }
+    el.value = v.value;
+  }
+  el.disabled = !v.mutable;
+  el.dataset.id = v.id;
+  el.dataset.kind = v.kind;
+  return el;
+}
+function settingsGroup(g, sub) {
+  const card = document.createElement(sub ? "div" : "section");
+  if (!sub) card.className = "rcfg-card";
+  const h = document.createElement(sub ? "h4" : "h3");
+  h.textContent = g.label;
+  card.appendChild(h);
+  if (g.items.length) {
+    const grid = document.createElement("div");
+    grid.className = "rcfg-grid";
+    for (const it of g.items) {
+      const row = document.createElement("label");
+      row.className = "rcfg-item";
+      const sp = document.createElement("span");
+      sp.textContent = it.label;
+      const vals = document.createElement("div");
+      vals.className = "rcfg-vals";
+      it.values.forEach((v) => vals.appendChild(settingInput(v)));
+      row.append(sp, vals);
+      grid.appendChild(row);
+    }
+    card.appendChild(grid);
+  }
+  g.groups.forEach((sg) => card.appendChild(settingsGroup(sg, true)));
+  return card;
+}
+function renderSettings() {
+  const msg = $("#rcfg-msg"), body = $("#rcfg-body");
+  state.rcfgPending = false;
+  body.hidden = true;
+  msg.hidden = false;
+  if (!state.info) { msg.textContent = T("rcfg.need_image"); return; }
+  const res = call("settings", state.lang);
+  if (!res.ok) {
+    msg.textContent = res.code === "unsupported" ? T("rcfg.unsupported")
+      : res.code === "need_image" ? T("rcfg.need_image") : T("rcfg.read_err", { err: res.error || "?" });
+    return;
+  }
+  msg.textContent = "";
+  msg.hidden = true;
+  const box = $("#rcfg-groups");
+  box.innerHTML = "";
+  res.groups.forEach((g) => box.appendChild(settingsGroup(g, false)));
+  body.hidden = false;
+}
+function onSettingChange(e) {
+  const el = e.target;
+  if (!el.dataset || el.dataset.id === undefined) return;
+  const k = el.dataset.kind;
+  let v = el.type === "checkbox" ? el.checked : el.value;
+  if (k === "int") v = parseInt(v, 10);
+  else if (k === "float") v = parseFloat(v);
+  const res = call("set_setting", parseInt(el.dataset.id, 10), JSON.stringify(v));
+  if (!res.ok) {
+    toast(T("rcfg.invalid", { err: res.error || "?" }), true);
+    if (res.value !== undefined && res.value !== null) {
+      if (el.type === "checkbox") el.checked = !!res.value; else el.value = res.value;
+    }
+    return;
+  }
+  state.rcfgPending = true;
+  $("#rcfg-save").textContent = T("rcfg.save") + " •";
+}
+function applySettings() {
+  const res = call("apply_settings");
+  if (!res.ok) { toast(T("rcfg.save_err", { err: res.error || "?" }), true); return false; }
+  state.rcfgPending = false;
+  $("#rcfg-save").textContent = T("rcfg.save");
+  state.dirty = true;
+  renderTitle();
+  toast(T("rcfg.saved"));
+  return true;
 }
 
 // ---------- obraz ----------
@@ -146,6 +254,8 @@ function setInfo(res, msg) {
   state.dirty = false;
   state.sel = new Set();
   state.anchor = null;
+  state.rcfgPending = false;      // nastavení se vztahovalo k předchozímu obrazu
+  $("#l-show-extra").hidden = !res.features.extra_cols.length;
   $("#mem-empty").hidden = true;
   $("#mem-main").hidden = false;
   renderTable();
@@ -203,23 +313,41 @@ function renderTable() {
   const q = fold($("#mem-filter").value.trim()).replace(/(\d),(\d)/g, "$1.$2");
   const hide = $("#hide-empty").checked || q.length > 0;
   const rows = [];
+  const xcols = showExtra() ? state.info.features.extra_cols : [];
+  const head = $("#mem-table thead tr");
+  head.querySelectorAll("th.x").forEach((th) => th.remove());
+  for (const x of xcols) {
+    const th = document.createElement("th");
+    th.className = "x";
+    th.textContent = x.label;
+    head.appendChild(th);
+  }
+  const xcells = (c) => xcols.map((x) => {
+    const e = (c.extra || []).find((y) => y.name === x.name);
+    const v = !e ? "" : e.kind === "bool" ? (e.value ? "✓" : "") : String(e.value);
+    return `<td class="x">${esc(v)}</td>`;
+  }).join("");
   for (const c of state.info.channels) {
     if (c.empty && hide) continue;
     if (q && !fold(`${c.name} ${mhz(c.freq)} ${c.comment}`).includes(q)) continue;
     const sc = state.sel.has(c.number) ? " sel" : "";
     if (c.empty) {
-      rows.push(`<tr class="empty-row${sc}" data-n="${c.number}"><td class="n">${c.number}</td><td colspan="8">—</td></tr>`);
+      rows.push(`<tr class="empty-row${sc}" data-n="${c.number}"><td class="n">${c.number}</td><td colspan="${8 + xcols.length}">—</td></tr>`);
       continue;
     }
     rows.push(`<tr class="${sc.trim()}" data-n="${c.number}"><td class="n">${c.number}</td><td>${esc(c.name)}</td>`
       + `<td class="freq">${mhz(c.freq)}</td><td>${esc(dupText(c))}</td>`
       + `<td class="freq">${c.duplex && c.duplex !== "split" && c.duplex !== "off" ? mhz(c.offset) : ""}</td>`
       + `<td>${esc(c.mode)}</td><td>${esc(toneText(c))}</td><td>${esc(c.power)}</td>`
-      + `<td class="note">${esc(c.comment)}</td></tr>`);
+      + `<td class="note">${esc(c.comment)}</td>${xcells(c)}</tr>`);
   }
   tb.innerHTML = rows.join("");
   renderTitle();
   renderSel();
+}
+
+function showExtra() {
+  return !!(state.info && state.info.features.extra_cols.length && $("#show-extra").checked);
 }
 
 // ---------- výběr řádků a kontextové menu (jako na desktopu) ----------
@@ -323,6 +451,7 @@ function openEditor(number) {
   $("#l-comment").hidden = !f.has_comment;
   $("#f-comment").value = c.comment || "";
   $("#f-clear").hidden = c.empty;
+  renderExtraFields(c);
   $("#edit-err").textContent = "";
   updateEditorVisibility();
   $("#edit-dlg").showModal();
@@ -352,6 +481,7 @@ function saveEditor(ev) {
     rtone: parseFloat($("#f-rtone").value), ctone: parseFloat($("#f-ctone").value),
     dtcs: parseInt($("#f-dtcs").value, 10), power: $("#f-power").value || "",
     comment: $("#f-comment").value,
+    extra: collectExtra(),
   };
   let res;
   try { res = call("set_channel", state.editing, JSON.stringify(spec)); } catch (e) { res = { ok: false, error: String(e) }; }
@@ -359,6 +489,56 @@ function saveEditor(ev) {
   replaceChannel(res.channel);
   $("#edit-dlg").close();
   toast(T("ed.saved", { n: state.editing }));
+}
+// rozšířené volby kanálu (per-kanálové nastavení ovladače)
+function renderExtraFields(c) {
+  const box = $("#f-extra");
+  box.innerHTML = "";
+  const items = c.empty ? [] : (c.extra || []);
+  $("#f-extra-box").hidden = !items.length;
+  const cols = state.info.features.extra_cols;
+  items.forEach((e, i) => {
+    const lab = document.createElement("label");
+    const sp = document.createElement("span");
+    const meta = cols.find((x) => x.name === e.name);
+    sp.textContent = meta ? meta.label : e.label;
+    lab.appendChild(sp);
+    let inp;
+    if (e.kind === "list") {
+      inp = document.createElement("select");
+      e.choices.forEach((o) => inp.add(new Option(o, o)));
+      inp.value = String(e.value);
+    } else if (e.kind === "bool") {
+      inp = document.createElement("select");
+      inp.add(new Option(T("common.no"), "0"));
+      inp.add(new Option(T("common.yes"), "1"));
+      inp.value = e.value ? "1" : "0";
+    } else {
+      inp = document.createElement("input");
+      inp.autocomplete = "off";
+      if (e.kind === "int" || e.kind === "float") {
+        inp.type = "number";
+        if (e.min != null) inp.min = e.min;
+        if (e.max != null) inp.max = e.max;
+        inp.step = e.kind === "int" ? "1" : "any";
+      }
+      inp.value = e.value;
+    }
+    inp.dataset.i = i;
+    lab.appendChild(inp);
+    box.appendChild(lab);
+  });
+  state.editExtra = items;
+}
+function collectExtra() {
+  return (state.editExtra || []).map((e, i) => {
+    const v = $(`#f-extra [data-i="${i}"]`).value;
+    let value = v;
+    if (e.kind === "bool") value = v === "1";
+    else if (e.kind === "int") value = parseInt(v, 10);
+    else if (e.kind === "float") value = parseFloat(v);
+    return Object.assign({}, e, { value });
+  });
 }
 function clearChannel() {
   const res = call("delete_channel", state.editing);
@@ -643,6 +823,13 @@ function wire() {
   $("#rw-model").addEventListener("dblclick", () => runRw());
   $("#mem-filter").addEventListener("input", renderTable);
   $("#hide-empty").addEventListener("change", renderTable);
+  $("#show-extra").checked = localStorage.getItem("kreeket.extra") === "1";
+  $("#show-extra").addEventListener("change", (e) => {
+    localStorage.setItem("kreeket.extra", e.target.checked ? "1" : "0");
+    renderTable();
+  });
+  $("#rcfg-groups").addEventListener("change", onSettingChange);
+  $("#rcfg-save").addEventListener("click", applySettings);
   const tbody = $("#mem-table tbody");
   tbody.addEventListener("click", (e) => {
     const tr = e.target.closest("tr");

@@ -228,8 +228,9 @@ přímém slunci.
 stejné jádro CHIRP přímo v prohlížeči (Python zkompilovaný do WebAssembly),
 nic se neinstaluje. Otevřete `.img`, upravte paměti, vložte bloky kanálů,
 založte prázdný obraz pro svůj model a uložte ho. Vše zůstává ve vašem
-počítači. Čtení a zápis rádia kabelem z prohlížeče (Chrome/Edge) je další
-krok.
+počítači. V Chrome nebo Edge umí i **číst a zapisovat rádio kabelem** (Web
+Serial) — stejnými ovladači CHIRPu jako desktopová aplikace. Bluetooth
+zatím zůstává v desktopové aplikaci.
 
 ## Ke stažení (hned ke spuštění)
 
@@ -324,6 +325,14 @@ výjimkou jsou rádia obsluhovaná vlastními ovladači KREEKETu (UV-K10 Pro
 s firmwarem F4WAT, UV-K1/UV-K5 V3 s F4HWN 7.x) — tyto obrazy CHIRP otevře po
 načtení stejného souboru ovladače přes *Help → Developer → Load Module*.
 
+## Autoři
+
+- **OK1SIM** — autor: nápad, směr vývoje, testování na skutečných rádiích
+  ([ok1sim.cz](https://ok1sim.cz))
+- **Claude** (AI od [Anthropicu](https://www.anthropic.com)) — spoluautor:
+  napsal velkou část kódu, překlady, webovou verzi a dokumentaci společně
+  s OK1SIM
+
 ## Vztah k CHIRPu a licence
 
 KREEKET je fork projektu [CHIRP](https://chirpmyradio.com), jehož autory jsou
@@ -340,5 +349,5 @@ Původní README projektu CHIRP je zachováno jako [`README.CHIRP.md`](README.CH
 ---
 
 <div align="center">
-<sub>Postaveno na CHIRPu · Pro radioamatérskou komunitu · 73!</sub>
+<sub>Postaveno na CHIRPu · OK1SIM a Claude · Pro radioamatérskou komunitu · 73!</sub>
 </div>

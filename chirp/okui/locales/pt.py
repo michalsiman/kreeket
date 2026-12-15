@@ -223,6 +223,7 @@ STRINGS = {
     "conn.test_err": "Falha na conexão: {err}",
     "about.tagline": "Uma ferramenta moderna para programar rádios.",
     "about.author": "Autor",
+    "about.coauthor": "Coautor",
     "about.whatsnew": "Novidades da versão {v}",
     "about.fork": "O KREEKET é um fork do CHIRP (https://chirpmyradio.com) de Dan Smith (KK7DS) e dos colaboradores do CHIRP.",
     "about.license": "Licença: GNU GPL v3 – veja o arquivo COPYING.",

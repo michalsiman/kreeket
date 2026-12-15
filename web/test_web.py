@@ -128,6 +128,43 @@ try:
     ev("""(async()=>{state.dirty=false; await openFile(new File([window.__saved],'re.img'));})()""")
     c0 = ev("state.info.channels[0]")
     check(c0["name"] == "WEBTEST" and c0["freq"] == 145600000, "uložený obraz po znovuotevření sedí")
+    # rádio přes kabel: emulátor UV-5R místo skutečného portu
+    with open(os.path.join(ROOT, "web", "test_fake_uv5r.js"), encoding="utf-8") as f:
+        ev(f.read() + "; window.FakeUV5RPort = FakeUV5RPort; true")
+    check(ev("serialSupported() || typeof WebAssembly.Suspending === 'function'"), "JSPI k dispozici")
+    ev("""(async()=>{const b=new Uint8Array(await (await fetch('test.img')).arrayBuffer());
+          window.__fake = new FakeUV5RPort(b);
+          Object.defineProperty(navigator, 'serial', {configurable: true,
+            value: {requestPort: async () => window.__fake, getPorts: async () => []}});
+          state.dirty = false; })()""")
+    ev("openRw('read')")
+    ident = ev("(state.models.find(m=>m.vendor==='Baofeng'&&m.model==='UV-5R'&&!m.variant)||{}).ident")
+    ev(f"document.querySelector('#rw-model').value={json.dumps(ident)}")
+    shot("04b-read-dialog.png")
+    t1 = time.time()
+    ev("runRw()")
+    n = ev("state.info ? state.info.channels.filter(c=>!c.empty).length : -1")
+    reads = ev("window.__fake.reads")
+    check(n == 37 and reads > 90, f"čtení z rádia kabelem: {n} kanálů, {reads} bloků, {time.time() - t1:.1f} s")
+    check(not ev("document.querySelector('#rw-dlg').open"), "dialog čtení se zavřel")
+    ev("openEditor(5)")
+    ev("""document.querySelector('#f-name').value='CABLE';
+          document.querySelector('#f-freq').value='433.5';
+          document.querySelector('#f-save').click();""")
+    ev("openRw('write')")
+    shot("04c-write-dialog.png")
+    t1 = time.time()
+    ev("runRw()")
+    writes = ev("window.__fake.writes")
+    check(writes > 50 and not ev("document.querySelector('#rw-dlg').open"),
+          f"zápis do rádia kabelem: {writes} bloků, {time.time() - t1:.1f} s")
+    # ověření: přečíst znovu z „rádia“, které teď nese zapsaná data
+    ev("openRw('read')")
+    ev(f"document.querySelector('#rw-model').value={json.dumps(ident)}")
+    ev("runRw()")
+    c5 = ev("state.info.channels.find(c=>c.number===5)")
+    check(c5["name"] == "CABLE" and c5["freq"] == 433500000,
+          f"po zápisu a novém čtení kanál 5 = {c5['name']} {c5['freq']}")
     # bloky
     ev("showPage('blocks')")
     for _ in range(200):

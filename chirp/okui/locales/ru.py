@@ -223,6 +223,7 @@ STRINGS = {
     "conn.test_err": "Ошибка соединения: {err}",
     "about.tagline": "Современный инструмент для программирования радиостанций.",
     "about.author": "Автор",
+    "about.coauthor": "Соавтор",
     "about.whatsnew": "Что нового в {v}",
     "about.fork": "KREEKET – форк CHIRP (https://chirpmyradio.com), авторы: Dan Smith (KK7DS) и участники проекта CHIRP.",
     "about.license": "Лицензия: GNU GPL v3 – см. файл COPYING.",

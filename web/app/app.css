@@ -160,3 +160,12 @@ dialog h3 { margin: 0 0 12px; }
 }
 .col-detail td.note { white-space: normal; min-width: 220px; }
 #theme-btn { text-align: left; }
+
+/* čtení / zápis rádia */
+button.rw-read { border-color: var(--ok); color: var(--ok); }
+button.rw-write { border-color: var(--err); color: var(--err); }
+.stack { display: flex; flex-direction: column; gap: 4px; color: var(--dim); font-size: 12.5px; }
+#rw-model { width: 100%; margin-top: 6px; }
+#rw-model-box input { width: 100%; }
+.bar.wide { width: 100%; margin-top: 10px; }
+#rw-bar { height: 100%; width: 0; background: var(--accent); transition: width .2s; }

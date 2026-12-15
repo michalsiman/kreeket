@@ -135,6 +135,7 @@ function renderTitle() {
   else t = T("nav.about");
   $("#title").textContent = t + (state.dirty ? " •" : "");
   $("#save-btn").disabled = !state.info;
+  $("#write-btn").disabled = !state.info;
 }
 
 // ---------- obraz ----------
@@ -405,6 +406,102 @@ function showBlock(id) {
   });
 }
 
+// ---------- rádio přes kabel (Web Serial) ----------
+const rw = { mode: null, busy: false };
+function usedCount() { return state.info ? state.info.channels.filter((c) => !c.empty).length : 0; }
+function fillRwModels() {
+  const q = fold($("#rw-search").value.trim());
+  const sel = $("#rw-model");
+  const cur = sel.value || rw.preselect;
+  sel.innerHTML = "";
+  state.models.filter((m) => !q || fold(m.label).includes(q)).slice(0, 800)
+    .forEach((m) => sel.add(new Option(m.label, m.ident)));
+  if (cur) sel.value = cur;
+  if (!sel.value && sel.options.length === 1) sel.selectedIndex = 0;
+}
+function openRw(mode) {
+  if (!serialSupported()) { toast(T("web.serial_need"), true); return; }
+  if (mode === "write" && !state.info) { toast(T("act.need_image"), true); return; }
+  if (!state.models) state.models = JSON.parse(state.kw.models());
+  rw.mode = mode;
+  const read = mode === "read";
+  $("#rw-title").textContent = T(read ? "rw.read_title" : "rw.write_title");
+  $("#rw-model-box").hidden = !read;
+  if (read) {
+    let pre = localStorage.getItem("kreeket.model");
+    if (state.info) {
+      const f = state.info.features;
+      const m = state.models.find((x) => x.vendor === f.vendor && x.model === f.model && x.variant === f.variant);
+      if (m) pre = m.ident;
+    }
+    rw.preselect = pre;
+    $("#rw-search").value = "";
+    $("#rw-model").value = "";
+    fillRwModels();
+  }
+  const n = usedCount();
+  $("#rw-text").textContent = read ? (n ? T("rw.read_confirm", { n }) : "") : T("rw.write_confirm", { n });
+  $("#rw-go").textContent = T(read ? "conn.read" : "rw.write_yes");
+  $("#rw-go").className = read ? "primary" : "danger";
+  $("#rw-bar-box").hidden = true;
+  $("#rw-bar").style.width = "0";
+  $("#rw-status").textContent = "";
+  $("#rw-err").textContent = "";
+  $("#rw-dlg").showModal();
+}
+async function runRw() {
+  if (rw.busy) return;
+  const read = rw.mode === "read";
+  let ident = null;
+  if (read) {
+    ident = $("#rw-model").value;
+    if (!ident) { $("#rw-err").textContent = T("conn.need_model"); return; }
+    if (state.kw.radio_kind(ident) !== "clone") { $("#rw-err").textContent = T("web.live_unsupported"); return; }
+  }
+  let port;
+  try { port = await navigator.serial.requestPort(); } catch (e) { return; }  // výběr zrušen
+  rw.busy = true;
+  $("#rw-go").disabled = true;
+  $("#rw-cancel").disabled = true;
+  $("#rw-err").textContent = "";
+  $("#rw-bar-box").hidden = false;
+  const progress = (cur, max) => {
+    $("#rw-bar").style.width = (max ? Math.min(100, (cur * 100) / max) : 0) + "%";
+    $("#rw-status").textContent = T(read ? "conn.read_progress" : "rw.write_progress", { cur, max });
+  };
+  progress(0, 0);
+  const link = new SerialLink(port);
+  let res;
+  try {
+    const out = read
+      ? await state.kw.read_radio.callPromising(ident, link, progress)
+      : await state.kw.write_radio.callPromising(link, progress);
+    res = JSON.parse(out);
+  } catch (e) {
+    res = { ok: false, error: String(e) };
+  } finally {
+    try { await link.close(); } catch (e) { /* nic */ }
+    rw.busy = false;
+    $("#rw-go").disabled = false;
+    $("#rw-cancel").disabled = false;
+  }
+  if (!res.ok) {
+    $("#rw-err").textContent = res.code === "live" ? T("web.live_unsupported")
+      : T(read ? "conn.read_err" : "rw.write_err", { err: res.error || "?" });
+    return;
+  }
+  $("#rw-dlg").close();
+  if (read) {
+    localStorage.setItem("kreeket.model", ident);
+    $("#hide-empty").checked = true;
+    setInfo(res);
+    const f = res.features;
+    toast(T("conn.read_ok", { n: usedCount(), label: `${f.vendor} ${f.model}` }));
+  } else {
+    toast(T("rw.write_ok", { n: res.used }));
+  }
+}
+
 // ---------- události ----------
 function wire() {
   $$("button.nav").forEach((b) => b.addEventListener("click", () => showPage(b.dataset.page)));
@@ -421,6 +518,14 @@ function wire() {
   $("#empty-new").addEventListener("click", () => showPage("models"));
   $("#file-in").addEventListener("change", (e) => { openFile(e.target.files[0]); e.target.value = ""; });
   $("#save-btn").addEventListener("click", saveImage);
+  $("#read-btn").addEventListener("click", () => openRw("read"));
+  $("#empty-read").addEventListener("click", () => openRw("read"));
+  $("#write-btn").addEventListener("click", () => openRw("write"));
+  $("#rw-go").addEventListener("click", runRw);
+  $("#rw-cancel").addEventListener("click", () => { if (!rw.busy) $("#rw-dlg").close(); });
+  $("#rw-dlg").addEventListener("cancel", (e) => { if (rw.busy) e.preventDefault(); });
+  $("#rw-search").addEventListener("input", fillRwModels);
+  $("#rw-model").addEventListener("dblclick", runRw);
   $("#mem-filter").addEventListener("input", renderTable);
   $("#hide-empty").addEventListener("change", renderTable);
   $("#mem-table tbody").addEventListener("click", (e) => {

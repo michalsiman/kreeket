@@ -220,6 +220,204 @@ def save_image():
         return f.read()
 
 
+# --- rádio přes kabel (Web Serial) -------------------------------------------
+class WebSerialPipe:
+    """Náhrada ``serial.Serial`` nad Web Serial (objekt ``SerialLink`` z JS).
+
+    Ovladače CHIRP čtou synchronně; každé čtení/zápis proto počká na
+    asynchronní operaci prohlížeče přes ``pyodide.ffi.run_sync`` (JSPI).
+    Chování ``read(n)`` odpovídá pyserialu: vrátí nejvýš n bajtů, které
+    dorazí do ``timeout`` sekund.
+    """
+
+    def __init__(self, link, rclass, baud=None):
+        from pyodide.ffi import run_sync
+        self._run = run_sync
+        self._link = link
+        self.port = "webserial"
+        self._timeout = 0.5
+        self.write_timeout = 2
+        self.rtscts = bool(getattr(rclass, "HARDWARE_FLOW", False))
+        self._baud = int(baud or getattr(rclass, "BAUD_RATE", 9600))
+        self._run(link.open(self._baud, self.rtscts))
+        self.is_open = True
+        self._rts = bool(getattr(rclass, "WANTS_RTS", False))
+        self._dtr = bool(getattr(rclass, "WANTS_DTR", False))
+        try:
+            self._run(link.setSignals(self._rts, self._dtr))
+        except Exception:
+            pass
+
+    # nastavení
+    @property
+    def timeout(self):
+        return self._timeout
+
+    @timeout.setter
+    def timeout(self, value):
+        self._timeout = value
+
+    @property
+    def baudrate(self):
+        return self._baud
+
+    @baudrate.setter
+    def baudrate(self, value):
+        value = int(value)
+        if value != self._baud:
+            self._baud = value
+            self._run(self._link.setBaud(value))
+
+    @property
+    def rts(self):
+        return self._rts
+
+    @rts.setter
+    def rts(self, value):
+        self._rts = bool(value)
+        self._run(self._link.setSignals(self._rts, self._dtr))
+
+    @property
+    def dtr(self):
+        return self._dtr
+
+    @dtr.setter
+    def dtr(self, value):
+        self._dtr = bool(value)
+        self._run(self._link.setSignals(self._rts, self._dtr))
+
+    def setRTS(self, value=True):
+        self.rts = value
+
+    def setDTR(self, value=True):
+        self.dtr = value
+
+    # data
+    def _ms(self):
+        t = self._timeout
+        return -1 if t is None else int(t * 1000)
+
+    def read(self, size=1):
+        if size <= 0:
+            return b""
+        data = self._run(self._link.read(int(size), self._ms()))
+        return bytes(data.to_py())
+
+    def read_until(self, expected=b"\n", size=None):
+        out = b""
+        while size is None or len(out) < size:
+            ch = self.read(1)
+            if not ch:
+                break
+            out += ch
+            if out.endswith(expected):
+                break
+        return out
+
+    readline = read_until
+
+    def write(self, data):
+        from pyodide.ffi import to_js
+        if isinstance(data, str):
+            data = data.encode("latin-1")
+        data = bytes(data)
+        self._run(self._link.write(to_js(data)))
+        return len(data)
+
+    @property
+    def in_waiting(self):
+        return int(self._link.available())
+
+    def inWaiting(self):
+        return self.in_waiting
+
+    def reset_input_buffer(self):
+        self._link.resetInput()
+
+    flushInput = reset_input_buffer
+
+    def reset_output_buffer(self):
+        pass
+
+    flushOutput = reset_output_buffer
+
+    def flush(self):
+        pass
+
+    def open(self):
+        pass
+
+    def close(self):
+        if self.is_open:
+            self.is_open = False
+            try:
+                self._run(self._link.close())
+            except Exception:
+                pass
+
+    def log(self, *args, **kwargs):
+        pass
+
+
+def _status_cb(progress):
+    def cb(status):
+        try:
+            progress(int(getattr(status, "cur", 0) or 0),
+                     int(getattr(status, "max", 0) or 0),
+                     str(getattr(status, "msg", "") or ""))
+        except Exception:
+            pass
+    return cb
+
+
+def radio_kind(ident: str) -> str:
+    """clone = podporováno přes kabel ve webu; live = zatím ne."""
+    from chirp.okui import comm
+    cls = comm._get_radio(ident)
+    return "clone" if issubclass(cls, chirp_common.CloneModeRadio) else "live"
+
+
+def read_radio(ident: str, link, progress) -> str:
+    """Stáhne obraz z rádia přes Web Serial. Volat přes callPromising."""
+    from chirp.okui import comm
+    cls = comm._get_radio(ident)
+    if not issubclass(cls, chirp_common.CloneModeRadio):
+        return _j({"ok": False, "code": "live"})
+    pipe = WebSerialPipe(link, cls)
+    try:
+        radio = cls(pipe)
+        radio.status_fn = _status_cb(progress)
+        radio.sync_in()
+    except Exception as exc:
+        return _j({"ok": False, "error": str(exc) or type(exc).__name__})
+    finally:
+        pipe.close()
+    STATE["radio"] = radio
+    name = "%s_%s.img" % (radio.VENDOR, radio.MODEL)
+    STATE["name"] = name.replace(" ", "_").replace("/", "-")
+    return _info()
+
+
+def write_radio(link, progress) -> str:
+    """Nahraje aktuální obraz do rádia přes Web Serial (jako CHIRP Upload)."""
+    radio = STATE["radio"]
+    if radio is None:
+        return _j({"ok": False, "error": "no image"})
+    if not isinstance(radio, chirp_common.CloneModeRadio):
+        return _j({"ok": False, "code": "live"})
+    pipe = WebSerialPipe(link, type(radio))
+    try:
+        radio.pipe = pipe
+        radio.status_fn = _status_cb(progress)
+        radio.sync_out()
+    except Exception as exc:
+        return _j({"ok": False, "error": str(exc) or type(exc).__name__})
+    finally:
+        pipe.close()
+    used = sum(1 for c in backend.read_channels(radio)[0] if not c.empty)
+    return _j({"ok": True, "used": used})
+
+
 # --- knihovna bloků ---------------------------------------------------------
 def load_blocks(data) -> str:
     raw = bytes(data.to_py() if hasattr(data, "to_py") else data)

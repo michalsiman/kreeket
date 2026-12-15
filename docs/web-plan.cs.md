@@ -13,6 +13,11 @@
 - knihovna bloků (přibalená k webu, denně čerstvá) a vložení bloku do pamětí;
 - 18 jazyků (stejné překlady jako aplikace, výchozí podle prohlížeče),
   světlé a tmavé téma;
+- **čtení a zápis rádia kabelem** v Chrome/Edge (Web Serial + JSPI,
+  `web/app/serial.js` a `WebSerialPipe` v `kreeket_web.py`) – etapa 3;
+  ověřeno testem proti emulátoru UV-5R (`web/test_fake_uv5r.js`) se
+  skutečným ovladačem CHIRP: čtení 104 bloků za 6 s, zápis 385 bloků za 21 s.
+  Rádia v živém režimu (CAT) zatím ne;
 - Python (Pyodide) i jádro CHIRP se načítají z téhož webu – žádné cizí CDN;
   Pyodide je připnutý otiskem SHA-256, stránka má přísné CSP.
 

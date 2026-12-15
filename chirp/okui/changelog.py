@@ -23,6 +23,10 @@ ENTRIES: list[tuple[str, list[str]]] = [
         "nenainstaluje.",
         "Hotové balíčky pro Linux, Windows a nově i macOS (Apple Silicon "
         "i Intel, nepodepsané).",
+        "Pokusná webová verze na michalsiman.github.io/kreeket – stejné "
+        "jádro CHIRP v prohlížeči: otevření, úprava a uložení .img, bloky "
+        "kanálů a čtení/zápis rádia kabelem (Chrome, Edge).",
+        "V „O programu“ je uveden spoluautor: Claude (AI od Anthropicu).",
         "Knihovna bloků kanálů: bloky (PMR446, CB, námořní VHF, letiště, "
         "sdílené kanály, převaděče…) se stahují na vyžádání z veřejného "
         "repozitáře github.com/michalsiman/kreeket-blocks – hledání, filtr "

@@ -4995,7 +4995,10 @@ class ChirpOKWindow(QMainWindow):
         author = QLabel(
             f'{t("about.author")}: OK1SIM &nbsp;·&nbsp; '
             f'<a href="https://ok1sim.cz" style="color:{T.ACCENT}; '
-            f'text-decoration:none;">ok1sim.cz</a>')
+            f'text-decoration:none;">ok1sim.cz</a><br>'
+            f'{t("about.coauthor")}: Claude (AI, '
+            f'<a href="https://www.anthropic.com" style="color:{T.ACCENT}; '
+            f'text-decoration:none;">Anthropic</a>)')
         author.setObjectName("dim")
         author.setTextFormat(Qt.RichText)
         author.setOpenExternalLinks(True)

@@ -223,6 +223,7 @@ STRINGS = {
     "conn.test_err": "Anslutningen misslyckades: {err}",
     "about.tagline": "Ett modernt verktyg för radioprogrammering.",
     "about.author": "Upphovsperson",
+    "about.coauthor": "Medförfattare",
     "about.whatsnew": "Nyheter i {v}",
     "about.fork": "KREEKET är en fork av CHIRP (https://chirpmyradio.com) av Dan Smith (KK7DS) och CHIRP:s bidragsgivare.",
     "about.license": "Licens: GNU GPL v3 – se filen COPYING.",

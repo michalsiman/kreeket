@@ -229,8 +229,9 @@ bright sunlight.
 the same CHIRP core running in your browser (Python compiled to WebAssembly),
 nothing to install. Open an `.img`, edit memories, add channel blocks, create
 a blank image for your model and save it back. Everything stays on your
-computer. Reading and writing the radio by cable from the browser
-(Chrome/Edge) is the next step.
+computer. In Chrome or Edge it also **reads and writes the radio by cable**
+(Web Serial) — the same CHIRP drivers as the desktop app. Bluetooth stays in
+the desktop app for now.
 
 ## Download (ready-to-run)
 
@@ -324,6 +325,14 @@ drivers (UV-K10 Pro with F4WAT firmware, UV-K1/UV-K5 V3 with F4HWN 7.x) — CHIR
 can open those images after loading the same driver file via
 *Help → Developer → Load Module*.
 
+## Authors
+
+- **OK1SIM** — author: the idea, direction, testing on real radios
+  ([ok1sim.cz](https://ok1sim.cz))
+- **Claude** (AI by [Anthropic](https://www.anthropic.com)) — co-author:
+  wrote much of the code, the translations, the web version and the
+  documentation together with OK1SIM
+
 ## Relation to CHIRP & license
 
 KREEKET is a fork of [CHIRP](https://chirpmyradio.com) by Dan Smith (KK7DS) and
@@ -340,5 +349,5 @@ The upstream CHIRP README is preserved as [`README.CHIRP.md`](README.CHIRP.md).
 ---
 
 <div align="center">
-<sub>Built on CHIRP · Made for the radio community · 73!</sub>
+<sub>Built on CHIRP · by OK1SIM &amp; Claude · Made for the radio community · 73!</sub>
 </div>

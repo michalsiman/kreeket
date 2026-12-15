@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>KREEKET Web</title>
+<meta name="author" content="OK1SIM, Claude (Anthropic)">
 <meta name="description" content="KREEKET – program radios in your browser. Experimental web version of the CHIRP-based KREEKET.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <link rel="icon" href="icon.png">
@@ -42,6 +43,8 @@
     <header id="top">
       <h1 id="title"></h1>
       <div class="actions">
+        <button id="read-btn" class="rw-read"><span>↓</span> <span data-t="rw.read"></span></button>
+        <button id="write-btn" class="rw-write" disabled><span>↑</span> <span data-t="rw.write"></span></button>
         <button id="open-btn"><span>📂</span> <span data-t="app.open_image"></span></button>
         <button id="save-btn" class="primary" disabled><span>⬇</span> <span data-t="app.save_image"></span></button>
         <input id="file-in" type="file" accept=".img" hidden>
@@ -56,8 +59,9 @@
           <button id="empty-open" class="primary"><span>📂</span> <span data-t="app.open_image"></span></button>
           <button id="empty-new"><span>＋</span> <span data-t="web.new_nav"></span></button>
         </div>
+        <button id="empty-read" class="rw-read"><span>↓</span> <span data-t="rw.read"></span></button>
         <p class="faint" data-t="web.privacy"></p>
-        <p class="faint" data-t="web.cable_soon"></p>
+        <p class="faint" data-t="web.cable_info"></p>
       </div>
       <div id="mem-main" hidden>
         <div class="toolbar">
@@ -110,8 +114,12 @@
         <h2>KREEKET <span id="ver"></span></h2>
         <p class="badge" data-t="web.experimental"></p>
         <p data-t="about.tagline"></p>
+        <p><span data-t="about.author"></span>: OK1SIM ·
+          <a href="https://ok1sim.cz" target="_blank" rel="noopener">ok1sim.cz</a><br>
+          <span data-t="about.coauthor"></span>: Claude (AI,
+          <a href="https://www.anthropic.com" target="_blank" rel="noopener">Anthropic</a>)</p>
         <p data-t="web.privacy"></p>
-        <p data-t="web.cable_soon"></p>
+        <p data-t="web.cable_info"></p>
         <p><a href="https://github.com/michalsiman/kreeket/releases" target="_blank" rel="noopener" data-t="web.desktop"></a></p>
         <p><a href="https://github.com/michalsiman/kreeket" target="_blank" rel="noopener">github.com/michalsiman/kreeket</a></p>
         <p class="faint" data-t="about.fork"></p>
@@ -148,9 +156,30 @@
   </form>
 </dialog>
 
+<dialog id="rw-dlg">
+  <h3 id="rw-title"></h3>
+  <div id="rw-model-box">
+    <label class="stack"><span data-t="conn.model"></span>
+      <input id="rw-search" type="search" data-t-ph="radios.search_hint" autocomplete="off">
+    </label>
+    <select id="rw-model" size="8"></select>
+  </div>
+  <p id="rw-text"></p>
+  <p class="faint" data-t="web.pick_port"></p>
+  <div class="bar wide" hidden id="rw-bar-box"><div id="rw-bar"></div></div>
+  <div id="rw-status" class="faint"></div>
+  <div id="rw-err" class="err"></div>
+  <div class="dlg-btns">
+    <div class="grow"></div>
+    <button type="button" id="rw-cancel" data-t="edit.cancel"></button>
+    <button type="button" id="rw-go" class="primary"></button>
+  </div>
+</dialog>
+
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="web_strings.js"></script>
+<script src="serial.js"></script>
 <script src="pyodide/pyodide.js"></script>
 <script src="app.js"></script>
 </body>

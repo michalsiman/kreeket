@@ -223,6 +223,7 @@ STRINGS = {
     "conn.test_err": "कनेक्शन विफल रहा: {err}",
     "about.tagline": "रेडियो प्रोग्रामिंग का एक आधुनिक टूल।",
     "about.author": "लेखक",
+    "about.coauthor": "सह-लेखक",
     "about.whatsnew": "{v} में नया क्या है",
     "about.fork": "KREEKET, Dan Smith (KK7DS) और CHIRP योगदानकर्ताओं के CHIRP (https://chirpmyradio.com) का एक फ़ोर्क है।",
     "about.license": "लाइसेंस: GNU GPL v3 – COPYING फ़ाइल देखें।",

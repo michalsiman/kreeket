@@ -127,8 +127,10 @@ jobs:
           retention-days: 14
 
   release:
-    # na tagu v* založ KONCEPT vydání (zveřejní se až po lokálním podpisu)
-    if: startsWith(github.ref, 'refs/tags/v')
+    # na tagu v* založ KONCEPT vydání (zveřejní se až po lokálním podpisu).
+    # Běží i když některý build nedoběhl (např. GitHub nepřidělil stroj
+    # macOS arm64) – chybějící balíček se dá do konceptu doplnit později.
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') }}
     needs: build
     runs-on: ubuntu-latest
     steps:

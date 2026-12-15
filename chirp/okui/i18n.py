@@ -769,6 +769,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "sk": "Moderný nástroj na programovanie rádiostaníc.",
         "en": "A modern radio programming tool."},
     "about.author": {"cs": "Autor", "sk": "Autor", "en": "Author"},
+    "about.coauthor": {"cs": "Spoluautor", "sk": "Spoluautor",
+                       "en": "Co-author"},
     "about.whatsnew": {"cs": "Novinky ve verzi {v}",
                        "sk": "Novinky vo verzii {v}",
                        "en": "What's new in {v}"},

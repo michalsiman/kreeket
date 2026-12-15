@@ -72,6 +72,29 @@ def test_theme_has_all_colors(name):
     assert isinstance(is_dark, bool)
 
 
+def _contrast(a, b):
+    def lum(h):
+        h = h.lstrip("#")
+        rgb = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+        lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+               for c in rgb]
+        return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+@pytest.mark.parametrize("name", ["forest", "rose", "ocean", "contrast"])
+def test_new_themes_readable(name):
+    """Nová témata drží WCAG kontrast: text 7:1, šedý text a akcent 4,5:1."""
+    pal, _dark = theme.THEMES[name]
+    for bg in (pal["BG"], pal["PANEL"], pal["HEADER"]):
+        assert _contrast(pal["TEXT"], bg) >= 7
+        for key in ("DIM", "ACCENT", "WARNING", "ERROR", "OK"):
+            assert _contrast(pal[key], bg) >= 4.5, (name, key, bg)
+    assert _contrast(pal["ACCENT"], pal["ACCENT_BG"]) >= 4.5
+    assert name in theme.THEME_ORDER
+
+
 def test_theme_apply_sets_mode():
     theme.apply("nord")
     assert theme.mode == "dark" and theme.BG == theme.NORD["BG"]

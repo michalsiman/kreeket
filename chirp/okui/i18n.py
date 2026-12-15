@@ -1078,6 +1078,10 @@ STRINGS: dict[str, dict[str, str]] = {
     "temp.count_filtered": {"cs": "Zobrazeno {shown} z {n}",
         "sk": "Zobrazené {shown} z {n}",
         "en": "Showing {shown} of {n}"},
+    # ---- barevná témata ----
+    "settings.theme_contrast": {"cs": "Vysoký kontrast",
+        "sk": "Vysoký kontrast",
+        "en": "High contrast"},
 }
 
 

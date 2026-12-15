@@ -3760,7 +3760,7 @@ class ChirpOKWindow(QMainWindow):
         self.scratch_filter = QLineEdit()
         self.scratch_filter.setPlaceholderText(t("temp.filter_hint"))
         self.scratch_filter.setClearButtonEnabled(True)
-        self.scratch_filter.setMinimumWidth(240)
+        self.scratch_filter.setMinimumWidth(340)
         self.scratch_filter.setMaximumWidth(380)
         self.scratch_filter.setText(self._scratch_filter_text)
         self.scratch_filter.textChanged.connect(self._on_scratch_filter)
@@ -4795,6 +4795,7 @@ class ChirpOKWindow(QMainWindow):
             "auto": t("settings.theme_auto"),
             "light": t("settings.theme_light"),
             "dark": t("settings.theme_dark"),
+            "contrast": t("settings.theme_contrast"),
         }
         for _name in T.THEME_ORDER:
             label = _theme_names.get(_name) or T.THEME_LABELS.get(_name, _name)

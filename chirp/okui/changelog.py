@@ -24,6 +24,8 @@ ENTRIES: list[tuple[str, list[str]]] = [
         "vložení řádku, smazání, vyprázdnění.",
         "Fulltextový filtr pamětí (hledá v názvu i frekvenci) a sloupec "
         "Poznámka.",
+        "Čtyři nová barevná témata: Forest (tmavé zelené), Rosé a Ocean "
+        "(světlá) a Vysoký kontrast (černá/bílá/žlutá, čitelné i na slunci).",
         "Kolečko myši už nemění rozbalovací seznamy ani číselná pole (celý "
         "program) – při rolování se nastavení omylem nepřepíše, stránka "
         "roluje dál.",

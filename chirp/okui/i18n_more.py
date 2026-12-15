@@ -348,6 +348,8 @@ DE = {
     # filtr dočasného seznamu
     "temp.filter_hint": "Name, Frequenz, Kommentar durchsuchen (ab 3 Zeichen)…",
     "temp.count_filtered": "{shown} von {n} angezeigt",
+    # barevná témata
+    "settings.theme_contrast": "Hoher Kontrast",
 }
 
 # ====================== Polski (pl) ======================
@@ -672,6 +674,8 @@ PL = {
     # filtr dočasného seznamu
     "temp.filter_hint": "Szukaj w nazwie, częstotliwości, uwagach (od 3 znaków)…",
     "temp.count_filtered": "Wyświetlono {shown} z {n}",
+    # barevná témata
+    "settings.theme_contrast": "Wysoki kontrast",
 }
 
 # ====================== Français (fr) ======================
@@ -996,6 +1000,8 @@ FR = {
     # filtr dočasného seznamu
     "temp.filter_hint": "Rechercher nom, fréquence, commentaire (3 caractères min.)…",
     "temp.count_filtered": "{shown} sur {n} affichés",
+    # barevná témata
+    "settings.theme_contrast": "Contraste élevé",
 }
 
 # ====================== Hrvatski (hr) ======================
@@ -1320,6 +1326,8 @@ HR = {
     # filtr dočasného seznamu
     "temp.filter_hint": "Traži u nazivu, frekvenciji, napomeni (od 3 znaka)…",
     "temp.count_filtered": "Prikazano {shown} od {n}",
+    # barevná témata
+    "settings.theme_contrast": "Visoki kontrast",
 }
 
 # ====================== Srpski (sr, latinica, ekavica) ======================
@@ -1644,6 +1652,8 @@ SR = {
     # filtr dočasného seznamu
     "temp.filter_hint": "Traži u nazivu, frekvenciji, napomeni (od 3 znaka)…",
     "temp.count_filtered": "Prikazano {shown} od {n}",
+    # barevná témata
+    "settings.theme_contrast": "Visoki kontrast",
 }
 
 # ====================== Crnogorski (me, ijekavica) ======================
@@ -1968,6 +1978,8 @@ ME = {
     # filtr dočasného seznamu
     "temp.filter_hint": "Traži u nazivu, frekvenciji, napomeni (od 3 znaka)…",
     "temp.count_filtered": "Prikazano {shown} od {n}",
+    # barevná témata
+    "settings.theme_contrast": "Visoki kontrast",
 }
 
 # ====================== Українська (uk) ======================
@@ -2292,6 +2304,8 @@ UK = {
     # filtr dočasného seznamu
     "temp.filter_hint": "Пошук у назві, частоті, примітці (від 3 символів)…",
     "temp.count_filtered": "Показано {shown} з {n}",
+    # barevná témata
+    "settings.theme_contrast": "Висока контрастність",
 }
 
 # všechny jazyky navíc

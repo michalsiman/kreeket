@@ -40,7 +40,7 @@ multi-language interface.
 </tr>
 <tr>
 <td><img src="docs/screenshots/settings-radios.png" alt="Connection and models"><br><sub><b>Connection</b> (cable test, Bluetooth LE) and <b>model list</b> – ✓ marks radios you can start without reading them first</sub></td>
-<td><img src="docs/screenshots/memories-light.png" alt="Light theme"><br><sub><b>Light theme</b> (plus Nord, Dracula, Gruvbox, Solarized Light)</sub></td>
+<td><img src="docs/screenshots/memories-light.png" alt="Light theme"><br><sub><b>Light theme</b> (one of 10 colour themes)</sub></td>
 </tr>
 </table>
 
@@ -69,9 +69,15 @@ wxPython GUI, so updates from CHIRP upstream stay easy to merge.
   by country and insert them at any position. Anyone can contribute a block.
 - **Model-aware new images** — pick a radio model and start from a blank image
   of that exact model (memories and settings) without reading the radio first.
-- **Scratch list** — build and reorder a set of channels, then drop them into
-  the memory list wherever you want.
-- **Themes** — light, dark, plus Nord, Dracula, Gruvbox and Solarized Light.
+- **Scratch list** — build and reorder a set of channels, filter them as you
+  type (name, RX/TX frequency, comment), then drop them into the memory list
+  wherever you want.
+- **Themes** — light, dark, Solarized Light, Rosé, Ocean, Nord, Dracula,
+  Gruvbox, Forest and a high-contrast theme for bright sunlight.
+- **Safe scrolling** — the mouse wheel never changes drop-down lists or number
+  fields, so settings can't be altered by accident while scrolling.
+- **Image files compatible with CHIRP** — the radio core is upstream CHIRP,
+  kept in sync; `.img` files open in both directions.
 - **10 languages** — Czech, Slovak, English, German, Polish, French, Croatian,
   Serbian, Montenegrin and Ukrainian.
 

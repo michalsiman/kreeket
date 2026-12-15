@@ -69,6 +69,43 @@ SOLARIZED = {
     "WARNING": "#B58900", "ERROR": "#DC322F", "OK": "#859900",
 }
 
+# Forest – hluboká lesní zelená (tmavá)
+FOREST = {
+    "BG": "#0F1712", "PANEL": "#142019", "HEADER": "#1A2820",
+    "ELEV": "#1F2F25", "LINE": "#2C4033", "LINE_SOFT": "#18241D",
+    "TEXT": "#DCE8DF", "DIM": "#8FA596", "FAINT": "#64796B",
+    "ACCENT": "#79D07A", "ACCENT_BG": "#1C3320", "HOVER": "#223429",
+    "WARNING": "#E8B04B", "ERROR": "#EE6E69", "OK": "#4FC3A1",
+}
+
+# Rosé – světlá s malinovým akcentem
+ROSE = {
+    "BG": "#FBF5F6", "PANEL": "#FFFFFF", "HEADER": "#F3E6E9",
+    "ELEV": "#FFFFFF", "LINE": "#E2CBD1", "LINE_SOFT": "#F6ECEE",
+    "TEXT": "#2A1A1F", "DIM": "#6B555D", "FAINT": "#9C878E",
+    "ACCENT": "#B0306A", "ACCENT_BG": "#F7DDE8", "HOVER": "#F1E2E6",
+    "WARNING": "#8F5300", "ERROR": "#B8322A", "OK": "#236F42",
+}
+
+# Ocean – světlá chladná modrá
+OCEAN = {
+    "BG": "#F2F6FB", "PANEL": "#FFFFFF", "HEADER": "#E3ECF6",
+    "ELEV": "#FFFFFF", "LINE": "#C7D5E6", "LINE_SOFT": "#EAF0F7",
+    "TEXT": "#0F1B2D", "DIM": "#4F6078", "FAINT": "#8090A6",
+    "ACCENT": "#1D5FD1", "ACCENT_BG": "#D9E6FA", "HOVER": "#DDE7F4",
+    "WARNING": "#8F5300", "ERROR": "#B8322A", "OK": "#1B7045",
+}
+
+# Vysoký kontrast – černá/bílá se žlutým akcentem (čitelné i na slunci,
+# pro slabší zrak); i šedé texty mají kontrast přes 7:1
+CONTRAST = {
+    "BG": "#000000", "PANEL": "#0A0A0A", "HEADER": "#141414",
+    "ELEV": "#161616", "LINE": "#8A8A8A", "LINE_SOFT": "#3A3A3A",
+    "TEXT": "#FFFFFF", "DIM": "#E6E6E6", "FAINT": "#B3B3B3",
+    "ACCENT": "#FFD400", "ACCENT_BG": "#2E2600", "HOVER": "#262626",
+    "WARNING": "#FFB000", "ERROR": "#FF7070", "OK": "#5CFF8A",
+}
+
 # registr schémat: název -> (paleta, je_tmavé). „auto" není schéma (řeší systém).
 THEMES = {
     "dark": (DARK, True),
@@ -77,13 +114,20 @@ THEMES = {
     "dracula": (DRACULA, True),
     "gruvbox": (GRUVBOX, True),
     "solarized": (SOLARIZED, False),
+    "forest": (FOREST, True),
+    "rose": (ROSE, False),
+    "ocean": (OCEAN, False),
+    "contrast": (CONTRAST, True),
 }
 
 # pořadí a čitelné názvy pro přepínač v Nastavení
-THEME_ORDER = ["auto", "light", "dark", "nord", "dracula", "gruvbox", "solarized"]
+# (světlá pohromadě, pak tmavá; vysoký kontrast na konci)
+THEME_ORDER = ["auto", "light", "solarized", "rose", "ocean",
+               "dark", "nord", "dracula", "gruvbox", "forest", "contrast"]
 THEME_LABELS = {
     "nord": "Nord", "dracula": "Dracula",
     "gruvbox": "Gruvbox", "solarized": "Solarized Light",
+    "forest": "Forest", "rose": "Rosé", "ocean": "Ocean",
 }
 
 mode = "dark"
@@ -95,7 +139,7 @@ TEXT = DIM = FAINT = ACCENT = ACCENT_BG = HOVER = WARNING = ERROR = OK = ""
 
 
 def apply(new_mode: str) -> None:
-    """Přepne na pojmenované schéma (dark/light/nord/dracula/gruvbox/solarized).
+    """Přepne na pojmenované schéma (dark/light/nord/… viz THEMES).
 
     Neznámý název spadne na tmavé. ``mode`` ("light"/"dark") určuje světlost
     schématu (pro logiku závislou na jasu, např. systémové ikony)."""

@@ -295,3 +295,10 @@ label.chk.off { opacity: .55; }
 .log-btns { gap: 8px; flex-wrap: wrap; align-items: center; }
 #log-view { max-height: 360px; overflow: auto; font-size: 11.5px; background: var(--elev);
   border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; white-space: pre-wrap; text-align: left; }
+
+/* nekompatibilní prohlížeč */
+#compat { display: flex; gap: 10px; align-items: center; padding: 8px 18px;
+  background: var(--elev); border-bottom: 1px solid var(--warn); color: var(--warn); font-size: 13px; }
+#compat[hidden] { display: none; }
+#compat span { flex: 1; }
+#load-msg.fatal { color: var(--err, #c33); max-width: 420px; text-align: center; }

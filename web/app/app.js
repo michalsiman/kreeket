@@ -55,6 +55,7 @@ function setLang(code) {
   if (state.info) renderTable();
   renderScratch();
   renderWhatsNew();
+  renderCompat();
   renderModels();
   if (state.page === "settings") renderSettingsPage();
   if (state.page === "radio" && !state.rcfgPending) renderSettings();
@@ -133,7 +134,22 @@ async function checkNewVersion() {
     if (m && m[1] !== BUILD) $("#new-ver").hidden = false;
   } catch (e) { /* offline – nevadí */ }
 }
+// prohlížeč, který aplikaci spustí, ale rádio nepřipojí (Firefox, Safari,
+// iPhone) nebo je na to moc starý (bez JSPI) → upozornění nahoře (zavíratelné)
+function compatKind() {
+  const jspi = typeof WebAssembly.Suspending === "function";
+  if (!navigator.serial && !navigator.bluetooth) return "radio";
+  if (!jspi) return "update";
+  return "";
+}
+function renderCompat() {
+  const k = compatKind();
+  const hide = !k || localStorage.getItem("kreeket.compat_closed") === k;
+  $("#compat").hidden = hide;
+  if (!hide) $("#compat-msg").textContent = T(k === "radio" ? "web.compat_radio" : "web.compat_update");
+}
 async function boot() {
+  if (window.KREEKET_FATAL) return;
   applyTheme(localStorage.getItem("kreeket.theme") || "auto");
   // jazyk načítací obrazovky: volba z Nastavení, jinak jazyk prohlížeče
   // (Američan uvidí angličtinu), jinak angličtina
@@ -1509,6 +1525,10 @@ function wire() {
   $("#rw-model").addEventListener("change", syncVia);
   $("#new-btn").addEventListener("click", () => showPage("models"));
   $("#blk-update").addEventListener("click", updateBlocks);
+  $("#compat-close").addEventListener("click", () => {
+    localStorage.setItem("kreeket.compat_closed", compatKind());
+    renderCompat();
+  });
   $("#log-copy").addEventListener("click", logCopy);
   $("#log-save").addEventListener("click", logSave);
   $("#log-show").addEventListener("click", () => logToggle());
@@ -1696,6 +1716,6 @@ function wire() {
 
 boot().catch((e) => {
   console.error(e);
-  progress("Error: " + e, 100);
+  progress(T("web.compat_fatal") + "  (" + e + ")", 100);
   $("#load-bar").style.background = "var(--err)";
 });

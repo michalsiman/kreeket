@@ -640,6 +640,18 @@ try:
     shot("15-rw-ble.png")
     ev("document.querySelector('#rw-dlg').close(); localStorage.removeItem('kreeket.via')")
     check(via[0] and "Bluetooth" in hint, f"dialog čtení: volba kabel / Bluetooth u UV-K10 Pro ({hint[:40]}…)")
+    # nekompatibilní prohlížeč (Firefox/Safari: bez kabelu i Bluetooth)
+    ev("window.__sd = Object.getOwnPropertyDescriptor(Navigator.prototype, 'serial');"
+       "Object.defineProperty(navigator, 'serial', {value: undefined, configurable: true});"
+       "Object.defineProperty(navigator, 'bluetooth', {value: undefined, configurable: true});"
+       "localStorage.removeItem('kreeket.compat_closed'); setLang('cs'); renderCompat()")
+    cm = ev("[!document.querySelector('#compat').hidden, document.querySelector('#compat-msg').textContent]")
+    shot("16-compat.png")
+    ev("document.querySelector('#compat-close').click()")
+    closed = ev("document.querySelector('#compat').hidden && localStorage.getItem('kreeket.compat_closed')")
+    ev("delete navigator.serial; delete navigator.bluetooth; renderCompat()")
+    check(cm[0] and "neumí připojit rádio" in cm[1] and closed == "radio" and ev("document.querySelector('#compat').hidden"),
+          f"nekompatibilní prohlížeč: upozornění a zavření ({cm[1][:50]}…)")
     # mobil (úzký displej): menu dole, nic nepřetéká do šířky
     send("Emulation.setDeviceMetricsOverride", width=390, height=844, deviceScaleFactor=2, mobile=True)
     ev("document.documentElement.dataset.theme='light'; setLang('cs'); showPage('mem')")
@@ -663,6 +675,13 @@ try:
     send("Emulation.setDeviceMetricsOverride", width=1320, height=840, deviceScaleFactor=1, mobile=False)
     errs = [l for l in logs if l.startswith(("[error]", "[exception]"))]
     check(not errs, "žádné chyby v konzoli")
+    # prohlížeč, který aplikaci vůbec nespustí (bez WebAssembly) → jasná hláška
+    send("Page.addScriptToEvaluateOnNewDocument", source="delete window.WebAssembly; Object.defineProperty(navigator, 'language', {get: () => 'en-US'}); Object.defineProperty(navigator, 'languages', {get: () => ['en-US']}); localStorage.removeItem('kreeket.lang')")
+    send("Page.reload")
+    time.sleep(2)
+    fat = ev("[document.querySelector('#load-msg').className, document.querySelector('#load-msg').textContent]")
+    shot("99-fatal.png")
+    check(fat[0] == "fatal" and fat[1].startswith("This browser can't run"), f"nekompatibilní prohlížeč: {fat[1]}")
 finally:
     try:
         ws.close()

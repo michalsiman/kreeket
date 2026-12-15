@@ -785,7 +785,12 @@ def qss() -> str:
     QScrollBar::handle:vertical {{ background: {T.LINE};
                                    border-radius: 4px; min-height: 24px; }}
     QScrollBar::handle:vertical:hover {{ background: {T.ACCENT}; }}
-    QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; }}
+    QScrollBar:horizontal {{ background: {T.PANEL}; height: 12px; margin: 0; }}
+    QScrollBar::handle:horizontal {{ background: {T.LINE};
+                                     border-radius: 4px; min-width: 24px; }}
+    QScrollBar::handle:horizontal:hover {{ background: {T.ACCENT}; }}
+    QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; width: 0; }}
+    QScrollBar::add-page, QScrollBar::sub-page {{ background: none; }}
 
     /* ukazatel probíhající komunikace – rostoucí čára podle procent */
     QProgressBar#commbar {{ background: {T.LINE}; border: 1px solid {T.ACCENT};
@@ -2042,6 +2047,9 @@ class ChirpOKWindow(QMainWindow):
         self.nav.setObjectName("nav")
         self.nav.setFrameShape(QFrame.NoFrame)
         self.nav.setIconSize(QSize(18, 18))
+        # menu se nikdy neroluje do strany – šířka se přizpůsobí textům
+        self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.nav.setTextElideMode(Qt.ElideRight)
         # pořadí musí odpovídat NAV_* konstantám
         self._nav_labels = [t("nav.channels"), t("nav.radio_cfg"),
                             t("nav.temp"), t("nav.settings"), t("nav.about")]
@@ -2081,12 +2089,29 @@ class ChirpOKWindow(QMainWindow):
             return
         for i in (NAV_KANALY, NAV_TEMP):
             items[i].setText(self._nav_text(i))
+        self._fit_sidebar_width()
+
+    def _fit_sidebar_width(self):
+        """Šířka levého menu podle nejdelší položky (jazyk, počty v závorce),
+        aby se text vešel celý – min. 180 px, max. 300 px."""
+        if getattr(self, "sidebar_frame", None) is None:
+            return
+        if self._nav_collapsed:
+            self.sidebar_frame.setFixedWidth(52)
+            return
+        try:
+            need = self.nav.sizeHintForColumn(0) + 2 * self.nav.frameWidth() + 6
+        except RuntimeError:
+            return
+        width = max(180, min(300, need))
+        if self.sidebar_frame.width() != width:
+            self.sidebar_frame.setFixedWidth(width)
 
     def _apply_nav_collapsed(self):
         collapsed = self._nav_collapsed
-        self.sidebar_frame.setFixedWidth(52 if collapsed else 180)
         for i, it in enumerate(self._nav_items):
             it.setText("" if collapsed else self._nav_text(i))
+        self._fit_sidebar_width()
         if getattr(self, "nav_toggle_btn", None) is not None:
             self.nav_toggle_btn.setIcon(_menu_toggle_icon(collapsed, T.TEXT))
 

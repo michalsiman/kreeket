@@ -795,3 +795,29 @@ def test_uncaught_exception_goes_to_log(monkeypatch):
         sys.excepthook(*sys.exc_info())
     text = "\n".join(applog._buffer)
     assert "kreeket-test-boom2" in text and "Nezachycená výjimka" in text
+
+
+@pytest.mark.parametrize("lang", ["cs", "de", "uk", "fr"])
+def test_sidebar_fits_labels_no_hscroll(lang):
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication
+    from chirp.okui import qt_app
+    QApplication.instance() or QApplication([])
+    w = qt_app.ChirpOKWindow()
+    i18n._current["lang"] = lang
+    try:
+        w._rebuild()
+        w.scratch[:] = [backend.Channel(number=i) for i in range(1, 1177)]
+        w._update_nav_counts()
+        w.resize(1200, 700)
+        w.show()
+        QApplication.processEvents()
+        nav = w.nav
+        assert nav.horizontalScrollBar().maximum() == 0
+        need = nav.sizeHintForColumn(0)
+        assert nav.viewport().width() >= need - 2, (lang, need,
+                                                    nav.viewport().width())
+    finally:
+        i18n._current["lang"] = "en"
+        w.close()

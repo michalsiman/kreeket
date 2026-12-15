@@ -1094,9 +1094,9 @@ function openRw(mode, opts) {
   $("#rw-go").className = read ? "primary" : "danger";
   rwReset();
   $("#rw-dlg").showModal();
-  // známý model a nic neuloženého → rovnou číst (klik na „Načíst z rádia“
-  // je zároveň gesto, které prohlížeč chce pro výběr portu)
-  if (read && sure && !confirmRead && !opts.noAuto) return runRw();
+  // nic se nespouští samo: výběr portu prohlížeče až po kliknutí na „Načíst“
+  // v dialogu (to je i gesto, které prohlížeč pro výběr portu chce)
+  if (sure) $("#rw-go").focus();
   return null;
 }
 async function runRw(forcePick) {

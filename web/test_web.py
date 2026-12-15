@@ -236,8 +236,12 @@ try:
             getPorts: async () => window.__granted}});
           state.dirty = false; })()""")
     # model je známý z otevřeného obrazu → „Načíst z rádia“ rovnou čte
-    t1 = time.time()
     ev("openRw('read')")
+    check(ev("document.querySelector('#rw-dlg').open") and ev("window.__fake.reads") == 0
+          and ev("window.__picks") == 0 and ev("document.querySelector('#rw-model-box').hidden"),
+          "Načíst z rádia: nejdřív dialog se známým modelem, port ani čtení se nespustí samy")
+    t1 = time.time()
+    ev("runRw()")
     n = ev("state.info ? state.info.channels.filter(c=>!c.empty).length : -1")
     reads = ev("window.__fake.reads")
     check(n == 37 and reads > 90, f"čtení z rádia kabelem bez výběru modelu: {n} kanálů, {reads} bloků, {time.time() - t1:.1f} s")
@@ -254,7 +258,7 @@ try:
     writes = ev("window.__fake.writes")
     check(writes > 50 and not ev("document.querySelector('#rw-dlg').open"),
           f"zápis do rádia kabelem: {writes} bloků, {time.time() - t1:.1f} s")
-    ev("openRw('read')")
+    ev("openRw('read'); runRw()")
     c5 = ev("state.info.channels.find(c=>c.number===5)")
     check(c5["name"] == "CABLE" and c5["freq"] == 433500000,
           f"po zápisu a novém čtení kanál 5 = {c5['name']} {c5['freq']}")

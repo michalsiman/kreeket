@@ -394,6 +394,16 @@ const WEB_STRINGS = {
     "Ponovno učitaj", "Učitaj ponovo", "Učitaj ponovo", "Перезавантажити",
     "Ricarica", "Recargar", "Recarregar", "Перезагрузить", "Opnieuw laden",
     "Ladda om", "Last inn på nytt", "फिर से लोड करें"),
+  "web.port_err": row(
+    "Port se nepodařilo otevřít: {err}", "Port sa nepodarilo otvoriť: {err}",
+    "Could not open the port: {err}", "Port konnte nicht geöffnet werden: {err}",
+    "Nie udało się otworzyć portu: {err}", "Impossible d'ouvrir le port : {err}",
+    "Port se nije mogao otvoriti: {err}", "Port nije mogao da se otvori: {err}",
+    "Port se nije mogao otvoriti: {err}", "Не вдалося відкрити порт: {err}",
+    "Impossibile aprire la porta: {err}", "No se pudo abrir el puerto: {err}",
+    "Não foi possível abrir a porta: {err}", "Не удалось открыть порт: {err}",
+    "Poort kon niet worden geopend: {err}", "Porten kunde inte öppnas: {err}",
+    "Porten kunne ikke åpnes: {err}", "पोर्ट नहीं खुल सका: {err}"),
   "web.error": row(
     "Chyba: {err}", "Chyba: {err}", "Error: {err}", "Fehler: {err}", "Błąd: {err}", "Erreur : {err}",
     "Pogreška: {err}", "Greška: {err}", "Greška: {err}", "Помилка: {err}", "Errore: {err}", "Error: {err}",

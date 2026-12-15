@@ -277,6 +277,18 @@ try:
     check(c5["name"] == "CABLE" and c5["freq"] == 433500000,
           f"po zápisu a novém čtení kanál 5 = {c5['name']} {c5['freq']}")
     check(ev("window.__picks") == 1, "zapamatovaný port – prohlížeč se znovu neptal")
+    # chyba při výběru portu se ukáže (dřív „nic se nestalo“); zrušení zůstane tiché
+    ev("""window.__origReq = navigator.serial.requestPort; window.__origGet = navigator.serial.getPorts;
+          navigator.serial.getPorts = async () => [];
+          navigator.serial.requestPort = async () => { throw new DOMException('Must be handling a user gesture', 'SecurityError'); };""")
+    ev("openRw('write'); runRw()")
+    err = ev("document.querySelector('#rw-err').textContent")
+    ev("navigator.serial.requestPort = async () => { throw new DOMException('No port selected', 'NotFoundError'); }")
+    ev("runRw()")
+    err2 = ev("document.querySelector('#rw-err').textContent")
+    ev("""navigator.serial.requestPort = window.__origReq; navigator.serial.getPorts = window.__origGet;
+          document.querySelector('#rw-dlg').close()""")
+    check("gesture" in err and err2 == "", f"chyba portu viditelná, zrušení tiché ({err!r}, {err2!r})")
     # bez obrazu, jen s naposledy použitým modelem → výběr s předvolbou, nic se nečte
     r0 = ev("window.__fake.reads")
     ev("localStorage.setItem('kreeket.model', currentIdent()); window.__saveInfo = state.info; state.info = null; openRw('read')")
@@ -485,10 +497,9 @@ try:
           and vals == "100 / 50 / 0" and prev == "rgb(255, 128, 0)" and ev("state.rcfgPending"),
           f"barva podsvícení: paleta {nsw} barev, oranžová = {vals}")
     xs = ev("""(()=>{const box=document.querySelector('.rgb-box');
-        const grid=box.closest('.rcfg-grid');
-        const left=[...grid.querySelectorAll('.rcfg-item:not(.rcfg-rgb) .rcfg-vals')].map(e=>e.getBoundingClientRect().left);
-        return [box.getBoundingClientRect().left, Math.min(...left)];})()""")
-    check(abs(xs[0] - xs[1]) < 3, f"paleta zarovnaná s hodnotami levého sloupce ({xs[0]:.0f} vs {xs[1]:.0f})")
+        const lbl=box.parentElement.querySelector(':scope > span');
+        return [box.getBoundingClientRect().left, lbl.getBoundingClientRect().right];})()""")
+    check(0 <= xs[0] - xs[1] <= 20, f"paleta hned za popiskem ({xs[0]:.0f} vs {xs[1]:.0f})")
     shot("05c-rgb.png")
     ev("applySettings(); showPage('mem')")
     check(not ev("document.querySelector('#show-extra').disabled") and nxc > 5 and not ev("document.querySelector('#extra-why').textContent"),

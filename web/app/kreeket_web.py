@@ -602,6 +602,16 @@ def read_radio(ident: str, link, progress) -> str:
     return _info()
 
 
+def image_kind() -> str:
+    """Druh otevřeného obrazu pro zápis: clone / csv / live / none."""
+    radio = STATE["radio"]
+    if radio is None:
+        return "none"
+    if isinstance(radio, chirp_common.CloneModeRadio):
+        return "clone"
+    return "csv" if radio.__class__.__name__ == "CSVRadio" else "live"
+
+
 def write_radio(link, progress) -> str:
     """Nahraje aktuální obraz do rádia přes Web Serial (jako CHIRP Upload)."""
     radio = STATE["radio"]

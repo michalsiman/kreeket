@@ -1161,8 +1161,10 @@ function openRw(mode, opts) {
   if (!serialSupported()) { toast(T("web.serial_need"), true); return null; }
   if (mode === "write" && !state.info) { toast(T("act.need_image"), true); return null; }
   if (!state.models) state.models = JSON.parse(state.kw.models());
-  if (mode === "write" && !currentIdent()) {
-    toast(T(state.info.name.toLowerCase().endsWith(".csv") ? "web.write_csv" : "web.live_unsupported"), true);
+  // zápis rozhoduje otevřený obraz (klonovací rádio), ne seznam modelů
+  const kind = mode === "write" ? state.kw.image_kind() : "clone";
+  if (kind !== "clone") {
+    toast(T(kind === "csv" ? "web.write_csv" : "web.live_unsupported"), true);
     return null;
   }
   rw.mode = mode;
@@ -1189,6 +1191,7 @@ function openRw(mode, opts) {
 }
 async function runRw(forcePick) {
   if (rw.busy) return;
+  $("#rw-err").textContent = "";
   const read = rw.mode === "read";
   let ident = null;
   if (read) {
@@ -1197,7 +1200,11 @@ async function runRw(forcePick) {
     if (state.kw.radio_kind(ident) !== "clone") { $("#rw-err").textContent = T("web.live_unsupported"); return; }
   }
   let port;
-  try { port = await choosePort(forcePick === true); } catch (e) { return; }  // výběr portu zrušen
+  try { port = await choosePort(forcePick === true); } catch (e) {
+    // zrušený výběr portu je v pořádku; jiná chyba se musí ukázat
+    if (!(e && e.name === "NotFoundError")) $("#rw-err").textContent = T("web.port_err", { err: String((e && e.message) || e) });
+    return;
+  }
   rw.busy = true;
   ["#rw-go", "#rw-cancel", "#rw-change", "#rw-port"].forEach((s) => { $(s).disabled = true; });
   rwReset();
@@ -1419,6 +1426,9 @@ function wire() {
   });
   window.addEventListener("focus", checkNewVersion);
   setInterval(checkNewVersion, 15 * 60 * 1000);
+  // žádná chyba nesmí zapadnout („nic se nestalo“) – ukaž ji
+  window.addEventListener("error", (e) => toast(T("web.error", { err: e.message || "?" }), true));
+  window.addEventListener("unhandledrejection", (e) => toast(T("web.error", { err: String((e.reason && e.reason.message) || e.reason) }), true));
   window.addEventListener("beforeunload", (e) => { if (state.dirty) { e.preventDefault(); e.returnValue = ""; } });
 }
 

@@ -76,10 +76,51 @@ def _j(obj) -> str:
 # --- start, jazyky ----------------------------------------------------------
 def init() -> str:
     """Naimportuje ovladače; vrátí počet modelů a seznam jazyků."""
+    from chirp.okui import applog
+    applog.install()                    # log jako desktop (O programu)
     STATE["models"] = backend.list_radio_models()
     return _j({"models": len(STATE["models"]),
                "drivers": len(directory.DRV_TO_RADIO),
                "langs": [[c, n] for c, n in i18n.LANGS.items()]})
+
+
+def log_report(browser_json: str) -> str:
+    """Diagnostika jako desktop (applog.full_report): hlavička + log jádra.
+    Prohlížečová část (verze, Web Serial/Bluetooth, porty, chyby JS) přijde
+    z app.js – nic osobního (žádné názvy souborů, žádné kanály)."""
+    import platform
+    import sys
+    from chirp.okui import APP_NAME, APP_VERSION, applog
+    b = json.loads(browser_json or "{}")
+    lines = [f"Aplikace: {APP_NAME} {APP_VERSION} (web, build {b.get('build', '?')})",
+             f"Python: {sys.version.split()[0]} (Pyodide)",
+             f"Platforma: {platform.platform()}"]
+    for k, v in b.get("info", []):
+        lines.append(f"{k}: {v}")
+    radio = STATE.get("radio")
+    if radio is not None:
+        lines.append(f"Otevřený obraz: {radio.VENDOR} {radio.MODEL} ({image_kind()})")
+    lines.append("Podrobné logování: " + ("ano" if applog._debug_on() else "ne"))
+    js = b.get("js", [])
+    out = "\n".join(lines) + "\n\n" + "=" * 60 + "\n\n" + applog.get_text()
+    if js:
+        out += "\n\n--- prohlížeč ---\n" + "\n".join(js)
+    return out
+
+
+def log_lines() -> int:
+    from chirp.okui import applog
+    return applog.line_count()
+
+
+def log_clear() -> None:
+    from chirp.okui import applog
+    applog.clear()
+
+
+def log_debug(on: bool) -> None:
+    from chirp.okui import applog
+    applog.set_debug(bool(on))
 
 
 def whatsnew() -> str:

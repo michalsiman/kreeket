@@ -259,3 +259,9 @@ label.chk.off { opacity: .55; }
 #model-nav[hidden] { display: none; }
 .grid-list button.can-blank b { color: var(--accent); }
 .grid-list.brands button .faint { margin-left: 4px; }
+
+/* O programu → Log / diagnostika */
+.about h3 { margin: 26px 0 4px; font-size: 14px; }
+.log-btns { gap: 8px; flex-wrap: wrap; align-items: center; }
+#log-view { max-height: 360px; overflow: auto; font-size: 11.5px; background: var(--elev);
+  border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; white-space: pre-wrap; text-align: left; }

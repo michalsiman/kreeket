@@ -81,7 +81,20 @@ function renderThemeBtn() {
 
 // ---------- drobnosti ----------
 let toastTimer = null;
+// chyby a varování prohlížeče pro diagnostiku (O programu → Log)
+const jsLog = [];
+function jsLogAdd(level, args) {
+  const t = new Date().toTimeString().slice(0, 8);
+  const msg = Array.from(args).map((a) => (a && a.stack) ? a.stack : String(a)).join(" ");
+  jsLog.push(`${t} ${level.padEnd(7)} ${msg}`);
+  if (jsLog.length > 500) jsLog.shift();
+}
+for (const lvl of ["error", "warn"]) {
+  const orig = console[lvl].bind(console);
+  console[lvl] = (...a) => { jsLogAdd(lvl.toUpperCase(), a); orig(...a); };
+}
 function toast(msg, isError) {
+  if (isError) jsLogAdd("TOAST", [msg]);
   const el = $("#toast");
   el.textContent = msg;
   el.classList.toggle("error", !!isError);
@@ -97,7 +110,12 @@ function parseMHz(text) {
   return Math.round(v * 1e6);
 }
 function fold(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
-function call(fn, ...args) { return JSON.parse(state.kw[fn](...args)); }
+function call(fn, ...args) {
+  let out;
+  try { out = JSON.parse(state.kw[fn](...args)); } catch (e) { jsLogAdd("ERROR", [`${fn}: ${(e && e.message) || e}`]); throw e; }
+  if (out && out.ok === false && out.error) jsLogAdd("WARNING", [`${fn}: ${out.code || ""} ${out.error}`]);
+  return out;
+}
 
 // ---------- načtení ----------
 function progress(msg, pct) { $("#load-msg").textContent = msg; $("#load-bar").style.width = pct + "%"; }
@@ -1195,6 +1213,49 @@ async function loadBlockFile(file) {
   toast(T("blk.file_ok", { name: res.name }));
 }
 
+// ---------- Log / diagnostika (jako desktop) ----------
+async function logReport() {
+  const info = [
+    ["Prohlížeč", navigator.userAgent],
+    ["Jazyk", `${state.lang} (${(navigator.languages || []).join(", ")})`],
+    ["Web Serial", serialSupported() ? "ano" : "ne"],
+    ["Web Bluetooth", navigator.bluetooth ? "ano" : "ne"],
+  ];
+  if (serialSupported() && navigator.serial.getPorts) {
+    try {
+      const ports = await navigator.serial.getPorts();
+      info.push(["Povolené porty", String(ports.length)]);
+      ports.forEach((p) => {
+        const i = p.getInfo ? p.getInfo() : {};
+        const hex = (n) => (n === undefined ? "?" : n.toString(16).padStart(4, "0"));
+        info.push(["  - port", `${hex(i.usbVendorId)}:${hex(i.usbProductId)}`]);
+      });
+    } catch (e) { info.push(["Povolené porty", "?"]); }
+  }
+  return state.kw.log_report(JSON.stringify({ build: BUILD, info, js: jsLog }));
+}
+async function logCopy() {
+  const txt = await logReport();
+  try {
+    await navigator.clipboard.writeText(txt);
+    toast(T("about.log_copied", { n: txt.split("\n").length }));
+  } catch (e) { toast(T("web.error", { err: String(e) }), true); }
+}
+async function logSave() {
+  const txt = await logReport();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([txt], { type: "text/plain" }));
+  a.download = `kreeket-log-${new Date().toISOString().slice(0, 10)}.txt`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+async function logToggle(show) {
+  const v = $("#log-view");
+  v.hidden = show === undefined ? !v.hidden : !show;
+  $("#log-show").textContent = T(v.hidden ? "about.log_show" : "about.log_hide");
+  if (!v.hidden) v.textContent = await logReport();
+}
+
 // ---------- Nastavení (jako desktop) ----------
 function flagOn(key) { return localStorage.getItem(key) !== "0"; }
 async function renderSettingsPage() {
@@ -1295,6 +1356,8 @@ function openRw(mode, opts) {
     toast(T(kind === "csv" ? "web.write_csv" : "web.live_unsupported"), true);
     return null;
   }
+  // jako desktop: prázdný seznam se nezapisuje
+  if (mode === "write" && !state.info.channels.some((c) => !c.empty)) { toast(T("rw.write_empty"), true); return null; }
   rw.mode = mode;
   const read = mode === "read";
   rw.ident = read ? knownIdent() : currentIdent();
@@ -1359,6 +1422,7 @@ async function runRw(forcePick) {
   }
   if (!res.ok) {
     $("#rw-err").textContent = res.code === "csv" ? T("web.write_csv") : res.code === "live" ? T("web.live_unsupported")
+      : !read && /read-only|jen pro čtení|nepodporovan|unsupported|upload is disabled/i.test(res.error || "") ? T("rw.write_readonly")
       : T(read ? "conn.read_err" : "rw.write_err", { err: res.error || "?" });
     return;
   }
@@ -1396,6 +1460,16 @@ function wire() {
   $("#rw-go").addEventListener("click", () => runRw());
   $("#new-btn").addEventListener("click", () => showPage("models"));
   $("#blk-update").addEventListener("click", updateBlocks);
+  $("#log-copy").addEventListener("click", logCopy);
+  $("#log-save").addEventListener("click", logSave);
+  $("#log-show").addEventListener("click", () => logToggle());
+  $("#log-clear").addEventListener("click", () => { state.kw.log_clear(); jsLog.length = 0; if (!$("#log-view").hidden) logToggle(true); });
+  $("#log-debug").checked = localStorage.getItem("kreeket.debug") === "1";
+  state.kw.log_debug($("#log-debug").checked);
+  $("#log-debug").addEventListener("change", (e) => {
+    localStorage.setItem("kreeket.debug", e.target.checked ? "1" : "0");
+    state.kw.log_debug(e.target.checked);
+  });
   $("#model-back").addEventListener("click", () => { state.modelVendor = null; renderModels(); });
   $("#model-list").addEventListener("click", (e) => {
     const v = e.target.closest("button[data-vendor]");

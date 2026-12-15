@@ -154,6 +154,7 @@ sys.path.insert(0, "/tmp")
     const v = await fetch(vurl("version.json")).then((r) => r.json());
     $("#ver").textContent = v.version || "";
     $("#build-info").textContent = `web build ${v.commit || ""} · ${v.built || ""} · ${init.drivers} drivers`;
+    state.blocksDate = v.built || "";
   } catch (e) { /* lokální vývoj bez version.json */ }
 
   wire();
@@ -1085,17 +1086,69 @@ function renderBlocks() {
   $("#blk-list").innerHTML = res.length ? res.map((b) =>
     `<div class="item${b.id === state.blockSel ? " sel" : ""}" data-id="${esc(b.id)}"><div>${esc(b.name)}</div>`
     + `<div class="meta">${esc(T("blk.cat." + b.category))} · ${b.online ? esc(T("blk.online")) : esc(T("blk.n_channels", { n: b.n }))}`
-    + ` · ${esc(b.countries.join(", "))}${b.local ? " · 📄" : ""}</div></div>`).join("")
+    + ` · ${esc(ctryText(b.countries))}${b.local ? " · 📄" : ""}</div></div>`).join("")
     : `<p class="faint" style="padding:10px">${esc(T("blk.none_found"))}</p>`;
-  $("#blk-status").textContent = T("blk.updated", { n: state.blockMeta ? state.blockMeta.n : 0 });
+  renderBlockStatus();
+}
+// stav knihovny jako desktop: počet bloků, kdy aktualizováno, neplatné bloky
+function renderBlockStatus() {
+  const m = state.blockMeta;
+  if (!m) return;
+  let txt = m.n ? T("blk.status", { n: m.n, date: state.blocksDate || "—" }) : T("blk.status_none");
+  if (m.errors) txt += "  ·  " + T("blk.invalid_some", { n: m.errors });
+  $("#blk-status").textContent = txt;
+}
+const ctryText = (list) => list.map((c) => (c === "all" ? T("blk.all_countries") : c)).join(", ");
+// „Aktualizovat bloky“: stáhne aktuální bloky z GitHubu (API strom + raw
+// soubory – obojí prohlížeči dovoleno; zip z codeload ne)
+async function updateBlocks() {
+  const btn = $("#blk-update");
+  btn.disabled = true;
+  $("#blk-status").textContent = T("blk.updating");
+  try {
+    const repo = "michalsiman/kreeket-blocks";
+    const tree = await fetch(`https://api.github.com/repos/${repo}/git/trees/main?recursive=1`).then((r) => {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    });
+    const paths = tree.tree.filter((t) => t.type === "blob" && /^blocks\/.*\.json$/.test(t.path)
+      && !t.path.split("/").pop().startsWith("_")).map((t) => t.path);
+    const files = {};
+    for (let i = 0; i < paths.length; i += 8) {
+      await Promise.all(paths.slice(i, i + 8).map(async (p) => {
+        const r = await fetch(`https://raw.githubusercontent.com/${repo}/main/${p}`, { cache: "no-store" });
+        if (r.ok) files[p] = await r.text();
+      }));
+    }
+    const res = call("load_block_texts", JSON.stringify(files));
+    if (!res.ok) throw new Error(res.error || "?");
+    state.blockMeta = res;
+    state.blocksDate = new Date().toISOString().slice(0, 16).replace("T", " ");
+    fillBlockFilters();
+    renderBlocks();
+    if (state.blockSel) showBlock(state.blockSel);
+    toast(T("blk.updated", { n: res.n }));
+  } catch (e) {
+    $("#blk-status").textContent = T("blk.update_err", { err: String((e && e.message) || e) });
+  } finally {
+    btn.disabled = false;
+  }
 }
 function showBlock(id) {
   state.blockSel = id;
   $$("#blk-list .item").forEach((el) => el.classList.toggle("sel", el.dataset.id === id));
-  const b = call("block_detail", id, state.lang);
+  let b;
+  try { b = call("block_detail", id, state.lang); } catch (e) {
+    // blok po aktualizaci knihovny už není → jen zavřít detail
+    state.blockSel = null;
+    $("#blk-detail").innerHTML = "";
+    return;
+  }
+  // sloupce jako desktop: Název, RX, TX (nebo „jen RX“), Mód, Tóny, Výkon, Místo, Poznámka
   const rows = b.channels.map((ch) => `<tr><td>${esc(ch.name)}</td><td class="freq">${mhz(ch.rx)}</td>`
-    + `<td class="freq">${ch.tx ? mhz(ch.tx) : ""}</td><td>${esc(ch.mode)}</td><td>${esc(ch.power)}</td>`
-    + `<td>${esc(ch.tone)}</td><td class="note">${esc(ch.note || ch.place)}</td></tr>`).join("");
+    + `<td class="freq">${ch.rx_only ? esc(T("blk.rx_only")) : ch.tx ? mhz(ch.tx) : ""}</td><td>${esc(ch.mode)}</td>`
+    + `<td>${esc(ch.tone)}</td><td>${esc(ch.power)}</td><td>${esc(ch.place)}</td>`
+    + `<td class="note">${esc(ch.note)}</td></tr>`).join("");
   let insert;
   if (b.online) insert = `<div class="insert-row faint">${esc(T("web.online_desktop"))}</div>`;
   else {
@@ -1111,14 +1164,14 @@ function showBlock(id) {
   }
   $("#blk-detail").innerHTML = `<h2>${esc(b.name)}</h2>`
     + (b.description ? `<p>${esc(b.description)}</p>` : "")
-    + `<div class="faint">${esc(T("blk.cat." + b.category))} · ${esc(b.countries.join(", "))}`
+    + `<div class="faint">${esc(T("blk.cat." + b.category))} · ${esc(ctryText(b.countries))}`
     + (b.author ? ` · ${esc(T("blk.author"))}: ${esc(b.author)}` : "")
     + (b.updated ? ` · ${esc(T("blk.updated_on"))}: ${esc(b.updated)}` : "") + `</div>`
     + insert
     + (b.channels.length ? `<div class="table-wrap"><table><thead><tr><th>${esc(T("blk.col.name"))}</th>`
       + `<th class="num">${esc(T("blk.col.rx"))}</th><th class="num">${esc(T("blk.col.tx"))}</th>`
-      + `<th>${esc(T("blk.col.mode"))}</th><th>${esc(T("blk.col.power"))}</th><th>${esc(T("blk.col.tone"))}</th>`
-      + `<th>${esc(T("blk.col.note"))}</th></tr></thead><tbody>${rows}</tbody></table></div>` : "");
+      + `<th>${esc(T("blk.col.mode"))}</th><th>${esc(T("blk.col.tone"))}</th><th>${esc(T("blk.col.power"))}</th>`
+      + `<th>${esc(T("blk.col.place"))}</th><th>${esc(T("blk.col.note"))}</th></tr></thead><tbody>${rows}</tbody></table></div>` : "");
   const btn = $("#blk-insert");
   if (btn) btn.addEventListener("click", async () => {
     const start = parseInt($("#blk-start").value, 10);
@@ -1342,6 +1395,7 @@ function wire() {
   $("#write-btn").addEventListener("click", () => openRw("write"));
   $("#rw-go").addEventListener("click", () => runRw());
   $("#new-btn").addEventListener("click", () => showPage("models"));
+  $("#blk-update").addEventListener("click", updateBlocks);
   $("#model-back").addEventListener("click", () => { state.modelVendor = null; renderModels(); });
   $("#model-list").addEventListener("click", (e) => {
     const v = e.target.closest("button[data-vendor]");

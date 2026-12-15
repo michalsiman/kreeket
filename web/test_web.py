@@ -419,6 +419,23 @@ try:
     ev("$$('#ask-btns button').find(b=>b.dataset.id==='yes').click()")
     time.sleep(0.2)
     check(ev("state.scr.length") == 0 and not ev("document.querySelector('#scr-empty').hidden"), "vymazání celého dočasného seznamu")
+    # knihovna bloků jako desktop: stav, „jen RX“, Místo; Aktualizovat z GitHubu
+    ev("showPage('blocks')")
+    time.sleep(0.3)
+    st = ev("document.querySelector('#blk-status').textContent")
+    ev("showBlock('pmr446')")
+    ths = ev("$$('#blk-detail th').map(t=>t.textContent)")
+    check(st.startswith("Bloků:") and "Místo" in ths and len(ths) == 8, f"knihovna bloků: {st} | {ths}")
+    ev(f"""window.__f = window.fetch; window.fetch = async (u) => {{
+        if (String(u).includes('api.github.com')) return new Response(JSON.stringify({{tree:[
+          {{type:'blob', path:'blocks/cz/test-novy.json'}}, {{type:'blob', path:'blocks/_template.json'}}]}}));
+        if (String(u).includes('raw.githubusercontent.com')) return new Response({json.dumps(BLOCK_JSON.replace('"id": "', '"id": "gh-', 1))});
+        return window.__f(u); }}""")
+    ev("updateBlocks()")
+    ev("window.fetch = window.__f")
+    st2 = ev("document.querySelector('#blk-status').textContent")
+    check(ev("state.blockMeta.n") == 1 and st2.startswith("Bloků: 1"), f"Aktualizovat bloky z GitHubu: {st2}")
+    ev("state.blocksLoaded=false; state.blocksPromise=null; ensureBlocks()")
     # blok ze souboru
     ev(f"loadBlockFile(new File([{json.dumps(BLOCK_JSON)}], 'muj-blok.json'))")
     time.sleep(0.3)

@@ -638,9 +638,39 @@ def load_blocks(data) -> str:
     raw = bytes(data.to_py() if hasattr(data, "to_py") else data)
     files = blocks.files_from_zip(raw)
     STATE["lib"] = blocks._parse_files(files)
+    return _lib_meta()
+
+
+def _lib_meta() -> str:
     lib = STATE["lib"]
     return _j({"n": len(lib.blocks), "countries": lib.countries(),
+               "errors": len(lib.errors),
                "categories": sorted({b.category for b in lib.blocks})})
+
+
+def load_block_texts(files_json: str) -> str:
+    """Aktualizace bloků přímo z GitHubu (soubory stažené prohlížečem):
+    {"blocks/cz/x.json": "<text>"} – stejná pravidla jako zip na desktopu."""
+    files = {}
+    total = 0
+    for path, text in json.loads(files_json).items():
+        parts = path.split("/")
+        if not path.startswith("blocks/") or not path.endswith(".json"):
+            continue
+        if ".." in parts or parts[-1].startswith("_"):
+            continue
+        if len(text) > blocks._MAX_FILE:
+            continue
+        total += len(text)
+        if total > blocks._MAX_TOTAL:
+            return _j({"ok": False, "error": "too large"})
+        files[path] = text
+    if not files:
+        return _j({"ok": False, "error": "no blocks"})
+    STATE["lib"] = blocks._parse_files(files)
+    out = json.loads(_lib_meta())
+    out["ok"] = True
+    return _j(out)
 
 
 def search_blocks(query: str, country: str, category: str, lang: str) -> str:
@@ -676,11 +706,15 @@ def block_detail(block_id: str, lang: str) -> str:
     b = _block(block_id)
     chans = []
     for ch in b.channels:
+        place = ch.location or ""
+        if ch.has_position:              # jako desktop: 📍 souřadnice
+            pos = f"📍 {ch.lat:.4f}, {ch.lon:.4f}"
+            place = f"{place}  {pos}" if place else pos
         chans.append({"name": ch.name, "rx": ch.rx_hz, "tx": ch.tx_hz,
+                      "rx_only": bool(ch.rx_only),
                       "mode": ch.effective_mode, "power": ch.power or "",
                       "tone": blocks.tone_text(ch),
-                      "note": ch.comment_for(lang),
-                      "place": ch.location or ""})
+                      "note": ch.comment_for(lang), "place": place})
     return _j({"id": b.id, "name": b.name_for(lang),
                "description": b.description_for(lang),
                "category": b.category, "countries": b.countries,

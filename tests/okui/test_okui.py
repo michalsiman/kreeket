@@ -931,3 +931,26 @@ def test_rgb_backlight_colour():
     blue.click()
     vals = [rgbcolor._int_value(x).get_value() for x in trips[0]]
     assert vals == [0, 0, 100]
+
+
+def test_cable_upload_after_ble_read_uses_obfuscation(monkeypatch):
+    """Obraz načtený přes BLE (plaintext rámce) se kabelem zapisuje zase
+    s obfuskací – jinak by rádio rámcům nerozumělo."""
+    from chirp.okui import comm
+
+    class FakePipe:
+        def close(self):
+            pass
+
+    class Radio:
+        _obfuscate = True
+        pipe = None
+
+        def sync_out(self):
+            self.seen = self._obfuscate
+
+    r = Radio()
+    r._obfuscate = False                    # jako po comm.read_memories_ble
+    monkeypatch.setattr(comm, "_open_pipe", lambda *a, **k: FakePipe())
+    comm.upload_radio(r, "/dev/null")
+    assert r.seen is True

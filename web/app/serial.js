@@ -96,6 +96,115 @@ class SerialLink {
   }
 }
 
+// ---------- Bluetooth LE (Web Bluetooth) – POKUSNĚ ----------
+// Stejná „roura“ jako SerialLink (buffer, read s timeoutem), jen data jdou
+// zápisem do charakteristiky a notifikacemi zpět – jako desktop (ble.py).
+// Služby se musí vyjmenovat předem (prohlížeč jiné nepustí).
+const BLE_NUS = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+const BLE_SERVICES = [
+  BLE_NUS,
+  "0000ff12-0000-1000-8000-00805f9b34fb",       // UV-K10 Pro (fff2 zápis / fff3 notify)
+  "0000fff0-0000-1000-8000-00805f9b34fb",
+  "0000ffe0-0000-1000-8000-00805f9b34fb",
+  "5833ff01-9b8b-5191-6142-22a4536ef123",
+];
+
+class BleLink extends SerialLink {
+  constructor(device) {
+    super(null);
+    this.device = device;
+    this.pairs = [];
+    this.pairIdx = 0;
+    this.rx = null;
+    this.tx = null;
+    this._onNotify = (e) => {
+      const v = e.target.value;
+      this._push(new Uint8Array(v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength)));
+    };
+  }
+
+  async open() {
+    if (this.opened) return;
+    const server = this.device.gatt.connected ? this.device.gatt : await this.device.gatt.connect();
+    if (!this.pairs.length) this.pairs = await bleCollectPairs(server);
+    if (!this.pairs.length) throw new Error("BLE: no write+notify characteristic pair (serial link) found");
+    this.opened = true;
+    await this.usePair(Math.min(this.pairIdx, this.pairs.length - 1));
+  }
+
+  pairCount() { return this.pairs.length; }
+
+  async usePair(i) {
+    if (this.tx) {
+      this.tx.removeEventListener("characteristicvaluechanged", this._onNotify);
+      try { await this.tx.stopNotifications(); } catch (e) { /* nic */ }
+    }
+    const p = this.pairs[i];
+    this.pairIdx = i;
+    this.rx = p.rx;
+    this.tx = p.tx;
+    // jako desktop: „Write Command“ (bez odpovědi), když ho charakteristika umí
+    this.noResp = !!p.rx.properties.writeWithoutResponse;
+    this.resetInput();
+    this.tx.addEventListener("characteristicvaluechanged", this._onNotify);
+    await this.tx.startNotifications();
+    console.info(`BLE: linka ${p.service} RX=${p.rx.uuid} TX=${p.tx.uuid} bez odpovědi=${this.noResp}`);
+  }
+
+  async write(data) {
+    if (!this.opened) throw new Error("BLE closed");
+    const size = 244;                    // celý rámec najednou (jako desktop)
+    for (let i = 0; i < data.length; i += size) {
+      const part = data.slice(i, i + size);
+      if (this.noResp) await this.rx.writeValueWithoutResponse(part);
+      else await this.rx.writeValueWithResponse(part);
+    }
+  }
+
+  async setSignals() { /* BLE nemá RTS/DTR */ }
+
+  async setBaud() { /* BLE nemá rychlost linky */ }
+
+  async close() {
+    if (!this.opened) return;
+    this.opened = false;
+    if (this.waiter) this.waiter.done();
+    if (this.tx) {
+      this.tx.removeEventListener("characteristicvaluechanged", this._onNotify);
+      try { await this.tx.stopNotifications(); } catch (e) { /* nic */ }
+    }
+    try { this.device.gatt.disconnect(); } catch (e) { /* nic */ }
+  }
+}
+
+// kandidátské linky (zápis + notifikace) seřazené jako ble._collect_pairs:
+// Nordic UART → služba s read+write+notify → ostatní
+async function bleCollectPairs(server) {
+  const found = [];
+  for (const s of await server.getPrimaryServices()) {
+    let chars;
+    try { chars = await s.getCharacteristics(); } catch (e) { continue; }
+    let w = null, n = null, hasRead = false;
+    for (const ch of chars) {
+      const pr = ch.properties;
+      if (!w && (pr.write || pr.writeWithoutResponse)) w = ch;
+      if (!n && pr.notify) n = ch;
+      if (pr.read) hasRead = true;
+    }
+    if (w && n) found.push({ prio: s.uuid === BLE_NUS ? 0 : hasRead ? 1 : 2, rx: w, tx: n, service: s.uuid });
+  }
+  found.sort((a, b) => a.prio - b.prio);
+  return found;
+}
+
+function bleSupported() {
+  return !!(navigator.bluetooth && typeof WebAssembly.Suspending === "function");
+}
+
+async function bleRequestDevice() {
+  return navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BLE_SERVICES });
+}
+
 // Web Serial (Chrome/Edge na počítači) + JSPI (synchronní čekání v Pythonu)
 function serialSupported() {
   return !!(navigator.serial && typeof WebAssembly.Suspending === "function");

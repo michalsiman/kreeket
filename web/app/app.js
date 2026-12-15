@@ -31,6 +31,8 @@ function T(key, params) {
 function applyTexts() {
   document.documentElement.lang = state.lang;
   $$("[data-t]").forEach((el) => { el.textContent = T(el.dataset.t); });
+  // na mobilu jsou tlačítka lišty jen ikony → popisek jako nápověda
+  $$(".actions > button").forEach((b) => { const l = b.querySelector("span[data-t]"); if (l) b.title = l.textContent; });
   $$("[data-t-ph]").forEach((el) => { el.placeholder = T(el.dataset.tPh); });
   $$("[data-t-title]").forEach((el) => { el.title = T(el.dataset.tTitle); });
 }
@@ -133,8 +135,14 @@ async function checkNewVersion() {
 }
 async function boot() {
   applyTheme(localStorage.getItem("kreeket.theme") || "auto");
-  const navLang = (navigator.language || "en").slice(0, 2);
-  state.lang = WEB_STRINGS["web.loading"][navLang] ? navLang : "en";
+  // jazyk načítací obrazovky: volba z Nastavení, jinak jazyk prohlížeče
+  // (Američan uvidí angličtinu), jinak angličtina
+  const has = (c) => !!WEB_STRINGS["web.loading"][c];
+  const pref = localStorage.getItem("kreeket.lang");
+  const nav = (navigator.languages || [navigator.language || "en"])
+    .map((l) => String(l).toLowerCase().replace(/^(no|nn)\b.*/, "nb").slice(0, 2)).find(has);
+  state.lang = pref && pref !== "auto" && has(pref) ? pref : nav || "en";
+  document.documentElement.lang = state.lang;
   progress(T("web.loading"), 10);
   const py = await loadPyodide({ indexURL: new URL("pyodide/", location.href).href });
   state.py = py;
@@ -1345,9 +1353,34 @@ async function choosePort(forcePick) {
   localStorage.setItem("kreeket.port", JSON.stringify({ v: i.usbVendorId, p: i.usbProductId }));
   return port;
 }
+// kabel nebo Bluetooth: BLE se nabízí jen modelům, které ho umí (HAS_BLE)
+function rwIdent() {
+  return rw.mode === "read" && !$("#rw-model-box").hidden ? $("#rw-model").value : rw.ident;
+}
+function rwVia() {
+  const r = document.querySelector('input[name="rw-via"]:checked');
+  return r ? r.value : "cable";
+}
+function syncVia() {
+  const id = rwIdent();
+  const ble = bleSupported() && !!id && state.kw.ble_capable(id);
+  const cable = serialSupported();
+  $("#rw-via").hidden = !(ble && cable);
+  const cb = document.querySelector('input[name="rw-via"][value="cable"]');
+  const bb = document.querySelector('input[name="rw-via"][value="ble"]');
+  cb.disabled = !cable;
+  bb.disabled = !ble;
+  if (!cable && ble) bb.checked = true;
+  if (!ble) cb.checked = true;
+  if (rw.ble && ble && cable && localStorage.getItem("kreeket.via") === "ble") bb.checked = true;
+  rw.ble = true;
+  const via = rwVia();
+  $("#rw-hint").textContent = T(via === "ble" ? "web.ble_hint" : "web.pick_port");
+  $("#rw-port").textContent = T(via === "ble" ? "web.other_ble" : "web.other_port");
+}
 function openRw(mode, opts) {
   opts = opts || {};
-  if (!serialSupported()) { toast(T("web.serial_need"), true); return null; }
+  if (!serialSupported() && !bleSupported()) { toast(T("web.serial_need"), true); return null; }
   if (mode === "write" && !state.info) { toast(T("act.need_image"), true); return null; }
   if (!state.models) state.models = JSON.parse(state.kw.models());
   // zápis rozhoduje otevřený obraz (klonovací rádio), ne seznam modelů
@@ -1374,6 +1407,8 @@ function openRw(mode, opts) {
   $("#rw-go").textContent = T(read ? "conn.read" : "rw.write_yes");
   $("#rw-go").className = read ? "primary" : "danger";
   rwReset();
+  rw.ble = true;
+  syncVia();
   $("#rw-dlg").showModal();
   // nic se nespouští samo: výběr portu prohlížeče až po kliknutí na „Načíst“
   // v dialogu (to je i gesto, které prohlížeč pro výběr portu chce)
@@ -1390,9 +1425,18 @@ async function runRw(forcePick) {
     if (!ident) { $("#rw-err").textContent = T("conn.need_model"); return; }
     if (state.kw.radio_kind(ident) !== "clone") { $("#rw-err").textContent = T("web.live_unsupported"); return; }
   }
+  const viaBle = rwVia() === "ble";
+  const id = read ? ident : rw.ident;
+  if (viaBle && !(id && state.kw.ble_capable(id))) { $("#rw-err").textContent = T("web.ble_model"); return; }
+  if (!viaBle && !serialSupported()) { $("#rw-err").textContent = T("web.ble_model"); return; }
+  localStorage.setItem("kreeket.via", viaBle ? "ble" : "cable");
   let port;
-  try { port = await choosePort(forcePick === true); } catch (e) {
-    // zrušený výběr portu je v pořádku; jiná chyba se musí ukázat
+  try {
+    if (viaBle) {
+      if (!state.bleDevice || forcePick === true) { state.bleDevice = await bleRequestDevice(); state.blePair = 0; }
+    } else port = await choosePort(forcePick === true);
+  } catch (e) {
+    // zrušený výběr portu / zařízení je v pořádku; jiná chyba se musí ukázat
     if (!(e && e.name === "NotFoundError")) $("#rw-err").textContent = T("web.port_err", { err: String((e && e.message) || e) });
     return;
   }
@@ -1406,13 +1450,15 @@ async function runRw(forcePick) {
     $("#rw-status").textContent = T(read ? "conn.read_progress" : "rw.write_progress", { cur, max });
   };
   progress(0, 0);
-  const link = new SerialLink(port);
+  let link;
+  if (viaBle) { link = new BleLink(state.bleDevice); link.pairIdx = state.blePair || 0; } else link = new SerialLink(port);
   let res;
   try {
     const out = read
-      ? await state.kw.read_radio.callPromising(ident, link, progress)
-      : await state.kw.write_radio.callPromising(link, progress);
+      ? await state.kw.read_radio.callPromising(ident, link, progress, viaBle)
+      : await state.kw.write_radio.callPromising(link, progress, viaBle);
     res = JSON.parse(out);
+    if (viaBle && read && res.ok) state.blePair = res.ble_pair || 0;
   } catch (e) {
     res = { ok: false, error: String(e) };
   } finally {
@@ -1422,6 +1468,7 @@ async function runRw(forcePick) {
   }
   if (!res.ok) {
     $("#rw-err").textContent = res.code === "csv" ? T("web.write_csv") : res.code === "live" ? T("web.live_unsupported")
+      : res.code === "no_ble" ? T("web.ble_model")
       : !read && /read-only|jen pro čtení|nepodporovan|unsupported|upload is disabled/i.test(res.error || "") ? T("rw.write_readonly")
       : T(read ? "conn.read_err" : "rw.write_err", { err: res.error || "?" });
     return;
@@ -1458,6 +1505,8 @@ function wire() {
   $("#empty-read").addEventListener("click", () => openRw("read"));
   $("#write-btn").addEventListener("click", () => openRw("write"));
   $("#rw-go").addEventListener("click", () => runRw());
+  $$('input[name="rw-via"]').forEach((r) => r.addEventListener("change", syncVia));
+  $("#rw-model").addEventListener("change", syncVia);
   $("#new-btn").addEventListener("click", () => showPage("models"));
   $("#blk-update").addEventListener("click", updateBlocks);
   $("#log-copy").addEventListener("click", logCopy);

@@ -535,6 +535,9 @@ def upload_radio(radio, device: str, baud=None,
     """
     pipe = _open_pipe(type(radio), device, baud)
     radio.pipe = pipe
+    if "_obfuscate" in vars(radio):
+        # obraz načtený přes BLE má plaintext rámce; kabel chce původní (XOR)
+        del radio._obfuscate
     if progress:
         radio.status_fn = progress
     try:

@@ -287,7 +287,11 @@
     <select id="rw-model" size="8"></select>
   </div>
   <p id="rw-text"></p>
-  <p class="faint" data-t="web.pick_port"></p>
+  <div id="rw-via" class="row" hidden>
+    <label class="chk"><input type="radio" name="rw-via" value="cable" checked> <span data-t="web.via_cable"></span></label>
+    <label class="chk"><input type="radio" name="rw-via" value="ble"> <span data-t="web.via_ble"></span></label>
+  </div>
+  <p class="faint" id="rw-hint"></p>
   <div class="bar wide" hidden id="rw-bar-box"><div id="rw-bar"></div></div>
   <div id="rw-status" class="faint"></div>
   <div id="rw-err" class="err"></div>

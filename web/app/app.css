@@ -150,13 +150,43 @@ dialog h3 { margin: 0 0 12px; }
 #toast.error { border-color: var(--err); color: var(--err); }
 
 @media (max-width: 760px) {
-  #app { flex-direction: column; height: auto; min-height: 100vh; }
-  #side { width: auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 6px; }
-  #side nav { flex-direction: row; flex-wrap: wrap; }
-  .side-foot { flex-direction: row; align-items: center; }
+  /* mobil: obsah nahoře, menu jako spodní lišta s ikonami (jako aplikace) */
+  #app { flex-direction: column; height: 100vh; height: 100dvh; }
+  main { order: 1; flex: 1; min-height: 0; }
+  #side {
+    order: 2; width: auto; flex-direction: row; padding: 0; border-right: none;
+    border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom);
+  }
+  #side .brand-row, #side .grow, #side .side-foot { display: none; }
+  #side nav { flex-direction: row; flex: 1; gap: 0; }
+  button.nav {
+    flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; padding: 7px 2px 6px;
+    border-left: none; border-top: 3px solid transparent; border-radius: 0; font-size: 10.5px;
+    position: relative; text-align: center; line-height: 1.15;
+  }
+  button.nav > span:nth-child(2) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  button.nav .ico { width: auto; font-size: 17px; }
+  button.nav.active { border-top-color: var(--accent); }
+  button.nav .nav-n { position: absolute; top: 3px; right: 50%; margin-right: -26px; font-size: 10px; }
+  /* horní lišta: název + tlačítka jen ikonami (popisek v title) */
+  #top { padding: 8px 10px; gap: 8px; }
+  #top h1 { font-size: 14.5px; }
+  .actions { gap: 4px; flex: none; }
+  .actions > button { padding: 6px 9px; min-width: 36px; }
+  .actions > button > span:not(:first-child) { display: none; }
+  .page { padding: 10px; }
+  .toolbar { gap: 6px; }
+  .toolbar > button { padding: 4px 9px; font-size: 13px; }
+  .toolbar input[type=search] { flex: 1 1 160px; min-width: 0; }
   .split { flex-direction: column; }
   .col-list { width: auto; max-height: 45vh; }
   .form { grid-template-columns: 1fr; }
+  dialog { width: calc(100vw - 16px); max-width: none; max-height: 90dvh; overflow: auto; padding: 14px; }
+  .dlg-btns { flex-wrap: wrap; }
+  .set-row select { min-width: 0; flex: 1; }
+  .grid-list { grid-template-columns: 1fr 1fr !important; }
+  td.note { max-width: 180px; }
+  .rcfg-rgb { flex-wrap: wrap; }
 }
 .col-detail td.note { white-space: normal; min-width: 220px; }
 #theme-btn { text-align: left; }

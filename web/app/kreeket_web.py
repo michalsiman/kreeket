@@ -14,6 +14,7 @@ from __future__ import annotations
 import builtins
 import dataclasses
 import json
+import logging
 import os
 import sys
 import types
@@ -622,17 +623,46 @@ def radio_kind(ident: str) -> str:
     return "clone" if issubclass(cls, chirp_common.CloneModeRadio) else "live"
 
 
-def read_radio(ident: str, link, progress) -> str:
-    """Stáhne obraz z rádia přes Web Serial. Volat přes callPromising."""
+def ble_capable(ident: str) -> bool:
+    """Umí model Bluetooth LE (HAS_BLE jako na desktopu)?"""
+    from chirp.okui import comm
+    return comm.ble_capable(ident)
+
+
+def read_radio(ident: str, link, progress, ble=False) -> str:
+    """Stáhne obraz z rádia přes Web Serial nebo (pokusně) Web Bluetooth.
+    Volat přes callPromising. Přes BLE se jako na desktopu zkouší kandidátské
+    linky postupně na jednom spojení; rámce jdou v plaintextu (_obfuscate)."""
     from chirp.okui import comm
     cls = comm._get_radio(ident)
     if not issubclass(cls, chirp_common.CloneModeRadio):
         return _j({"ok": False, "code": "live"})
     pipe = WebSerialPipe(link, cls)
+    radio = None
+    pair = 0
     try:
-        radio = cls(pipe)
-        radio.status_fn = _status_cb(progress)
-        radio.sync_in()
+        tries = int(link.pairCount()) if ble else 1
+        last = None
+        for i in range(max(tries, 1)):
+            if ble and i > 0:
+                pipe._run(link.usePair(i))
+            radio = cls(pipe)
+            if ble:
+                radio._obfuscate = False
+            radio.status_fn = _status_cb(progress)
+            try:
+                radio.sync_in()
+            except Exception as exc:
+                last = exc
+                radio = None
+                if ble:
+                    logging.getLogger("kreeket.web").info("BLE linka %d nefunguje: %s", i, exc)
+                    continue
+                raise
+            pair = i
+            break
+        if radio is None:
+            raise last or RuntimeError("BLE: no link answered")
     except Exception as exc:
         return _j({"ok": False, "error": str(exc) or type(exc).__name__})
     finally:
@@ -640,7 +670,9 @@ def read_radio(ident: str, link, progress) -> str:
     STATE["radio"] = radio
     name = "%s_%s.img" % (radio.VENDOR, radio.MODEL)
     STATE["name"] = name.replace(" ", "_").replace("/", "-")
-    return _info()
+    out = json.loads(_info())
+    out["ble_pair"] = pair
+    return _j(out)
 
 
 def image_kind() -> str:
@@ -653,17 +685,23 @@ def image_kind() -> str:
     return "csv" if radio.__class__.__name__ == "CSVRadio" else "live"
 
 
-def write_radio(link, progress) -> str:
-    """Nahraje aktuální obraz do rádia přes Web Serial (jako CHIRP Upload)."""
+def write_radio(link, progress, ble=False) -> str:
+    """Nahraje aktuální obraz do rádia přes Web Serial nebo (pokusně) BLE."""
     radio = STATE["radio"]
     if radio is None:
         return _j({"ok": False, "error": "no image"})
     if not isinstance(radio, chirp_common.CloneModeRadio):
         csv = radio.__class__.__name__ == "CSVRadio"
         return _j({"ok": False, "code": "csv" if csv else "live"})
+    if ble and not getattr(type(radio), "HAS_BLE", False):
+        return _j({"ok": False, "code": "no_ble"})
     pipe = WebSerialPipe(link, type(radio))
     try:
         radio.pipe = pipe
+        if ble:
+            radio._obfuscate = False         # BLE = plaintext rámce
+        elif "_obfuscate" in vars(radio):
+            del radio._obfuscate             # kabel = původní (XOR) rámce
         radio.status_fn = _status_cb(progress)
         radio.sync_out()
     except Exception as exc:

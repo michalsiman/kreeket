@@ -589,6 +589,78 @@ try:
     shot("08-about-ru.png")
     ev("document.documentElement.dataset.theme='light'; setLang('en'); showPage('blocks'); showBlock('pmr446')")
     shot("09-light-blocks.png")
+    # Bluetooth (pokusně): volba v dialogu jen u modelu s BLE; BleLink nad
+    # podvrženým GATT – pořadí linek jako desktop, zápis/notifikace, zkoušení linek
+    ev("""window.__fakeBle = (() => {
+      const mk = (uuid, props, echo) => { const ch = {uuid, properties: props, _l: [],
+        addEventListener(t, f) { this._l.push(f); }, removeEventListener(t, f) { this._l = this._l.filter(x => x !== f); },
+        async startNotifications() {}, async stopNotifications() {} };
+        return ch; };
+      const notifyA = mk('0000fff3-0000-1000-8000-00805f9b34fb', {notify: true});
+      const writeA = mk('0000fff2-0000-1000-8000-00805f9b34fb', {write: true, read: true});
+      const notifyB = mk('b-notify', {notify: true});
+      const writeB = mk('b-write', {writeWithoutResponse: true});
+      const writes = [];
+      const echo = (w, n) => async (data) => { writes.push([w.uuid, data.length]);
+        const buf = new Uint8Array(data).buffer; n._l.forEach(f => f({target: {value: new DataView(buf)}})); };
+      writeA.writeValueWithResponse = echo(writeA, notifyA);
+      writeB.writeValueWithoutResponse = echo(writeB, notifyB);
+      const svc = (uuid, chars) => ({uuid, async getCharacteristics() { return chars; }});
+      const server = {connected: true, async getPrimaryServices() { return [
+        svc('0000abcd-0000-1000-8000-00805f9b34fb', [writeB, notifyB]),
+        svc('0000ff12-0000-1000-8000-00805f9b34fb', [writeA, notifyA, mk('x', {read: true})])]; }};
+      return {writes, device: {name: 'K10 test', gatt: {connected: true, connect: async () => server, disconnect() {}, ...server}}};
+    })()""")
+    ble = ev("""(async () => {
+      const link = new BleLink(__fakeBle.device);
+      await link.open();
+      const order = link.pairs.map(p => p.service.slice(4, 8));
+      await link.write(new Uint8Array([1, 2, 3]));
+      const got = Array.from(await link.read(3, 200));
+      await link.usePair(1);
+      await link.write(new Uint8Array(300));
+      const got2 = (await link.read(300, 200)).length;
+      await link.close();
+      return [order, got, got2, __fakeBle.writes];
+    })()""")
+    check(ble[0] == ["ff12", "abcd"] and ble[1] == [1, 2, 3] and ble[2] == 300
+          and ble[3] == [["0000fff2-0000-1000-8000-00805f9b34fb", 3], ["b-write", 244], ["b-write", 56]],
+          f"BLE linka: pořadí služeb, zápis po 244 B, notifikace {ble[0]} {ble[3]}")
+    tried = ev("""(async () => {
+      const link = new BleLink(__fakeBle.device);
+      const out = JSON.parse(await state.kw.read_radio.callPromising('Quansheng_UV-K10_Pro_F4WAT', link, () => {}, true));
+      return [out.ok, link.pairIdx, (out.error || '').slice(0, 60)];
+    })()""")
+    check(tried[0] is False and tried[1] == 1, f"BLE čtení zkouší všechny linky jako desktop {tried}")
+    ev("Object.defineProperty(navigator, 'bluetooth', {value: {}, configurable: true}); localStorage.setItem('kreeket.model', 'Quansheng_UV-K10_Pro_F4WAT'); state.dirty=false; openRw('read')")
+    time.sleep(0.3)
+    via = ev("[!document.querySelector('#rw-via').hidden, document.querySelector('#rw-hint').textContent.slice(0, 20)]")
+    ev("document.querySelector('input[name=rw-via][value=ble]').click()")
+    hint = ev("document.querySelector('#rw-hint').textContent")
+    shot("15-rw-ble.png")
+    ev("document.querySelector('#rw-dlg').close(); localStorage.removeItem('kreeket.via')")
+    check(via[0] and "Bluetooth" in hint, f"dialog čtení: volba kabel / Bluetooth u UV-K10 Pro ({hint[:40]}…)")
+    # mobil (úzký displej): menu dole, nic nepřetéká do šířky
+    send("Emulation.setDeviceMetricsOverride", width=390, height=844, deviceScaleFactor=2, mobile=True)
+    ev("document.documentElement.dataset.theme='light'; setLang('cs'); showPage('mem')")
+    time.sleep(0.4)
+    geo = ev("""(()=>{const n=document.querySelector('#side').getBoundingClientRect();
+        const t=document.querySelector('#top');
+        return [Math.round(n.top), Math.round(n.height), document.documentElement.scrollWidth,
+                t.scrollWidth, $$('#side button.nav').filter(b=>b.offsetWidth>0).length,
+                document.querySelector('#new-btn').title];})()""")
+    check(geo[0] > 760 and geo[1] < 80 and geo[2] <= 390 and geo[3] <= 390 and geo[4] == 5 and geo[5],
+          f"mobil: menu dole, nic nepřetéká {geo}")
+    shot("20-mobile-mem.png")
+    ev("showPage('scr')"); shot("21-mobile-scr.png")
+    ev("showPage('settings')"); shot("22-mobile-settings.png")
+    ev("showPage('mem'); openEditor(1)")
+    time.sleep(0.3)
+    dw = ev("document.querySelector('#edit-dlg').getBoundingClientRect().width")
+    check(dw <= 390, f"mobil: dialog úpravy se vejde ({dw:.0f} px)")
+    shot("23-mobile-edit.png")
+    ev("document.querySelector('#edit-dlg').close()")
+    send("Emulation.setDeviceMetricsOverride", width=1320, height=840, deviceScaleFactor=1, mobile=False)
     errs = [l for l in logs if l.startswith(("[error]", "[exception]"))]
     check(not errs, "žádné chyby v konzoli")
 finally:

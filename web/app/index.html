@@ -9,6 +9,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <link rel="icon" href="icon.png">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="themes.css">
 </head>
 <body>
 <div id="loader">
@@ -27,6 +28,7 @@
     </div>
     <nav>
       <button data-page="mem" class="nav"><span class="ico">▤</span><span data-t="nav.channels"></span></button>
+      <button data-page="scr" class="nav"><span class="ico">☰</span><span data-t="nav.temp"></span><span id="scr-nav-n" class="nav-n"></span></button>
       <button data-page="radio" class="nav"><span class="ico">⚙</span><span data-t="nav.radio_cfg"></span></button>
       <button data-page="blocks" class="nav"><span class="ico">▦</span><span data-t="blk.title"></span></button>
       <button data-page="models" class="nav"><span class="ico">＋</span><span data-t="web.new_nav"></span></button>
@@ -36,7 +38,7 @@
     <div class="side-foot">
       <span class="badge" data-t="web.experimental"></span>
       <label class="lang"><span data-t="app.language"></span><select id="lang"></select></label>
-      <button id="theme-btn" data-t-title="app.toggle_theme"></button>
+      <label class="lang"><span data-t="settings.theme"></span><select id="theme-sel"></select></label>
     </div>
   </aside>
 
@@ -48,7 +50,9 @@
         <button id="write-btn" class="rw-write" disabled><span>↑</span> <span data-t="rw.write"></span></button>
         <button id="open-btn"><span>📂</span> <span data-t="app.open_image"></span></button>
         <button id="save-btn" class="primary" disabled><span>⬇</span> <span data-t="app.save_image"></span></button>
-        <input id="file-in" type="file" accept=".img" hidden>
+        <input id="file-in" type="file" accept=".img,.csv" hidden>
+        <input id="scr-file" type="file" accept=".img,.csv,.txt" hidden>
+        <input id="blk-file" type="file" accept=".json,application/json" hidden>
       </div>
     </header>
 
@@ -69,9 +73,9 @@
           <input id="mem-filter" type="search" data-t-ph="ch.filter_hint">
           <label class="chk"><input id="hide-empty" type="checkbox"> <span data-t="ch.hide_empty"></span></label>
           <label class="chk" id="l-show-extra" hidden><input id="show-extra" type="checkbox"> <span data-t="ch.show_extra"></span></label>
-          <span id="sel-info" class="faint"></span>
+          <span id="sel-info" class="faint sel-info"></span>
         </div>
-        <div class="table-wrap">
+        <div class="table-wrap" id="mem-wrap">
           <table id="mem-table">
             <thead><tr>
               <th class="num" data-t="ch.col.num"></th><th data-t="ch.col.name"></th>
@@ -83,6 +87,44 @@
             <tbody></tbody>
           </table>
         </div>
+      </div>
+    </section>
+
+    <!-- Dočasný seznam -->
+    <section id="page-scr" class="page" hidden>
+      <p class="faint" data-t="temp.intro"></p>
+      <div class="toolbar">
+        <button id="scr-lib"><span>▦</span> <span data-t="blk.title"></span></button>
+        <button id="scr-import"><span>📂</span> <span data-t="temp.import"></span></button>
+        <input id="scr-filter" type="search" data-t-ph="temp.filter_hint">
+        <span id="scr-count" class="faint"></span>
+      </div>
+      <div class="toolbar" id="scr-insert-row">
+        <span id="scr-insert-lbl"></span>
+        <select id="scr-pos"></select>
+        <button id="scr-insert" class="primary" data-t="temp.insert_btn"></button>
+      </div>
+      <p id="scr-need-main" class="warn" data-t="temp.need_main"></p>
+      <div class="toolbar">
+        <button id="scr-edit" data-t="ed.edit"></button>
+        <button id="scr-up">↑ <span data-t="ed.move_up"></span></button>
+        <button id="scr-down">↓ <span data-t="ed.move_down"></span></button>
+        <button id="scr-del" data-t="ed.delete"></button>
+        <button id="scr-clear" class="danger" data-t="temp.clear"></button>
+        <span id="scr-sel-info" class="faint sel-info"></span>
+      </div>
+      <div class="table-wrap" id="scr-wrap">
+        <table id="scr-table">
+          <thead><tr>
+            <th class="num" data-t="ch.col.num"></th><th data-t="ch.col.name"></th>
+            <th class="num" data-t="ch.col.rx"></th><th data-t="ch.col.duptx"></th>
+            <th class="num" data-t="ch.col.offset"></th><th data-t="ch.col.mode"></th>
+            <th data-t="ch.col.tone"></th><th data-t="blk.col.power"></th>
+            <th data-t="ch.col.note"></th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+        <p id="scr-empty" class="faint empty-note" data-t="temp.empty"></p>
       </div>
     </section>
 
@@ -108,6 +150,10 @@
           </div>
           <div id="blk-list" class="list"></div>
           <div id="blk-status" class="faint"></div>
+          <div class="row">
+            <button id="blk-file-btn" data-t="blk.from_file"></button>
+            <a class="btn-link" href="https://github.com/michalsiman/kreeket-blocks#how-to-add-a-block" target="_blank" rel="noopener" data-t="blk.howto"></a>
+          </div>
         </div>
         <div class="col-detail" id="blk-detail"><p class="faint" data-t="blk.pick"></p></div>
       </div>
@@ -116,6 +162,7 @@
     <!-- Nový obraz podle modelu -->
     <section id="page-models" class="page" hidden>
       <p data-t="web.pick_model"></p>
+      <p><button id="new-csv"><span>＋</span> <span data-t="web.new_csv"></span></button></p>
       <input id="model-search" type="search" data-t-ph="radios.search_hint">
       <div id="model-count" class="faint"></div>
       <div id="model-list" class="grid-list"></div>
@@ -132,6 +179,7 @@
           <a href="https://ok1sim.cz" target="_blank" rel="noopener">ok1sim.cz</a><br>
           <span data-t="about.coauthor"></span>: Claude (AI,
           <a href="https://www.anthropic.com" target="_blank" rel="noopener">Anthropic</a>)</p>
+        <div id="whatsnew"></div>
         <p data-t="web.privacy"></p>
         <p data-t="web.cable_info"></p>
         <p><a href="https://github.com/michalsiman/kreeket/releases" target="_blank" rel="noopener" data-t="web.desktop"></a></p>
@@ -172,6 +220,12 @@
       <button type="submit" id="f-save" class="primary" data-t="edit.save"></button>
     </div>
   </form>
+</dialog>
+
+<dialog id="ask-dlg">
+  <h3 id="ask-title"></h3>
+  <p id="ask-text" class="pre"></p>
+  <div class="dlg-btns" id="ask-btns"></div>
 </dialog>
 
 <dialog id="rw-dlg">

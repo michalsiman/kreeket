@@ -12,6 +12,7 @@ nikam neposílají – obraz rádia žije jen v paměti prohlížeče.
 from __future__ import annotations
 
 import builtins
+import dataclasses
 import json
 import os
 import sys
@@ -63,6 +64,7 @@ WORK = "/tmp/kreeket"
 os.makedirs(WORK, exist_ok=True)
 
 STATE: dict = {"radio": None, "name": "", "lib": None, "models": None,
+               "scratch": [], "local_blocks": [],
                "rs_tree": None, "rs_radio": None, "rs_vals": []}
 
 
@@ -77,6 +79,13 @@ def init() -> str:
     return _j({"models": len(STATE["models"]),
                "drivers": len(directory.DRV_TO_RADIO),
                "langs": [[c, n] for c, n in i18n.LANGS.items()]})
+
+
+def whatsnew() -> str:
+    """Novinky aktuální verze (changelog desktopu; body jsou česky)."""
+    from chirp.okui import changelog
+    ver, bullets = changelog.current_entry()
+    return _j({"version": ver, "bullets": list(bullets)})
 
 
 def strings(lang: str) -> str:
@@ -180,6 +189,13 @@ def new_image(ident: str) -> str:
     STATE["radio"] = radio
     STATE["name"] = "%s_%s.img" % (radio.VENDOR, radio.MODEL)
     STATE["name"] = STATE["name"].replace(" ", "_").replace("/", "-")
+    return _info()
+
+
+def new_list() -> str:
+    """Nový univerzální seznam (generic CSV) – jako „Nový" bez modelu."""
+    STATE["radio"] = backend.new_csv()
+    STATE["name"] = "Untitled.csv"
     return _info()
 
 
@@ -567,7 +583,8 @@ def write_radio(link, progress) -> str:
     if radio is None:
         return _j({"ok": False, "error": "no image"})
     if not isinstance(radio, chirp_common.CloneModeRadio):
-        return _j({"ok": False, "code": "live"})
+        csv = radio.__class__.__name__ == "CSVRadio"
+        return _j({"ok": False, "code": "csv" if csv else "live"})
     pipe = WebSerialPipe(link, type(radio))
     try:
         radio.pipe = pipe
@@ -593,18 +610,28 @@ def load_blocks(data) -> str:
 
 def search_blocks(query: str, country: str, category: str, lang: str) -> str:
     lib = STATE["lib"]
-    if lib is None:
-        return "[]"
+    found = []
+    if STATE["local_blocks"]:
+        loc = blocks.Library(blocks=list(STATE["local_blocks"]))
+        found += loc.search(query, country, category)
+    if lib is not None:
+        mine = {b.id for b in STATE["local_blocks"]}
+        found += [b for b in lib.search(query, country, category) if b.id not in mine]
     out = []
-    for b in lib.search(query, country, category):
+    for b in found:
         out.append({"id": b.id, "name": b.name_for(lang),
                     "category": b.category, "countries": b.countries,
-                    "n": len(b.channels), "online": bool(b.dynamic)})
+                    "n": len(b.channels), "online": bool(b.dynamic),
+                    "local": b in STATE["local_blocks"]})
     return _j(out)
 
 
+def _all_blocks():
+    return list(STATE["local_blocks"]) + list(STATE["lib"].blocks if STATE["lib"] else [])
+
+
 def _block(block_id: str):
-    for b in (STATE["lib"].blocks if STATE["lib"] else []):
+    for b in _all_blocks():
         if b.id == block_id:
             return b
     raise KeyError(block_id)
@@ -627,13 +654,227 @@ def block_detail(block_id: str, lang: str) -> str:
                "channels": chans})
 
 
-def place_block(block_id: str, start: int, lang: str) -> str:
+def _block_channels(block_id: str, lang: str) -> list:
+    return blocks.to_channels(_block(block_id), lang=lang)
+
+
+def load_block_file(name: str, data) -> str:
+    """Blok ze souboru (.json) – pro autory bloků; přidá se navrch seznamu."""
+    raw = bytes(data.to_py() if hasattr(data, "to_py") else data)
+    try:
+        b = bf.parse_block(raw, path=os.path.basename(name or "block.json"),
+                           strict=False)
+    except bf.BlockError as exc:
+        return _j({"ok": False, "error": "\n".join("• " + e for e in exc.errors[:15])})
+    except Exception as exc:
+        return _j({"ok": False, "error": str(exc)})
+    STATE["local_blocks"] = [x for x in STATE["local_blocks"] if x.id != b.id]
+    STATE["local_blocks"].insert(0, b)
+    return _j({"ok": True, "id": b.id, "name": b.name_for(i18n.get_lang())})
+
+
+# --- vkládání do pamětí (bloky i dočasný seznam), stejně jako desktop ---------
+def _items(source: str, lang: str) -> list:
+    """source: "block:<id>" nebo "scratch:<json čísel 1..N>" ([] = vše)."""
+    kind, _, arg = source.partition(":")
+    if kind == "block":
+        return _block_channels(arg, lang)
+    if kind == "scratch":
+        nums = set(json.loads(arg or "[]"))
+        sc = STATE["scratch"]
+        return [c for i, c in enumerate(sc) if not nums or (i + 1) in nums]
+    raise ValueError(source)
+
+
+def insert_check(source: str, start: int, lang: str) -> str:
+    """Kolik pamětí by vložení přepsalo a zda se vejde (pro dotaz uživateli)."""
     radio = STATE["radio"]
     if radio is None:
-        return _j({"ok": False, "error": "no image"})
-    specs = blocks.to_channels(_block(block_id), lang=lang)
-    written, warnings = backend.place_channels_at(radio, specs, int(start))
-    return _j({"ok": True, "written": written, "warnings": warnings[:20]})
+        return _j({"ok": False, "code": "need_main"})
+    items = _items(source, lang)
+    if not items:
+        return _j({"ok": False, "code": "empty"})
+    lo, hi = radio.get_features().memory_bounds
+    start = int(start)
+    if start < lo or start > hi:
+        return _j({"ok": False, "code": "pos_invalid"})
+    count = len(items)
+    end = start + count - 1
+    chans, _rf = backend.read_channels(radio)
+    occupied = sum(1 for c in chans if start <= c.number <= min(end, hi) and not c.empty)
+    return _j({"ok": True, "count": count, "occupied": occupied,
+               "oob": end > hi, "hi": hi})
+
+
+def insert_items(source: str, start: int, mode: str, lang: str) -> str:
+    """Vloží od pozice; mode = "shift" (posunout dolů) nebo "overwrite"."""
+    radio = STATE["radio"]
+    if radio is None:
+        return _j({"ok": False, "code": "need_main"})
+    items = _items(source, lang)
+    start = int(start)
+    try:
+        if mode == "shift":
+            backend.insert_blanks(radio, start, len(items))
+        written, warns = backend.place_channels_at(radio, items, start)
+    except Exception as exc:
+        return _j({"ok": False, "error": str(exc)})
+    chans, _rf = backend.read_channels(radio)
+    return _j({"ok": True, "written": written, "warnings": warns[:20],
+               "channels": [_ch(c) for c in chans]})
+
+
+def place_block(block_id: str, start: int, lang: str) -> str:
+    """Zpětná kompatibilita (přepíše od pozice)."""
+    return insert_items("block:" + block_id, start, "overwrite", lang)
+
+
+def slot_labels() -> str:
+    """Pozice pro výběr „vložit od" – číslo, název a kmitočet."""
+    radio = STATE["radio"]
+    if radio is None:
+        return "[]"
+    chans, _rf = backend.read_channels(radio)
+    return _j([{"n": c.number, "name": "" if c.empty else (c.name or ""),
+                "freq": c.freq_mhz if not c.empty else "", "empty": bool(c.empty)}
+               for c in chans])
+
+
+# --- dočasný seznam -----------------------------------------------------------
+_SCR_FIELDS = ("name", "freq", "duplex", "offset", "tmode", "rtone", "ctone",
+               "dtcs", "mode", "power", "comment", "rx_dtcs", "dtcs_polarity",
+               "cross_mode", "lat", "lon", "location")
+
+
+def _scr_out() -> str:
+    sc = STATE["scratch"]
+    for i, c in enumerate(sc):
+        c.number = i + 1
+    items = []
+    for c in sc:
+        d = _ch(c)
+        d["place"] = c.location or ""
+        items.append(d)
+    return _j({"ok": True, "items": items})
+
+
+def scratch_list() -> str:
+    return _scr_out()
+
+
+def scratch_export() -> str:
+    """Obsah seznamu pro uložení v prohlížeči (localStorage)."""
+    return _j([{k: getattr(c, k) for k in _SCR_FIELDS} for c in STATE["scratch"]])
+
+
+def scratch_restore(saved_json: str) -> str:
+    try:
+        rows = json.loads(saved_json or "[]")
+        STATE["scratch"] = [backend.Channel(number=i + 1, **{k: r[k] for k in _SCR_FIELDS if k in r})
+                            for i, r in enumerate(rows)]
+    except Exception:
+        STATE["scratch"] = []
+    return _scr_out()
+
+
+def _scr_add(chans, where: str) -> str:
+    chans = [c for c in chans if not c.empty]
+    if not chans:
+        # nic k přidání – seznam nesmí zmizet ani při volbě „nahradit“
+        out = json.loads(_scr_out())
+        out["added"] = 0
+        return _j(out)
+    if where == "replace":
+        STATE["scratch"] = list(chans)
+    elif where == "start":
+        STATE["scratch"][:0] = chans
+    else:
+        STATE["scratch"].extend(chans)
+    out = json.loads(_scr_out())
+    out["added"] = len(chans)
+    return _j(out)
+
+
+def scratch_add_block(block_id: str, where: str, lang: str) -> str:
+    return _scr_add(_block_channels(block_id, lang), where)
+
+
+def scratch_add_memories(numbers_json: str, where: str) -> str:
+    """Zkopíruje vybrané paměti otevřeného obrazu do dočasného seznamu."""
+    radio = STATE["radio"]
+    nums = {int(n) for n in json.loads(numbers_json)}
+    chans, _rf = backend.read_channels(radio)
+    picked = [dataclasses.replace(c, extra=[]) for c in chans if c.number in nums and not c.empty]
+    return _scr_add(picked, where)
+
+
+def scratch_import(name: str, data, where: str) -> str:
+    """Import z .img/.csv/.txt (stejně jako desktop: obraz, CSV, seznam kmitočtů)."""
+    raw = bytes(data.to_py() if hasattr(data, "to_py") else data)
+    safe = os.path.basename(name or "import.img") or "import.img"
+    path = os.path.join(WORK, "import_" + safe)
+    with open(path, "wb") as f:
+        f.write(raw)
+    try:
+        chans, _kind = backend.import_channels_file(path)
+    except Exception as exc:
+        return _j({"ok": False, "error": str(exc)})
+    if not chans:
+        return _j({"ok": False, "code": "empty"})
+    return _scr_add([dataclasses.replace(c, extra=[]) for c in chans], where)
+
+
+def scratch_op(op: str, numbers_json: str, delta: int = 0) -> str:
+    """move (o delta), delete, clear – čísla 1..N jako na desktopu."""
+    sc = STATE["scratch"]
+    nums = {int(n) for n in json.loads(numbers_json or "[]")}
+    sel: set = set()
+    if op == "clear":
+        sc.clear()
+    elif op == "delete":
+        first = min(nums) if nums else 1
+        STATE["scratch"] = [c for i, c in enumerate(sc) if (i + 1) not in nums]
+        if STATE["scratch"]:
+            sel = {min(first, len(STATE["scratch"]))}
+    elif op == "move":
+        idxs = sorted(n - 1 for n in nums if 1 <= n <= len(sc))
+        d = int(delta)
+        if idxs and not (d < 0 and idxs[0] <= 0) and not (d > 0 and idxs[-1] >= len(sc) - 1):
+            for i in sorted(idxs, reverse=(d > 0)):
+                sc[i], sc[i + d] = sc[i + d], sc[i]
+            sel = {i + d + 1 for i in idxs}
+        else:
+            sel = nums
+    out = json.loads(_scr_out())
+    out["sel"] = sorted(sel)
+    return _j(out)
+
+
+def scratch_set(number: int, spec_json: str) -> str:
+    """Úprava položky dočasného seznamu (poloha a tóny navíc zůstanou)."""
+    sc = STATE["scratch"]
+    i = int(number) - 1
+    if not 0 <= i < len(sc):
+        return _j({"ok": False, "error": "no such item"})
+    d = json.loads(spec_json)
+    new = _spec(d)
+    old = sc[i]
+    keep_cross = (new.tmode == old.tmode and new.dtcs == old.dtcs)
+    sc[i] = dataclasses.replace(
+        old, name=new.name, freq=new.freq, duplex=new.duplex, offset=new.offset,
+        tmode=new.tmode, rtone=new.rtone, ctone=new.ctone, dtcs=new.dtcs,
+        mode=new.mode, power=new.power, comment=new.comment, empty=False,
+        cross_mode=old.cross_mode if keep_cross else "",
+        rx_dtcs=old.rx_dtcs if keep_cross else 0)
+    return _scr_out()
+
+
+def scratch_features() -> str:
+    """Volby editoru pro dočasný seznam: otevřený obraz, jinak univerzální."""
+    radio = STATE["radio"] or backend.new_csv()
+    f = _features(radio)
+    f["extra_cols"] = []
+    return _j(f)
 
 
 def free_slot() -> int:

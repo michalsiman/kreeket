@@ -173,8 +173,8 @@ button.small { padding: 3px 10px; font-size: 12.5px; }
 #rw-model-line { margin-bottom: 6px; }
 tbody tr.sel { background: var(--accent-bg); }
 tbody tr.sel td.n { font-weight: 700; }
-#mem-table { user-select: none; }
-#sel-info { margin-left: auto; font-size: 12.5px; }
+#mem-table, #scr-table { user-select: none; }
+.sel-info { margin-left: auto; font-size: 12.5px; }
 #ctx-menu { position: fixed; z-index: 50; min-width: 220px; padding: 4px; background: var(--elev);
   border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
 #ctx-menu button { display: block; width: 100%; text-align: left; border: 0; background: none;
@@ -197,3 +197,16 @@ tbody tr.sel td.n { font-weight: 700; }
 td.x { color: var(--dim); }
 th.x { white-space: nowrap; max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
 td.x { white-space: nowrap; }
+/* dočasný seznam */
+.nav-n { margin-left: auto; color: var(--faint); font-size: 12px; }
+#scr-pos { max-width: 340px; }
+#scr-filter { min-width: 300px; }
+.empty-note { padding: 18px; text-align: center; }
+p.pre { white-space: pre-line; }
+#ask-dlg { max-width: 560px; }
+#ask-btns { flex-wrap: wrap; justify-content: flex-end; }
+.whatsnew ul { margin: 6px 0 0; padding-left: 20px; }
+.whatsnew li { margin: 3px 0; }
+.whatsnew { text-align: left; max-width: 760px; margin: 0 auto 10px; }
+#page-scr .toolbar { margin-bottom: 8px; }
+.btn-link { align-self: center; font-size: 13px; }

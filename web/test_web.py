@@ -23,6 +23,19 @@ import websocket
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = sys.argv[1]
 OUT = sys.argv[2] if len(sys.argv) > 2 else None
+
+# vzorek bloku (pro „blok ze souboru“) z blocks.zip sestaveného webu
+import zipfile  # noqa: E402
+with zipfile.ZipFile(os.path.join(SITE, "blocks.zip")) as _z:
+    _name = sorted(n for n in _z.namelist() if n.endswith(".json") and "/blocks/" in n)[0]
+    BLOCK_JSON = _z.read(_name).decode("utf-8")
+sys.path.insert(0, ROOT)
+from chirp.okui import theme as _theme  # noqa: E402
+NORD_BG = _theme.NORD["BG"]
+
+
+def state_page(ev):
+    return ev("state.page")
 CHROME = os.environ.get("CHROME", "google-chrome")
 if OUT:
     os.makedirs(OUT, exist_ok=True)
@@ -129,8 +142,8 @@ try:
     c0 = ev("state.info.channels[0]")
     check(c0["name"] == "WEBTEST" and c0["freq"] == 145600000, "uložený obraz po znovuotevření sedí")
     # výběr řádků a kontextové menu (skutečné události myši přes CDP)
-    def click_row(num, button="left", count=1, modifiers=0):
-        r = ev(f"""(()=>{{const tr=document.querySelector('#mem-table tbody tr[data-n="{num}"]');
+    def click_row(num, button="left", count=1, modifiers=0, table="#mem-table"):
+        r = ev(f"""(()=>{{const tr=document.querySelector('{table} tbody tr[data-n="{num}"]');
                  tr.scrollIntoView({{block:'center'}}); const b=tr.getBoundingClientRect();
                  return [b.left+60, b.top+b.height/2];}})()""")
         for typ in ("mousePressed", "mouseReleased"):
@@ -142,22 +155,22 @@ try:
     before = names(25, 31)
     click_row(26)
     click_row(28, modifiers=8)            # Shift = rozsah 26–28
-    check(ev("[...state.sel].sort((a,b)=>a-b).join(',')") == "26,27,28", "výběr Shift+klik 26–28")
+    check(ev("[...grids.mem.sel].sort((a,b)=>a-b).join(',')") == "26,27,28", "výběr Shift+klik 26–28")
     click_row(27, button="right")
-    check(not ev("document.querySelector('#ctx-menu').hidden") and ev("state.sel.size") == 3,
+    check(not ev("document.querySelector('#ctx-menu').hidden") and ev("grids.mem.sel.size") == 3,
           "pravé tlačítko otevře menu a nechá výběr")
     shot("03b-context-menu.png")
     ev("$$('#ctx-menu button')[2].click()")   # ↓ Dolů
     after = names(25, 31)
-    check(after[1] == before[4] and after[2:5] == before[1:4] and ev("[...state.sel].join(',')") == "27,28,29",
+    check(after[1] == before[4] and after[2:5] == before[1:4] and ev("[...grids.mem.sel].join(',')") == "27,28,29",
           f"posun dolů: {after}")
     ev("memOp('move', -1)")
     check(names(25, 31) == before, "posun zpět nahoru")
-    ev("state.sel=new Set([26]); memOp('insert')")
+    ev("grids.mem.sel=new Set([26]); memOp('insert')")
     check(names(26, 27) == ["", before[1]], "vložen prázdný řádek a zbytek posunut")
-    ev("window.confirm=()=>true; state.sel=new Set([26]); memOp('delete_shift')")
+    ev("window.confirm=()=>true; grids.mem.sel=new Set([26]); memOp('delete_shift')")
     check(names(25, 31) == before, "smazat a posunout vrátí původní stav")
-    ev("state.sel=new Set([30]); memOp('erase')")
+    ev("grids.mem.sel=new Set([30]); memOp('erase')")
     check(names(30, 31) == ["", before[6]], "vyprázdnit bez posunu")
     click_row(25, count=2)
     check(ev("document.querySelector('#edit-dlg').open && state.editing===25"), "dvojklik otevře úpravu")
@@ -247,6 +260,121 @@ try:
     ev("document.querySelector('#blk-start').value='100'; document.querySelector('#blk-insert').click()")
     pm = ev("state.info.channels.filter(c=>c.number>=100&&c.number<116&&c.name.startsWith('PMR')).length")
     check(pm == 16, f"PMR446 vloženo do pamětí 100–115: {pm}")
+    # --- dočasný seznam ---
+    ev("localStorage.removeItem('kreeket.scratch'); setScratch(call('scratch_restore','[]').items)")
+    ev("showBlock('pmr446'); document.querySelector('#blk-to-scr').click()")
+    time.sleep(0.2)
+    check(ev("state.scr.length") == 16 and len(ev("localStorage.getItem('kreeket.scratch')") or "") > 100,
+          f"blok do dočasného seznamu: {ev('state.scr.length')} položek, uloženo v prohlížeči")
+    ev("showPage('scr')")
+    check(ev("document.querySelector('#scr-nav-n').textContent") == "16", "počet v menu u Dočasného seznamu")
+    ev("document.querySelector('#scr-filter').value='PMR 1'; renderScratch()")
+    nf = ev("$$('#scr-table tbody tr').length")
+    ev("document.querySelector('#scr-filter').value='PM'; renderScratch()")
+    n2 = ev("$$('#scr-table tbody tr').length")
+    ev("document.querySelector('#scr-filter').value=''; renderScratch()")
+    check(nf == 8 and n2 == 16, f"filtr dočasného seznamu od 3 znaků: 'PMR 1' → {nf}, 'PM' → {n2}")
+    sn = lambda: ev("state.scr.map(c=>c.name)")
+    b0 = sn()
+    click_row(2, table="#scr-table")
+    click_row(3, modifiers=8, table="#scr-table")
+    click_row(3, button="right", table="#scr-table")
+    items = ev("$$('#ctx-menu button').map(b=>b.textContent)")
+    check(len(items) == 5 and not ev("document.querySelector('#ctx-menu').hidden"), f"menu dočasného seznamu: {items}")
+    shot("10-scratch-ctx.png")
+    ev("closeCtx(); document.querySelector('#scr-down').click()")
+    a0 = sn()
+    check(a0[1] == b0[3] and a0[2:4] == b0[1:3] and ev("[...grids.scr.sel].join(',')") == "3,4", f"posun v dočasném seznamu: {a0[:5]}")
+    ev("document.querySelector('#scr-up').click()")
+    check(sn() == b0, "posun zpět")
+    ev("grids.scr.sel=new Set([1]); openEditor(1,'scr')")
+    ev("""document.querySelector('#f-name').value='SCRTEST'; document.querySelector('#f-save').click();""")
+    check(ev("state.scr[0].name") == "SCRTEST" and "SCRTEST" in ev("localStorage.getItem('kreeket.scratch')"),
+          "úprava položky dočasného seznamu (i v uloženém stavu)")
+    check("16" in ev("document.querySelector('#scr-insert-lbl').textContent") or
+          "1" in ev("document.querySelector('#scr-insert-lbl').textContent"), "věta „vložit N“ podle výběru")
+    # vložení do obsazeného místa → dotaz → posunout
+    ev("grids.scr.sel.clear(); renderSel(grids.scr); document.querySelector('#scr-pos').value='100'; document.querySelector('#scr-insert').click()")
+    time.sleep(0.2)
+    asked = ev("document.querySelector('#ask-dlg').open && document.querySelector('#ask-text').textContent")
+    shot("11-conflict.png")
+    ev("$$('#ask-btns button').find(b=>b.dataset.id==='shift').click()")
+    time.sleep(0.3)
+    c100, c116 = ev("[state.info.channels.find(c=>c.number===100).name, state.info.channels.find(c=>c.number===116).name]")
+    check(bool(asked) and c100 == "SCRTEST" and c116.startswith("PMR"), f"kolize: dotaz a posun ({c100} na 100, {c116} na 116)")
+    # z pamětí do dočasného seznamu (na začátek)
+    ev("showPage('mem'); grids.mem.sel=new Set([25]); void addToScratch('mem')")
+    time.sleep(0.2)
+    ev("$$('#ask-btns button').find(b=>b.dataset.id==='start').click()")
+    time.sleep(0.2)
+    nm25 = ev("state.info.channels.find(c=>c.number===25).name")
+    check(ev("state.scr.length") == 17 and ev("state.scr[0].name") == nm25, f"paměť 25 ({nm25}) zkopírována na začátek dočasného seznamu")
+    click_row(25, button="right")
+    lab = ev("$$('#ctx-menu button').map(b=>b.textContent).find(t=>t.includes('17'))")
+    check(bool(lab), f"menu pamětí: {lab}")
+    ev("closeCtx()")
+    # import seznamu kmitočtů
+    ev("""void scrImport(new File(['145.500\\n433.500 TEST'], 'freq.txt'))""")
+    time.sleep(0.3)
+    ev("$$('#ask-btns button').find(b=>b.dataset.id==='end').click()")
+    time.sleep(0.3)
+    check(ev("state.scr.length") == 19, f"import .txt do dočasného seznamu: {ev('state.scr.length')}")
+    # oprava z revize: kopie prázdné paměti nesmí seznam vymazat (ani přes „nahradit“)
+    n_before = ev("state.scr.length")
+    empty_num = ev("state.info.channels.find(c=>c.empty).number")
+    ev(f"showPage('mem'); grids.mem.sel=new Set([{empty_num}]); void addToScratch('mem')")
+    time.sleep(0.2)
+    check(not ev("document.querySelector('#ask-dlg').open") and ev("state.scr.length") == n_before,
+          "kopie prázdné paměti: bez dotazu, dočasný seznam zůstal")
+    # oprava z revize: „vložit sem“ vkládá od kliknutého řádku, ne od začátku výběru
+    ev("grids.mem.sel=new Set([50,51,52]); renderSel(grids.mem); grids.scr.sel=new Set([1]); renderSel(grids.scr)")
+    one = ev("state.scr[0].name")
+    ev("openCtx(grids.mem, 200, 200, 52); $$('#ctx-menu button').find(b=>b.textContent.includes('(1)')).click()")
+    time.sleep(0.2)
+    if ev("document.querySelector('#ask-dlg').open"):
+        ev("$$('#ask-btns button').find(b=>b.dataset.id==='overwrite').click()")
+        time.sleep(0.2)
+    got = ev("[state.info.channels.find(c=>c.number===50).name, state.info.channels.find(c=>c.number===52).name]")
+    check(got[1] == one and got[0] != one, f"vložit sem = kliknutý řádek 52 ({got})")
+    ev("grids.scr.sel.clear()")
+    # oprava z revize: výběr skrytý filtrem se zruší
+    ev("showPage('scr'); grids.scr.sel=new Set([5]); document.querySelector('#scr-filter').value='zzzzz'; renderScratch()")
+    check(ev("grids.scr.sel.size") == 0, "řádek skrytý filtrem není vybraný")
+    ev("document.querySelector('#scr-filter').value=''; renderScratch()")
+    # Delete v dočasném seznamu a vymazání celého seznamu
+    ev("showPage('scr'); grids.scr.sel=new Set([19]); document.dispatchEvent(new KeyboardEvent('keydown',{key:'Delete'}))")
+    check(ev("state.scr.length") == 18, "klávesa Delete v dočasném seznamu")
+    ev("void scrClear()")
+    time.sleep(0.2)
+    ev("$$('#ask-btns button').find(b=>b.dataset.id==='yes').click()")
+    time.sleep(0.2)
+    check(ev("state.scr.length") == 0 and not ev("document.querySelector('#scr-empty').hidden"), "vymazání celého dočasného seznamu")
+    # blok ze souboru
+    ev(f"loadBlockFile(new File([{json.dumps(BLOCK_JSON)}], 'muj-blok.json'))")
+    time.sleep(0.3)
+    check(ev("$$('#blk-list .item .meta').some(m=>m.textContent.includes('📄'))") and state_page(ev) == "blocks",
+          "blok ze souboru se načetl a je označený")
+    # témata z desktopu
+    ev("{const s=document.querySelector('#theme-sel'); s.value='nord'; s.dispatchEvent(new Event('change'))}")
+    bg = ev("getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()")
+    nth = ev("document.querySelector('#theme-sel').options.length")
+    check(ev("document.documentElement.dataset.theme") == "nord" and bg.lower() == NORD_BG.lower() and nth == 11,
+          f"téma Nord ({bg}), témat v nabídce: {nth}")
+    shot("12-nord.png")
+    ev("{const s=document.querySelector('#theme-sel'); s.value='auto'; s.dispatchEvent(new Event('change'))}")
+    # novinky v O programu (česky)
+    ev("setLang('cs'); showPage('about')")
+    check(ev("$$('#whatsnew li').length") >= 3, "novinky v O programu")
+    # univerzální seznam (CSV)
+    ev("state.dirty=false; showPage('models'); document.querySelector('#new-csv').click()")
+    nm = ev("state.info.name")
+    head = ev("(()=>{const p=state.kw.save_image(); const b=p.toJs(); p.destroy(); return new TextDecoder().decode(b.slice(0,8));})()")
+    check(nm.endswith(".csv") and head.startswith("Location"), f"univerzální seznam: {nm}, uloží se jako CSV ({head})")
+    check(not ev("document.querySelector('#hide-empty').checked") and ev("$$('#mem-table tbody tr').length") > 100,
+          "nový CSV seznam ukazuje prázdné řádky k úpravě")
+    ev("openRw('write')")
+    check(not ev("document.querySelector('#rw-dlg').open") and "CSV" in ev("document.querySelector('#toast').textContent")
+          and ev("currentIdent()") is None, "CSV seznam: zápis do rádia srozumitelně odmítnut, čtení nebere CSV jako model")
     # nový obraz podle modelu
     ev("showPage('models')")
     ev("document.querySelector('#model-search').value='UV-K5'; renderModels()")

@@ -19,6 +19,14 @@
   skutečným ovladačem CHIRP: čtení 104 bloků za 6 s, zápis 385 bloků za 21 s.
   **Na skutečném rádiu ověřeno 15. 12. 2026: Quansheng UV-K10 Pro po kabelu
   – čtení i zápis bez problémů.** Rádia v živém režimu (CAT) zatím ne;
+- z desktopu převzato (15. 12. 2026): výběr řádků a kontextové menu pamětí,
+  nastavení rádia, rozšířené sloupce, **dočasný seznam** (bloky, import
+  .img/.csv/.txt, kopie z pamětí, vložení od pozice s dotazem při kolizi –
+  drží se v localStorage), blok ze souboru, univerzální seznam CSV
+  (otevření i uložení), všech 10 barevných témat z theme.py, novinky;
+- **online bloky (převaděče ČR, RepeaterBook) ve webu nejdou**: servery
+  neposílají CORS hlavičky (RepeaterBook navíc chce osobní token) a kopii
+  cizích dat na náš web nedáváme → zůstávají v desktopu;
 - Python (Pyodide) i jádro CHIRP se načítají z téhož webu – žádné cizí CDN;
   Pyodide je připnutý otiskem SHA-256, stránka má přísné CSP.
 

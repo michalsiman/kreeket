@@ -114,10 +114,31 @@ def build_blocks(out: str, blocks_dir: str | None) -> None:
             f.write(_download(BLOCKS_URL))
 
 
+def build_themes(out: str) -> None:
+    """themes.css ze všech barevných schémat desktopu (chirp/okui/theme.py)
+    + themes.json (pořadí a názvy pro přepínač)."""
+    sys.path.insert(0, ROOT)
+    from chirp.okui import theme
+    var = {"BG": "bg", "PANEL": "panel", "HEADER": "header", "ELEV": "elev",
+           "LINE": "line", "LINE_SOFT": "line-soft", "TEXT": "text",
+           "DIM": "dim", "FAINT": "faint", "ACCENT": "accent",
+           "ACCENT_BG": "accent-bg", "HOVER": "hover", "WARNING": "warn",
+           "ERROR": "err", "OK": "ok"}
+    css = ["/* vygenerováno z chirp/okui/theme.py (web/build.py) */"]
+    for name, (pal, dark) in theme.THEMES.items():
+        body = " ".join(f"--{v}: {pal[k]};" for k, v in var.items())
+        css.append(f'[data-theme="{name}"] {{ {body} color-scheme: {"dark" if dark else "light"}; }}')
+    with open(os.path.join(out, "themes.css"), "w", encoding="utf-8") as f:
+        f.write("\n".join(css) + "\n")
+    with open(os.path.join(out, "themes.json"), "w", encoding="utf-8") as f:
+        json.dump({"order": theme.THEME_ORDER, "labels": theme.THEME_LABELS,
+                   "dark": {n: d for n, (_p, d) in theme.THEMES.items()}}, f)
+
+
 # soubory aplikace, které dostanou ?v=<otisk buildu>: GitHub Pages dovolí
 # prohlížeči držet soubory 10 minut, bez otisku by se po nasazení mohla
 # smíchat nová stránka se starým jádrem (nebo naopak)
-VERSIONED = ["app.css", "web_strings.js", "serial.js", "app.js",
+VERSIONED = ["app.css", "themes.css", "themes.json", "web_strings.js", "serial.js", "app.js",
              "kreeket_web.py", "chirp.whl", "blocks.zip", "version.json"]
 
 
@@ -132,7 +153,7 @@ def stamp_build(out: str) -> str:
     path = os.path.join(out, "index.html")
     with open(path, encoding="utf-8") as f:
         html = f.read()
-    for name in ("app.css", "web_strings.js", "serial.js", "app.js"):
+    for name in ("app.css", "themes.css", "web_strings.js", "serial.js", "app.js"):
         for attr in ("href", "src"):
             html = html.replace(f'{attr}="{name}"', f'{attr}="{name}?v={build}"')
     html = html.replace("<head>", f'<head>\n<meta name="kreeket-build" content="{build}">', 1)
@@ -167,6 +188,7 @@ def main() -> None:
     with open(os.path.join(out, "version.json"), "w") as f:
         json.dump({"version": APP_VERSION, "commit": commit,
                    "built": datetime.date.today().isoformat()}, f)
+    build_themes(out)
     stamp_build(out)
     open(os.path.join(out, ".nojekyll"), "w").close()
     total = sum(os.path.getsize(os.path.join(d, f))

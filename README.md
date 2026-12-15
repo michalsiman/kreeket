@@ -228,11 +228,14 @@ bright sunlight.
 
 **[michalsiman.github.io/kreeket](https://michalsiman.github.io/kreeket/)** —
 the same CHIRP core running in your browser (Python compiled to WebAssembly),
-nothing to install. Open an `.img`, edit memories, add channel blocks, create
-a blank image for your model and save it back. Everything stays on your
-computer. In Chrome or Edge it also **reads and writes the radio by cable**
-(Web Serial) — the same CHIRP drivers as the desktop app. Bluetooth stays in
-the desktop app for now.
+nothing to install. Open an `.img` or `.csv`, edit memories (multi-select,
+right-click menu: move, insert, delete, clear), use the **temporary list** and
+the **block library**, change **radio settings** and per-channel extra options,
+create a blank image for your model and save it back — with the same colour
+themes as the desktop app. Everything stays on your computer. In Chrome or Edge
+it also **reads and writes the radio by cable** (Web Serial) — the same CHIRP
+drivers as the desktop app. Bluetooth and online repeater blocks stay in the
+desktop app for now.
 
 ## Download (ready-to-run)
 

@@ -11,7 +11,12 @@ const vurl = (name) => `${name}?v=${BUILD}`;
 const state = {
   py: null, kw: null, lang: "en", S: {}, info: null, dirty: false,
   page: "mem", models: null, blocksLoaded: false, blockSel: null, editing: null,
-  sel: new Set(), anchor: null,
+  editTarget: "mem", scr: [], scrFeatures: null,
+};
+// dvě tabulky se stejným ovládáním: paměti a dočasný seznam
+const grids = {
+  mem: { table: "#mem-table", info: "#sel-info", sel: new Set(), anchor: null },
+  scr: { table: "#scr-table", info: "#scr-sel-info", sel: new Set(), anchor: null },
 };
 
 // ---------- texty ----------
@@ -38,12 +43,30 @@ function setLang(code) {
   renderThemeBtn();
   renderTitle();
   if (state.info) renderTable();
+  renderScratch();
+  renderWhatsNew();
+  if (state.page === "radio" && !state.rcfgPending) renderSettings();
   if (state.blocksLoaded) { fillBlockFilters(); renderBlocks(); if (state.blockSel) showBlock(state.blockSel); }
 }
 
+// ---------- barevná témata (stejná jako desktop, z theme.py) ----------
+let THEMES = { order: ["auto", "light", "dark"], labels: {}, dark: { light: false, dark: true } };
+const sysTheme = () => (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+function applyTheme(pref) {
+  const t = pref === "auto" || !(pref in THEMES.dark) ? sysTheme() : pref;
+  document.documentElement.dataset.theme = t;
+}
 function renderThemeBtn() {
-  const light = document.documentElement.dataset.theme === "light";
-  $("#theme-btn").textContent = `${T("settings.theme")}: ${T(light ? "settings.theme_light" : "settings.theme_dark")}`;
+  const sel = $("#theme-sel");
+  const cur = localStorage.getItem("kreeket.theme") || "auto";
+  sel.innerHTML = "";
+  for (const n of THEMES.order) {
+    const label = n === "auto" ? T("settings.theme_auto") : n === "light" ? T("settings.theme_light")
+      : n === "dark" ? T("settings.theme_dark") : n === "contrast" ? T("settings.theme_contrast")
+        : (THEMES.labels[n] || n);
+    sel.add(new Option(label, n));
+  }
+  sel.value = THEMES.order.includes(cur) ? cur : "auto";
 }
 
 // ---------- drobnosti ----------
@@ -70,9 +93,7 @@ function call(fn, ...args) { return JSON.parse(state.kw[fn](...args)); }
 function progress(msg, pct) { $("#load-msg").textContent = msg; $("#load-bar").style.width = pct + "%"; }
 
 async function boot() {
-  const theme = localStorage.getItem("kreeket.theme")
-    || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
-  document.documentElement.dataset.theme = theme;
+  applyTheme(localStorage.getItem("kreeket.theme") || "auto");
   const navLang = (navigator.language || "en").slice(0, 2);
   state.lang = WEB_STRINGS["web.loading"][navLang] ? navLang : "en";
   progress(T("web.loading"), 10);
@@ -95,6 +116,11 @@ sys.path.insert(0, "/tmp")
   state.kw = py.pyimport("kreeket_web");
   const init = JSON.parse(state.kw.init());
   progress(T("web.drivers"), 95);
+  try { THEMES = await fetch(vurl("themes.json")).then((r) => r.json()); } catch (e) { /* jen světlé/tmavé */ }
+  applyTheme(localStorage.getItem("kreeket.theme") || "auto");
+  matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => applyTheme(localStorage.getItem("kreeket.theme") || "auto"));
+  // dočasný seznam z minula (drží se v prohlížeči)
+  try { state.scr = call("scratch_restore", localStorage.getItem("kreeket.scratch") || "[]").items; } catch (e) { state.scr = []; }
 
   // jazyky
   const sel = $("#lang");
@@ -112,6 +138,7 @@ sys.path.insert(0, "/tmp")
   } catch (e) { /* lokální vývoj bez version.json */ }
 
   wire();
+  renderWhatsNew();
   $("#loader").hidden = true;
   $("#app").hidden = false;
   showPage("mem");
@@ -128,6 +155,8 @@ function showPage(p) {
   if (p === "blocks") ensureBlocks();
   if (p === "models") ensureModels();
   if (p === "radio") renderSettings();
+  if (p === "scr") renderScratch();
+  closeCtx();
   renderTitle();
 }
 function renderTitle() {
@@ -140,6 +169,7 @@ function renderTitle() {
     } else t = T("nav.channels");
   } else if (state.page === "blocks") t = T("blk.title");
   else if (state.page === "models") t = T("web.new_nav");
+  else if (state.page === "scr") t = T("temp.title");
   else if (state.page === "radio") t = T("nav.radio_cfg") + (state.info ? ` – ${state.info.features.vendor} ${state.info.features.model}` : "");
   else t = T("nav.about");
   $("#title").textContent = t + (state.dirty ? " •" : "");
@@ -255,8 +285,9 @@ function setInfo(res, msg) {
   if (!res.ok) { toast(T("web.error", { err: res.error || "?" }), true); return false; }
   state.info = res;
   state.dirty = false;
-  state.sel = new Set();
-  state.anchor = null;
+  grids.mem.sel = new Set();
+  grids.mem.anchor = null;
+  state.scrFeatures = null;       // volby editoru dočasného seznamu podle obrazu
   state.rcfgPending = false;      // nastavení se vztahovalo k předchozímu obrazu
   $("#l-show-extra").hidden = !res.features.extra_cols.length;
   $("#mem-empty").hidden = true;
@@ -286,9 +317,10 @@ function saveImage() {
     bytes = proxy.toJs();
     proxy.destroy();
   } catch (e) { toast(T("save.error", { err: String(e) }), true); return; }
-  const name = state.info.name.toLowerCase().endsWith(".img") ? state.info.name : state.info.name + ".img";
+  const lower = state.info.name.toLowerCase();
+  const name = lower.endsWith(".img") || lower.endsWith(".csv") ? state.info.name : state.info.name + ".img";
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([bytes], { type: "application/octet-stream" }));
+  a.href = URL.createObjectURL(new Blob([bytes], { type: name.toLowerCase().endsWith(".csv") ? "text/csv" : "application/octet-stream" }));
   a.download = name;
   document.body.appendChild(a);
   a.click();
@@ -334,20 +366,23 @@ function renderTable() {
   for (const c of state.info.channels) {
     if (c.empty && hide) continue;
     if (q && !fold(`${c.name} ${mhz(c.freq)} ${c.comment}`).includes(q)) continue;
-    const sc = state.sel.has(c.number) ? " sel" : "";
-    if (c.empty) {
-      rows.push(`<tr class="empty-row${sc}" data-n="${c.number}"><td class="n">${c.number}</td><td colspan="${8 + xcols.length}">—</td></tr>`);
-      continue;
-    }
-    rows.push(`<tr class="${sc.trim()}" data-n="${c.number}"><td class="n">${c.number}</td><td>${esc(c.name)}</td>`
-      + `<td class="freq">${mhz(c.freq)}</td><td>${esc(dupText(c))}</td>`
-      + `<td class="freq">${c.duplex && c.duplex !== "split" && c.duplex !== "off" ? mhz(c.offset) : ""}</td>`
-      + `<td>${esc(c.mode)}</td><td>${esc(toneText(c))}</td><td>${esc(c.power)}</td>`
-      + `<td class="note">${esc(c.comment)}</td>${xcells(c)}</tr>`);
+    rows.push(chanRow(c, grids.mem.sel.has(c.number), xcols.length, c.comment, xcells(c)));
   }
   tb.innerHTML = rows.join("");
+  trimSel(grids.mem);
   renderTitle();
-  renderSel();
+  renderSel(grids.mem);
+}
+function chanRow(c, selected, nx, note, extra) {
+  const sc = selected ? " sel" : "";
+  if (c.empty) {
+    return `<tr class="empty-row${sc}" data-n="${c.number}"><td class="n">${c.number}</td><td colspan="${8 + nx}">—</td></tr>`;
+  }
+  return `<tr class="${sc.trim()}" data-n="${c.number}"><td class="n">${c.number}</td><td>${esc(c.name)}</td>`
+    + `<td class="freq">${mhz(c.freq)}</td><td>${esc(dupText(c))}</td>`
+    + `<td class="freq">${c.duplex && c.duplex !== "split" && c.duplex !== "off" ? mhz(c.offset) : ""}</td>`
+    + `<td>${esc(c.mode)}</td><td>${esc(toneText(c))}</td><td>${esc(c.power)}</td>`
+    + `<td class="note">${esc(note)}</td>${extra || ""}</tr>`;
 }
 
 function showExtra() {
@@ -355,47 +390,69 @@ function showExtra() {
 }
 
 // ---------- výběr řádků a kontextové menu (jako na desktopu) ----------
-function visibleNums() { return $$("#mem-table tbody tr").map((tr) => parseInt(tr.dataset.n, 10)); }
-function renderSel() {
-  $$("#mem-table tbody tr").forEach((tr) => tr.classList.toggle("sel", state.sel.has(parseInt(tr.dataset.n, 10))));
-  const n = state.sel.size;
-  $("#sel-info").textContent = n ? T("ed.selected", { n }) : T("web.hint_rows");
+function visibleNums(g) { return $$(`${g.table} tbody tr`).map((tr) => parseInt(tr.dataset.n, 10)); }
+function renderSel(g) {
+  $$(`${g.table} tbody tr`).forEach((tr) => tr.classList.toggle("sel", g.sel.has(parseInt(tr.dataset.n, 10))));
+  const n = g.sel.size;
+  $(g.info).textContent = n ? T("ed.selected", { n }) : T("web.hint_rows");
+  if (g === grids.scr) renderScrInsert();
 }
-function selectRow(num, e) {
-  if (e && e.shiftKey && state.anchor != null) {
-    const vis = visibleNums();
-    const a = vis.indexOf(state.anchor), b = vis.indexOf(num);
+function selectRow(g, num, e) {
+  if (e && e.shiftKey && g.anchor != null) {
+    const vis = visibleNums(g);
+    const a = vis.indexOf(g.anchor), b = vis.indexOf(num);
     if (a >= 0 && b >= 0) {
-      if (!(e.ctrlKey || e.metaKey)) state.sel.clear();
-      vis.slice(Math.min(a, b), Math.max(a, b) + 1).forEach((x) => state.sel.add(x));
+      if (!(e.ctrlKey || e.metaKey)) g.sel.clear();
+      vis.slice(Math.min(a, b), Math.max(a, b) + 1).forEach((x) => g.sel.add(x));
     }
   } else if (e && (e.ctrlKey || e.metaKey)) {
-    if (state.sel.has(num)) state.sel.delete(num); else state.sel.add(num);
-    state.anchor = num;
+    if (g.sel.has(num)) g.sel.delete(num); else g.sel.add(num);
+    g.anchor = num;
   } else {
-    state.sel = new Set([num]);
-    state.anchor = num;
+    g.sel = new Set([num]);
+    g.anchor = num;
   }
-  renderSel();
+  renderSel(g);
 }
-function memOp(op, delta) {
-  if (!state.sel.size) { toast(T("ed.need_sel"), true); return; }
-  if (op === "delete_shift" && !confirm(T("del.shift_confirm", { n: state.sel.size }))) return;
-  const res = call("mem_op", op, JSON.stringify([...state.sel]), delta || 0);
-  if (!res.ok) { toast(T("web.error", { err: res.error || "?" }), true); return; }
-  state.info.channels = res.channels;
-  state.sel = new Set(res.sel);
-  state.anchor = res.sel.length ? res.sel[0] : null;
-  state.dirty = true;
-  renderTable();
-  const first = $("#mem-table tbody tr.sel");
+// řádky skryté filtrem nesmí zůstat vybrané (akce by je změnila neviditelně)
+function trimSel(g) {
+  const vis = new Set(visibleNums(g));
+  for (const n of [...g.sel]) if (!vis.has(n)) g.sel.delete(n);
+  if (g.anchor != null && !vis.has(g.anchor)) g.anchor = null;
+}
+function scrollToSel(g) {
+  const first = $(`${g.table} tbody tr.sel`);
   if (first) first.scrollIntoView({ block: "nearest" });
 }
-function closeCtx() { $("#ctx-menu").hidden = true; }
-function openCtx(x, y) {
-  const menu = $("#ctx-menu");
-  const items = [
-    ["ed.edit", () => openEditor(Math.min(...state.sel))],
+function memOp(op, delta) {
+  const g = grids.mem;
+  if (!g.sel.size) { toast(T("ed.need_sel"), true); return; }
+  if (op === "delete_shift" && !confirm(T("del.shift_confirm", { n: g.sel.size }))) return;
+  const res = call("mem_op", op, JSON.stringify([...g.sel]), delta || 0);
+  if (!res.ok) { toast(T("web.error", { err: res.error || "?" }), true); return; }
+  state.info.channels = res.channels;
+  g.sel = new Set(res.sel);
+  g.anchor = res.sel.length ? res.sel[0] : null;
+  state.dirty = true;
+  renderTable();
+  scrollToSel(g);
+}
+function closeCtx() { const m = $("#ctx-menu"); if (m) m.hidden = true; }
+function ctxItems(g, clicked) {
+  if (g === grids.scr) {
+    return [
+      ["ed.edit", () => openEditor(Math.min(...g.sel), "scr")],
+      null,
+      ["↑ ed.move_up", () => scrOp("move", -1)],
+      ["↓ ed.move_down", () => scrOp("move", 1)],
+      ["ed.delete", () => scrOp("delete")],
+      null,
+      ["ed.clear_sel", () => { g.sel.clear(); renderSel(g); }],
+    ];
+  }
+  const n = scrTransfer().length;
+  return [
+    ["ed.edit", () => openEditor(Math.min(...g.sel))],
     null,
     ["↑ ed.move_up", () => memOp("move", -1)],
     ["↓ ed.move_down", () => memOp("move", 1)],
@@ -403,24 +460,59 @@ function openCtx(x, y) {
     ["ed.delete_shift", () => memOp("delete_shift")],
     ["ed.erase", () => memOp("erase")],
     null,
-    ["ed.clear_sel", () => { state.sel.clear(); renderSel(); }],
+    n ? [T("ctx.insert_here", { n }), () => insertFlow("scratch:" + JSON.stringify(scrTransferNums()), clicked), true]
+      : [T("ctx.insert_here_empty"), null, true],
+    ["web.to_scratch", () => addToScratch("mem")],
+    null,
+    ["ed.clear_sel", () => { g.sel.clear(); renderSel(g); }],
   ];
+}
+function openCtx(g, x, y, clicked) {
+  const menu = $("#ctx-menu");
   menu.innerHTML = "";
-  for (const it of items) {
+  for (const it of ctxItems(g, clicked)) {
     if (!it) { menu.appendChild(document.createElement("hr")); continue; }
-    const [key, fn] = it;
-    const m = key.match(/^(\S) (.*)$/);
+    const [key, fn, literal] = it;
+    const m = literal ? null : key.match(/^(\S) (.*)$/);
     const b = document.createElement("button");
     b.type = "button";
-    b.textContent = m ? `${m[1]}  ${T(m[2])}` : T(key);
-    b.addEventListener("click", () => { closeCtx(); fn(); });
+    b.textContent = literal ? key : m ? `${m[1]}  ${T(m[2])}` : T(key);
+    if (fn) b.addEventListener("click", () => { closeCtx(); fn(); });
+    else b.disabled = true;
     menu.appendChild(b);
   }
   menu.hidden = false;
   const r = menu.getBoundingClientRect();
-  menu.style.left = Math.min(x, window.innerWidth - r.width - 4) + "px";
-  menu.style.top = Math.min(y, window.innerHeight - r.height - 4) + "px";
-  menu.querySelector("button").focus();
+  menu.style.left = Math.max(4, Math.min(x, window.innerWidth - r.width - 4)) + "px";
+  menu.style.top = Math.max(4, Math.min(y, window.innerHeight - r.height - 4)) + "px";
+  const first = menu.querySelector("button:not([disabled])");
+  if (first) first.focus();
+}
+
+// ---------- obecný dialog s volbou (náhrada QMessageBox) ----------
+function ask(title, text, buttons) {
+  // buttons: [{id, label, cls}] – vrací id zvoleného, null = zrušeno (Esc)
+  return new Promise((resolve) => {
+    const dlg = $("#ask-dlg");
+    $("#ask-title").textContent = title;
+    $("#ask-text").textContent = text;
+    const box = $("#ask-btns");
+    box.innerHTML = "";
+    let result = null;
+    for (const b of buttons) {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.textContent = b.label;
+      if (b.cls) el.className = b.cls;
+      el.dataset.id = b.id;
+      el.addEventListener("click", () => { result = b.id; dlg.close(); });
+      box.appendChild(el);
+    }
+    dlg.addEventListener("close", () => resolve(result), { once: true });
+    dlg.showModal();
+    const def = box.querySelector("button.primary") || box.querySelector("button");
+    if (def) def.focus();
+  });
 }
 
 // ---------- úprava kanálu ----------
@@ -428,33 +520,46 @@ function fillSelect(sel, values, labels) {
   sel.innerHTML = "";
   values.forEach((v, i) => sel.add(new Option(labels ? labels[i] : (v === "" ? "—" : String(v)), String(v))));
 }
-function openEditor(number) {
-  const f = state.info.features;
-  const c = state.info.channels.find((x) => x.number === number);
+// nastaví hodnotu; když ji model nezná (např. výkon z bloku), přidá ji
+function setSel(sel, value) {
+  const v = String(value ?? "");
+  if (![...sel.options].some((o) => o.value === v)) sel.add(new Option(v === "" ? "—" : v, v));
+  sel.value = v;
+}
+function scrFeatures() {
+  if (!state.scrFeatures) state.scrFeatures = call("scratch_features");
+  return state.scrFeatures;
+}
+function openEditor(number, target) {
+  const isScr = target === "scr";
+  const f = isScr ? scrFeatures() : state.info.features;
+  const c = isScr ? state.scr.find((x) => x.number === number) : state.info.channels.find((x) => x.number === number);
+  if (!c) return;
+  state.editTarget = isScr ? "scr" : "mem";
   state.editing = number;
   $("#edit-title").textContent = T("edit.title", { n: number });
   $("#f-name").value = c.empty ? "" : c.name;
-  $("#f-name").maxLength = f.name_len;
+  if (isScr) $("#f-name").removeAttribute("maxlength"); else $("#f-name").maxLength = f.name_len;
   $("#f-freq").value = c.empty ? "" : mhz(c.freq);
   fillSelect($("#f-duplex"), f.duplexes.length ? f.duplexes : [""]);
-  $("#f-duplex").value = c.empty ? "" : (c.duplex || "");
+  setSel($("#f-duplex"), c.empty ? "" : (c.duplex || ""));
   $("#f-offset").value = c.offset ? mhz(c.offset) : "";
   fillSelect($("#f-mode"), f.modes);
-  $("#f-mode").value = c.empty ? (f.modes.includes("FM") ? "FM" : f.modes[0]) : c.mode;
+  setSel($("#f-mode"), c.empty || !c.mode ? (f.modes.includes("FM") ? "FM" : f.modes[0]) : c.mode);
   fillSelect($("#f-tmode"), f.tmodes.includes("") ? f.tmodes : [""].concat(f.tmodes));
-  $("#f-tmode").value = c.tmode || "";
+  setSel($("#f-tmode"), c.tmode || "");
   fillSelect($("#f-rtone"), f.tones);
   fillSelect($("#f-ctone"), f.tones);
-  $("#f-rtone").value = String(c.empty ? 88.5 : c.rtone);
-  $("#f-ctone").value = String(c.empty ? 88.5 : c.ctone);
+  setSel($("#f-rtone"), String(c.empty || !c.rtone ? 88.5 : c.rtone));
+  setSel($("#f-ctone"), String(c.empty || !c.ctone ? 88.5 : c.ctone));
   fillSelect($("#f-dtcs"), f.dtcs_codes, f.dtcs_codes.map((d) => String(d).padStart(3, "0")));
-  $("#f-dtcs").value = String(c.empty ? 23 : c.dtcs);
-  fillSelect($("#f-power"), f.powers);
+  setSel($("#f-dtcs"), String(c.empty || !c.dtcs ? 23 : c.dtcs));
+  fillSelect($("#f-power"), isScr ? [""].concat(f.powers) : f.powers);
   $("#l-power").hidden = !f.powers.length;
-  if (f.powers.length) $("#f-power").value = c.power || f.powers[0];
-  $("#l-comment").hidden = !f.has_comment;
+  if (f.powers.length) setSel($("#f-power"), isScr ? (c.power || "") : (c.power || f.powers[0]));
+  $("#l-comment").hidden = !(f.has_comment || isScr);
   $("#f-comment").value = c.comment || "";
-  $("#f-clear").hidden = c.empty;
+  $("#f-clear").hidden = c.empty || isScr;
   renderExtraFields(c);
   $("#edit-err").textContent = "";
   updateEditorVisibility();
@@ -488,6 +593,14 @@ function saveEditor(ev) {
     extra: collectExtra(),
   };
   let res;
+  if (state.editTarget === "scr") {
+    try { res = call("scratch_set", state.editing, JSON.stringify(spec)); } catch (e) { res = { ok: false, error: String(e) }; }
+    if (!res.ok) { $("#edit-err").textContent = res.error || "?"; return; }
+    setScratch(res.items);
+    $("#edit-dlg").close();
+    toast(T("ed.saved", { n: state.editing }));
+    return;
+  }
   try { res = call("set_channel", state.editing, JSON.stringify(spec)); } catch (e) { res = { ok: false, error: String(e) }; }
   if (!res.ok) { $("#edit-err").textContent = res.error || "?"; return; }
   replaceChannel(res.channel);
@@ -500,7 +613,7 @@ function renderExtraFields(c) {
   box.innerHTML = "";
   const items = c.empty ? [] : (c.extra || []);
   $("#f-extra-box").hidden = !items.length;
-  const cols = state.info.features.extra_cols;
+  const cols = items.length && state.info ? state.info.features.extra_cols : [];
   items.forEach((e, i) => {
     const lab = document.createElement("label");
     const sp = document.createElement("span");
@@ -557,6 +670,152 @@ function replaceChannel(ch) {
   renderTable();
 }
 
+// ---------- dočasný seznam ----------
+function setScratch(items, sel) {
+  state.scr = items;
+  try { localStorage.setItem("kreeket.scratch", state.kw.scratch_export()); } catch (e) { toast(T("web.storage_full"), true); }
+  const g = grids.scr;
+  const n = items.length;
+  g.sel = new Set((sel || [...g.sel]).filter((x) => x >= 1 && x <= n));
+  if (g.anchor != null && g.anchor > n) g.anchor = null;
+  renderScratch();
+}
+function scrQuery() {
+  const q = $("#scr-filter").value.trim();
+  return q.length >= 3 ? fold(q).replace(/(\d),(\d)/g, "$1.$2") : "";
+}
+// co přenést: nic označeno = vše, jinak označené (jako desktop)
+function scrTransferNums() {
+  const g = grids.scr;
+  if (g.sel.size) return [...g.sel].sort((a, b) => a - b);
+  // nic nevybráno: celý seznam, při filtru jen to, co je vidět
+  return scrQuery() ? visibleNums(g) : [];
+}
+function scrTransfer() {
+  const nums = scrTransferNums();
+  return nums.length ? state.scr.filter((c) => nums.includes(c.number)) : state.scr;
+}
+function renderScratch() {
+  const n = state.scr.length;
+  $("#scr-nav-n").textContent = n ? String(n) : "";
+  const q = scrQuery();
+  const shown = q ? state.scr.filter((c) => fold(`${c.name} ${mhz(c.freq)} ${mhz(c.offset)} ${c.comment} ${c.place}`).includes(q)) : state.scr;
+  $("#scr-table tbody").innerHTML = shown.map((c) => chanRow(c, grids.scr.sel.has(c.number), 0, c.comment || c.place)).join("");
+  trimSel(grids.scr);
+  $("#scr-count").textContent = q ? T("temp.count_filtered", { shown: shown.length, n }) : T("temp.count", { n });
+  $("#scr-empty").hidden = n > 0;
+  $("#scr-table").hidden = n === 0;
+  renderScrPositions();
+  renderSel(grids.scr);
+  if (state.page === "scr") renderTitle();
+}
+function renderScrPositions() {
+  const has = !!state.info;
+  $("#scr-insert-row").hidden = !has;
+  $("#scr-need-main").hidden = has;
+  if (!has) return;
+  const sel = $("#scr-pos");
+  const keep = sel.value;
+  const slots = call("slot_labels");
+  sel.innerHTML = "";
+  for (const sl of slots) {
+    let label = `${sl.n} — ${sl.empty ? T("temp.pos_empty") : (sl.name || "—")}`;
+    if (sl.freq) label += `  ·  ${sl.freq} MHz`;
+    sel.add(new Option(label, String(sl.n)));
+  }
+  sel.value = keep && slots.some((x) => String(x.n) === keep) ? keep : String(state.kw.free_slot());
+}
+function renderScrInsert() {
+  $("#scr-insert-lbl").textContent = T("temp.insert_n", { n: scrTransfer().length });
+}
+function scrOp(op, delta) {
+  const g = grids.scr;
+  if (op !== "clear" && !g.sel.size) { toast(T("ed.need_sel"), true); return; }
+  const res = call("scratch_op", op, JSON.stringify([...g.sel]), delta || 0);
+  g.anchor = res.sel.length ? res.sel[0] : null;
+  setScratch(res.items, res.sel);
+  scrollToSel(g);
+}
+async function scrClear() {
+  if (!state.scr.length) return;
+  const r = await ask(T("temp.clear_title"), T("temp.clear_confirm", { n: state.scr.length }),
+    [{ id: "no", label: T("temp.cancel") }, { id: "yes", label: T("temp.clear_yes"), cls: "danger" }]);
+  if (r === "yes") scrOp("clear");
+}
+// kam přidat do neprázdného seznamu (konec / začátek / nahradit)
+async function askWhere() {
+  if (!state.scr.length) return "end";
+  return ask(T("temp.add_title"), T("temp.add_q", { n: state.scr.length }), [
+    { id: null, label: T("temp.cancel") },
+    { id: "replace", label: T("temp.add_replace") },
+    { id: "start", label: T("temp.add_start") },
+    { id: "end", label: T("temp.add_end"), cls: "primary" },
+  ]);
+}
+async function addToScratch(kind, arg) {
+  if (kind === "mem") {
+    const used = state.info.channels.filter((c) => grids.mem.sel.has(c.number) && !c.empty).length;
+    if (!used) { toast(T("ed.need_sel"), true); return; }
+  }
+  const where = await askWhere();
+  if (!where) return;
+  let res;
+  if (kind === "mem") res = call("scratch_add_memories", JSON.stringify([...grids.mem.sel]), where);
+  else if (kind === "block") res = call("scratch_add_block", arg.id, where, state.lang);
+  else res = arg;      // už spočítaný import
+  if (!res.ok) { toast(T("web.error", { err: res.error || "?" }), true); return; }
+  grids.scr.sel.clear();
+  setScratch(res.items);
+  if (kind === "block") toast(T("blk.added", { n: res.added, name: arg.name }));
+  else toast(T("web.to_scratch_ok", { n: res.added }));
+}
+async function scrImport(file) {
+  if (!file) return;
+  const where = await askWhere();
+  if (!where) return;
+  const data = new Uint8Array(await file.arrayBuffer());
+  let res;
+  try { res = call("scratch_import", file.name, data, where); } catch (e) { res = { ok: false, error: String(e) }; }
+  if (!res.ok) {
+    toast(res.code === "empty" ? T("temp.import_empty") : T("temp.import_err", { err: res.error || "?" }), true);
+    return;
+  }
+  grids.scr.sel.clear();
+  setScratch(res.items);
+  toast(T("temp.import_ok", { n: res.added, file: file.name }));
+}
+// vložení do pamětí od pozice – při kolizi se zeptá (posunout / přepsat / nic)
+async function insertFlow(source, start) {
+  const chk = call("insert_check", source, start, state.lang);
+  if (!chk.ok) {
+    toast(T(chk.code === "need_main" ? "temp.need_main" : chk.code === "empty" ? "temp.empty" : "temp.pos_invalid"), true);
+    return false;
+  }
+  let mode = "overwrite";
+  if (chk.occupied > 0 || chk.oob) {
+    const text = chk.oob ? T("temp.conflict_oob", { pos: start, count: chk.count, hi: chk.hi })
+      : T("temp.conflict_msg", { pos: start, count: chk.count, n: chk.occupied });
+    mode = await ask(T("temp.conflict_title"), text, [
+      { id: null, label: T("temp.opt_nothing") },
+      { id: "overwrite", label: T("temp.opt_overwrite"), cls: "danger" },
+      { id: "shift", label: T("temp.opt_shift"), cls: "primary" },
+    ]);
+    if (!mode) return false;
+  }
+  const res = call("insert_items", source, start, mode, state.lang);
+  if (!res.ok) { toast(T("act.write_error", { err: res.error || "?" }), true); return false; }
+  state.info.channels = res.channels;
+  state.dirty = true;
+  const g = grids.mem;
+  g.sel = new Set(Array.from({ length: res.written }, (_, i) => start + i));
+  g.anchor = start;
+  renderTable();
+  renderScrPositions();
+  const msg = T("temp.inserted", { n: res.written, pos: start });
+  toast(res.warnings.length ? msg + " " + res.warnings.slice(0, 3).join(" · ") : msg, res.warnings.length > 0);
+  return true;
+}
+
 // ---------- nový obraz podle modelu ----------
 function ensureModels() {
   if (state.models) return;
@@ -584,8 +843,38 @@ function newImage(ident) {
   }
 }
 
+function newCsvList() {
+  if (state.dirty && !confirm(T("close.text"))) return;
+  const res = call("new_list");
+  if (setInfo(res)) {
+    $("#hide-empty").checked = false;
+    renderTable();
+    toast(T("act.new_created", { file: res.name }));
+  }
+}
+
+// ---------- novinky (O programu) ----------
+function renderWhatsNew() {
+  if (!state.kw) return;
+  const w = call("whatsnew");
+  const box = $("#whatsnew");
+  const head = `<h3>${esc(T("about.whatsnew", { v: w.version }))}</h3>`;
+  // body changelogu jsou česky (jako na desktopu) – ostatním odkaz na poznámky k vydání
+  if (state.lang === "cs" || state.lang === "sk") {
+    box.className = "whatsnew";
+    box.innerHTML = head + `<ul>${w.bullets.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>`;
+  } else {
+    box.className = "";
+    box.innerHTML = `<p><a href="https://github.com/michalsiman/kreeket/releases/tag/v${encodeURIComponent(w.version)}" target="_blank" rel="noopener">${esc(T("about.whatsnew", { v: w.version }))}</a></p>`;
+  }
+}
+
 // ---------- knihovna bloků ----------
-async function ensureBlocks() {
+function ensureBlocks() {
+  if (!state.blocksPromise) state.blocksPromise = loadBlocksOnce().finally(() => { if (!state.blocksLoaded) state.blocksPromise = null; });
+  return state.blocksPromise;
+}
+async function loadBlocksOnce() {
   if (state.blocksLoaded) return;
   $("#blk-status").textContent = T("blk.updating");
   try {
@@ -620,7 +909,7 @@ function renderBlocks() {
   $("#blk-list").innerHTML = res.length ? res.map((b) =>
     `<div class="item${b.id === state.blockSel ? " sel" : ""}" data-id="${esc(b.id)}"><div>${esc(b.name)}</div>`
     + `<div class="meta">${esc(T("blk.cat." + b.category))} · ${b.online ? esc(T("blk.online")) : esc(T("blk.n_channels", { n: b.n }))}`
-    + ` · ${esc(b.countries.join(", "))}</div></div>`).join("")
+    + ` · ${esc(b.countries.join(", "))}${b.local ? " · 📄" : ""}</div></div>`).join("")
     : `<p class="faint" style="padding:10px">${esc(T("blk.none_found"))}</p>`;
   $("#blk-status").textContent = T("blk.updated", { n: state.blockMeta ? state.blockMeta.n : 0 });
 }
@@ -633,13 +922,16 @@ function showBlock(id) {
     + `<td>${esc(ch.tone)}</td><td class="note">${esc(ch.note || ch.place)}</td></tr>`).join("");
   let insert;
   if (b.online) insert = `<div class="insert-row faint">${esc(T("web.online_desktop"))}</div>`;
-  else if (!state.info) insert = `<div class="insert-row"><span class="faint">${esc(T("act.need_image"))}</span></div>`;
   else {
-    const f = state.info.features;
-    const start = state.kw.free_slot();
-    insert = `<div class="insert-row"><span>${esc(T("temp.insert_n", { n: b.channels.length }))}</span>`
-      + `<input id="blk-start" type="number" min="${f.lo}" max="${f.hi}" value="${start}">`
-      + `<button id="blk-insert" class="primary">${esc(T("temp.insert_btn"))}</button></div>`;
+    insert = `<div class="insert-row"><button id="blk-to-scr" class="primary">☰ ${esc(T("blk.add"))}</button></div>`;
+    if (!state.info) insert += `<div class="insert-row"><span class="faint">${esc(T("act.need_image"))}</span></div>`;
+    else {
+      const f = state.info.features;
+      const start = state.kw.free_slot();
+      insert += `<div class="insert-row"><span>${esc(T("temp.insert_n", { n: b.channels.length }))}</span>`
+        + `<input id="blk-start" type="number" min="${f.lo}" max="${f.hi}" value="${start}">`
+        + `<button id="blk-insert">${esc(T("temp.insert_btn"))}</button></div>`;
+    }
   }
   $("#blk-detail").innerHTML = `<h2>${esc(b.name)}</h2>`
     + (b.description ? `<p>${esc(b.description)}</p>` : "")
@@ -652,17 +944,26 @@ function showBlock(id) {
       + `<th>${esc(T("blk.col.mode"))}</th><th>${esc(T("blk.col.power"))}</th><th>${esc(T("blk.col.tone"))}</th>`
       + `<th>${esc(T("blk.col.note"))}</th></tr></thead><tbody>${rows}</tbody></table></div>` : "");
   const btn = $("#blk-insert");
-  if (btn) btn.addEventListener("click", () => {
+  if (btn) btn.addEventListener("click", async () => {
     const start = parseInt($("#blk-start").value, 10);
-    const res = call("place_block", id, start, state.lang);
-    if (!res.ok) { toast(T("web.error", { err: res.error }), true); return; }
-    state.info = call("channels");
-    state.dirty = true;
-    renderTable();
-    const msg = T("web.inserted", { n: res.written, start });
-    toast(res.warnings.length ? msg + " " + res.warnings.slice(0, 3).join(" · ") : msg, res.warnings.length > 0);
-    showBlock(id);
+    if (!Number.isInteger(start)) { toast(T("temp.pos_invalid"), true); return; }
+    if (await insertFlow("block:" + id, start)) showBlock(id);
   });
+  const add = $("#blk-to-scr");
+  if (add) add.addEventListener("click", () => addToScratch("block", { id, name: b.name }));
+}
+async function loadBlockFile(file) {
+  if (!file) return;
+  const data = new Uint8Array(await file.arrayBuffer());
+  const res = call("load_block_file", file.name, data);
+  if (!res.ok) { await ask(T("blk.file_title"), T("blk.file_err", { err: res.error }), [{ id: "ok", label: "OK", cls: "primary" }]); return; }
+  if (state.page !== "blocks") showPage("blocks");
+  if (!state.blocksLoaded) await ensureBlocks();
+  $("#blk-search").value = ""; $("#blk-country").value = ""; $("#blk-cat").value = "";
+  state.blockSel = res.id;
+  renderBlocks();
+  showBlock(res.id);
+  toast(T("blk.file_ok", { name: res.name }));
 }
 
 // ---------- rádio přes kabel (Web Serial) ----------
@@ -678,7 +979,8 @@ function currentIdent() {
   if (!state.info) return null;
   const f = state.info.features;
   const m = state.models.find((x) => x.vendor === f.vendor && x.model === f.model && x.variant === f.variant);
-  return m ? m.ident : null;
+  // univerzální seznam (CSV) ani rádia v živém režimu nejsou model pro kabel
+  return m && state.kw.radio_kind(m.ident) === "clone" ? m.ident : null;
 }
 function knownIdent() {
   const last = localStorage.getItem("kreeket.model");
@@ -726,6 +1028,10 @@ function openRw(mode, opts) {
   if (!serialSupported()) { toast(T("web.serial_need"), true); return null; }
   if (mode === "write" && !state.info) { toast(T("act.need_image"), true); return null; }
   if (!state.models) state.models = JSON.parse(state.kw.models());
+  if (mode === "write" && !currentIdent()) {
+    toast(T(state.info.name.toLowerCase().endsWith(".csv") ? "web.write_csv" : "web.live_unsupported"), true);
+    return null;
+  }
   rw.mode = mode;
   const read = mode === "read";
   rw.ident = read ? knownIdent() : currentIdent();
@@ -781,7 +1087,7 @@ async function runRw(forcePick) {
     ["#rw-go", "#rw-cancel", "#rw-change", "#rw-port"].forEach((s) => { $(s).disabled = false; });
   }
   if (!res.ok) {
-    $("#rw-err").textContent = res.code === "live" ? T("web.live_unsupported")
+    $("#rw-err").textContent = res.code === "csv" ? T("web.write_csv") : res.code === "live" ? T("web.live_unsupported")
       : T(read ? "conn.read_err" : "rw.write_err", { err: res.error || "?" });
     return;
   }
@@ -803,11 +1109,9 @@ async function runRw(forcePick) {
 function wire() {
   $$("button.nav").forEach((b) => b.addEventListener("click", () => showPage(b.dataset.page)));
   $("#lang").addEventListener("change", (e) => setLang(e.target.value));
-  $("#theme-btn").addEventListener("click", () => {
-    const t = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-    document.documentElement.dataset.theme = t;
-    localStorage.setItem("kreeket.theme", t);
-    renderThemeBtn();
+  $("#theme-sel").addEventListener("change", (e) => {
+    localStorage.setItem("kreeket.theme", e.target.value);
+    applyTheme(e.target.value);
   });
   const pick = () => $("#file-in").click();
   $("#open-btn").addEventListener("click", pick);
@@ -834,64 +1138,95 @@ function wire() {
   });
   $("#rcfg-groups").addEventListener("change", onSettingChange);
   $("#rcfg-save").addEventListener("click", applySettings);
-  const tbody = $("#mem-table tbody");
-  tbody.addEventListener("click", (e) => {
-    const tr = e.target.closest("tr");
-    if (tr) selectRow(parseInt(tr.dataset.n, 10), e);
-  });
-  tbody.addEventListener("dblclick", (e) => {
-    const tr = e.target.closest("tr");
-    if (tr) openEditor(parseInt(tr.dataset.n, 10));
-  });
-  tbody.addEventListener("contextmenu", (e) => {
-    const tr = e.target.closest("tr");
-    if (!tr) return;
-    e.preventDefault();
-    const num = parseInt(tr.dataset.n, 10);
-    if (!state.sel.has(num)) selectRow(num);   // klik mimo výběr → vyber jen ten řádek
-    openCtx(e.clientX, e.clientY);
-  });
+  for (const [key, g] of Object.entries(grids)) {
+    const tbody = $(`${g.table} tbody`);
+    const target = key === "scr" ? "scr" : "mem";
+    tbody.addEventListener("click", (e) => {
+      const tr = e.target.closest("tr");
+      if (tr) selectRow(g, parseInt(tr.dataset.n, 10), e);
+    });
+    tbody.addEventListener("dblclick", (e) => {
+      const tr = e.target.closest("tr");
+      if (tr) openEditor(parseInt(tr.dataset.n, 10), target);
+    });
+    tbody.addEventListener("contextmenu", (e) => {
+      const tr = e.target.closest("tr");
+      if (!tr) return;
+      e.preventDefault();
+      const num = parseInt(tr.dataset.n, 10);
+      if (!g.sel.has(num)) selectRow(g, num);   // klik mimo výběr → vyber jen ten řádek
+      openCtx(g, e.clientX, e.clientY, num);
+    });
+  }
   document.addEventListener("mousedown", (e) => { if (!e.target.closest("#ctx-menu")) closeCtx(); });
   window.addEventListener("blur", closeCtx);
-  $(".table-wrap").addEventListener("scroll", closeCtx);
+  ["#mem-wrap", "#scr-wrap"].forEach((w) => $(w).addEventListener("scroll", closeCtx));
   document.addEventListener("keydown", (e) => {
     if (!$("#ctx-menu").hidden) {
       if (e.key === "Escape") { closeCtx(); e.preventDefault(); }
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-        const bs = $$("#ctx-menu button");
+        const bs = $$("#ctx-menu button:not([disabled])");
         const i = bs.indexOf(document.activeElement);
         bs[(i + (e.key === "ArrowDown" ? 1 : bs.length - 1)) % bs.length].focus();
         e.preventDefault();
       }
       return;
     }
-    // klávesy tabulky jen na stránce pamětí a mimo pole a dialogy
-    if (document.querySelector("dialog[open]") || state.page !== "mem" || !state.info) return;
-    if (e.target.closest("input, select, textarea")) return;
+    // klávesy tabulek jen na jejich stránce a mimo pole a dialogy
+    if (document.querySelector("dialog[open]")) return;
+    const g = state.page === "mem" && state.info ? grids.mem : state.page === "scr" ? grids.scr : null;
+    if (!g) return;
+    const tgt = e.target;
+    if (tgt && tgt.closest && tgt.closest("input, select, textarea, button")) return;
+    const isScr = g === grids.scr;
     const k = e.key;
     if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "a") {
-      state.sel = new Set(visibleNums()); renderSel(); e.preventDefault();
+      g.sel = new Set(visibleNums(g)); renderSel(g); e.preventDefault();
     } else if (k === "Delete") {
-      memOp("delete_shift"); e.preventDefault();
-    } else if (k === "Enter" && state.sel.size) {
-      openEditor(Math.min(...state.sel)); e.preventDefault();
-    } else if (k === "Escape" && state.sel.size) {
-      state.sel.clear(); renderSel();
+      if (isScr) scrOp("delete"); else memOp("delete_shift");
+      e.preventDefault();
+    } else if (k === "Enter" && g.sel.size) {
+      openEditor(Math.min(...g.sel), isScr ? "scr" : "mem"); e.preventDefault();
+    } else if (k === "Escape" && g.sel.size) {
+      g.sel.clear(); renderSel(g);
     } else if (e.altKey && (k === "ArrowUp" || k === "ArrowDown")) {
-      memOp("move", k === "ArrowUp" ? -1 : 1); e.preventDefault();
+      const d = k === "ArrowUp" ? -1 : 1;
+      if (isScr) scrOp("move", d); else memOp("move", d);
+      e.preventDefault();
     } else if ((k === "ArrowUp" || k === "ArrowDown") && !e.altKey) {
-      const vis = visibleNums();
+      const vis = visibleNums(g);
       if (!vis.length) return;
-      const cur = vis.indexOf(state.anchor);
+      const cur = vis.indexOf(g.anchor);
       const next = vis[Math.max(0, Math.min(vis.length - 1, cur < 0 ? 0 : cur + (k === "ArrowUp" ? -1 : 1)))];
       if (e.shiftKey) {
-        state.sel.add(next); state.anchor = next; renderSel();
-      } else selectRow(next);
-      const tr = $(`#mem-table tbody tr[data-n="${next}"]`);
+        g.sel.add(next); g.anchor = next; renderSel(g);
+      } else selectRow(g, next);
+      const tr = $(`${g.table} tbody tr[data-n="${next}"]`);
       if (tr) tr.scrollIntoView({ block: "nearest" });
       e.preventDefault();
     }
   });
+  // dočasný seznam
+  $("#scr-lib").addEventListener("click", () => showPage("blocks"));
+  $("#scr-import").addEventListener("click", () => $("#scr-file").click());
+  $("#scr-file").addEventListener("change", (e) => { scrImport(e.target.files[0]); e.target.value = ""; });
+  $("#scr-filter").addEventListener("input", renderScratch);
+  $("#scr-insert").addEventListener("click", () => {
+    if (!state.scr.length) { toast(T("temp.empty"), true); return; }
+    insertFlow("scratch:" + JSON.stringify(scrTransferNums()), parseInt($("#scr-pos").value, 10));
+  });
+  $("#scr-edit").addEventListener("click", () => {
+    const g = grids.scr;
+    if (!g.sel.size) { toast(T("ed.need_sel"), true); return; }
+    openEditor(Math.min(...g.sel), "scr");
+  });
+  $("#scr-up").addEventListener("click", () => scrOp("move", -1));
+  $("#scr-down").addEventListener("click", () => scrOp("move", 1));
+  $("#scr-del").addEventListener("click", () => scrOp("delete"));
+  $("#scr-clear").addEventListener("click", scrClear);
+  $("#new-csv").addEventListener("click", newCsvList);
+  $("#blk-file-btn").addEventListener("click", () => $("#blk-file").click());
+  $("#blk-file").addEventListener("change", (e) => { loadBlockFile(e.target.files[0]); e.target.value = ""; });
   $("#f-duplex").addEventListener("change", updateEditorVisibility);
   $("#f-tmode").addEventListener("change", updateEditorVisibility);
   $("#edit-form").addEventListener("submit", saveEditor);
@@ -913,7 +1248,10 @@ function wire() {
   document.addEventListener("drop", (e) => {
     e.preventDefault();
     const f = e.dataTransfer.files && e.dataTransfer.files[0];
-    if (f) openFile(f);
+    if (!f) return;
+    if (f.name.toLowerCase().endsWith(".json")) { showPage("blocks"); loadBlockFile(f); }
+    else if (state.page === "scr") scrImport(f);
+    else openFile(f);
   });
   window.addEventListener("beforeunload", (e) => { if (state.dirty) { e.preventDefault(); e.returnValue = ""; } });
 }

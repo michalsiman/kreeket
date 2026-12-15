@@ -227,11 +227,14 @@ přímém slunci.
 
 **[michalsiman.github.io/kreeket](https://michalsiman.github.io/kreeket/)** —
 stejné jádro CHIRP přímo v prohlížeči (Python zkompilovaný do WebAssembly),
-nic se neinstaluje. Otevřete `.img`, upravte paměti, vložte bloky kanálů,
-založte prázdný obraz pro svůj model a uložte ho. Vše zůstává ve vašem
-počítači. V Chrome nebo Edge umí i **číst a zapisovat rádio kabelem** (Web
-Serial) — stejnými ovladači CHIRPu jako desktopová aplikace. Bluetooth
-zatím zůstává v desktopové aplikaci.
+nic se neinstaluje. Otevřete `.img` nebo `.csv`, upravte paměti (výběr více
+řádků, menu na pravém tlačítku: posun, vložení, smazání, vyprázdnění),
+použijte **dočasný seznam** a **knihovnu bloků**, změňte **nastavení rádia**
+i rozšířené volby kanálů, založte prázdný obraz pro svůj model a uložte ho —
+se stejnými barevnými tématy jako desktop. Vše zůstává ve vašem počítači.
+V Chrome nebo Edge umí i **číst a zapisovat rádio kabelem** (Web Serial) —
+stejnými ovladači CHIRPu jako desktopová aplikace. Bluetooth a online bloky
+převaděčů zatím zůstávají v desktopové aplikaci.
 
 ## Ke stažení (hned ke spuštění)
 

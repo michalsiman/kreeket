@@ -20,17 +20,104 @@
 """ChirpOK - moderní nástroj pro programování radiostanic."""
 
 APP_NAME = "KREEKET"
-APP_VERSION = "0.1.0-dev"
+APP_VERSION = "0.2.0-beta.1"
+
+
+def _pop_arg(argv, name, has_value=False):
+    """Odebere přepínač z argv; vrátí jeho hodnotu (nebo True / None)."""
+    for i, a in enumerate(list(argv)):
+        if a == name:
+            del argv[i]
+            if has_value:
+                return argv.pop(i) if i < len(argv) else None
+            return True
+        if has_value and a.startswith(name + "="):
+            del argv[i]
+            return a.split("=", 1)[1]
+    return None
+
+
+def selftest(result_path=None) -> int:
+    """Kontrola zabaleného buildu (CI): ovladače, podpisy aktualizací, okno.
+
+    Výsledek zapíše i do souboru (na Windows nemá GUI build konzoli)."""
+    import os
+    import traceback
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    lines = []
+    code = 0
+    try:
+        from chirp.okui import compat
+        compat.ensure()
+        from chirp import directory
+        directory.import_drivers()
+        from chirp.okui import comm, updater
+        comm.register_ext_drivers()
+        n = len(directory.DRV_TO_RADIO)
+        lines.append(f"drivers={n}")
+        assert n > 300, "too few drivers"
+        try:
+            updater.verify_signature(b"x", b"A" * 88)
+            raise AssertionError("bad signature accepted")
+        except updater.UpdateError as exc:
+            assert exc.code == "bad_signature"
+        lines.append(f"update_keys={len(updater._public_keys())}")
+        lines.append(f"platform={updater.platform_key()}")
+        lines.append(f"install_root={updater.install_root()}")
+        from PySide6.QtWidgets import QApplication
+        app = QApplication.instance() or QApplication([])
+        from chirp.okui import qt_app
+        win = qt_app.ChirpOKWindow()
+        win.close()
+        del app
+        lines.append(f"version={APP_VERSION}")
+        lines.append("SELFTEST OK")
+    except Exception:
+        code = 1
+        lines.append("SELFTEST FAILED")
+        lines.append(traceback.format_exc())
+    text = "\n".join(lines)
+    print(text)
+    if result_path:
+        try:
+            with open(result_path, "w", encoding="utf-8") as f:
+                f.write(text + "\n")
+        except OSError:
+            pass
+    return code
 
 
 def run():
     """Vstupní bod konzolového příkazu ``chirpok``."""
-    import os
+    import sys
+    argv = sys.argv
+    if any(a == "--selftest" or a.startswith("--selftest=") for a in argv):
+        out = None
+        for a in argv:
+            if a.startswith("--selftest="):
+                out = a.split("=", 1)[1]
+        sys.exit(selftest(out))
+    # po aktualizaci: počkej, až stará verze skončí (uvolní zámek i soubory)
+    wait_pid = _pop_arg(argv, "--wait-for-pid", has_value=True)
+    if wait_pid and wait_pid.isdigit():
+        from chirp.okui import updater
+        updater.wait_for_pid(int(wait_pid))
+    os_env = __import__("os").environ
+    upd_from = _pop_arg(argv, "--updated-from", has_value=True)
+    if upd_from:
+        os_env["KREEKET_UPDATED_FROM"] = upd_from
+    if _pop_arg(argv, "--update-failed"):
+        os_env["KREEKET_UPDATE_FAILED"] = "1"
     from chirp.okui import singleton
     if not singleton.acquire():
         print("KREEKET už běží – druhá instance se nespustí "
               "(zápis do radia přes USB vyžaduje jen jednu instanci).")
         return
+    try:
+        from chirp.okui import updater
+        updater.cleanup_leftovers()          # zbytky po minulé aktualizaci
+    except Exception:
+        pass
     from chirp.okui import compat
     compat.ensure()
     from chirp.okui.qt_app import main

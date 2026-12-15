@@ -50,6 +50,10 @@ bloky kanálů z GitHubu a rozhraní v **10 jazycích**.
 - ⚙️ **Nastavení rádia** generované z ovladače a doplňkové volby u kanálů
   (APRS, scan listy, scrambler, signalizace…).
 - 🎨 **10 barevných témat** — včetně vysokého kontrastu pro práci na slunci.
+- 🔄 **Bezpečné aktualizace jedním tlačítkem** — nové verze (volitelně
+  i beta) přicházejí z GitHub Releases; každé vydání je podepsané a před
+  instalací ověřené.
+- 💻 **Linux, Windows i macOS** — hotové balíčky, Python není potřeba.
 - 🔁 **Kompatibilní s CHIRPem** — jádro programu *je* CHIRP, průběžně
   slučované s upstreamem; soubory `.img` fungují oběma směry.
 - 🛡️ **Žádné nechtěné změny** — kolečko myši při rolování nemění rozbalovací
@@ -208,14 +212,40 @@ Hotové balíčky jsou u každého
 [**vydání (Release)**](https://github.com/michalsiman/kreeket/releases) —
 Python není potřeba:
 
-- **Windows** — stáhněte `kreeket-windows-x86_64.zip`, rozbalte kamkoli
-  a spusťte `kreeket.exe`.
-- **Linux** — stáhněte `kreeket-linux-x86_64.tar.gz`, rozbalte
-  (`tar -xzf kreeket-linux-x86_64.tar.gz`) a spusťte `./kreeket/kreeket`. Pro
-  přístup k USB kabelu se přidejte do skupiny `dialout` (viz níže).
+| Systém | Soubor | Spuštění |
+|---|---|---|
+| **Windows** 10/11 | `kreeket-windows-x86_64.zip` | Rozbalte kamkoli, spusťte `kreeket\kreeket.exe`. |
+| **Linux** x86_64 | `kreeket-linux-x86_64.tar.gz` | `tar -xzf kreeket-linux-x86_64.tar.gz`, spusťte `./kreeket/kreeket`. Pro USB kabel se přidejte do skupiny `dialout` (viz níže). |
+| **macOS** 11+ (Apple Silicon) | `kreeket-macos-arm64.tar.gz` | Rozbalte a přesuňte **KREEKET.app** do *Aplikací*. |
+| **macOS** 11+ (Intel) | `kreeket-macos-x86_64.tar.gz` | Stejně jako výše. |
 
-> Jde o rané vývojové sestavení bez podpisu, takže Windows SmartScreen nebo
-> antivirus může při prvním spuštění varovat.
+> Balíčky nejsou podepsané certifikátem Applu ani Microsoftu. **Windows**
+> SmartScreen může při prvním spuštění varovat (*Další informace → Přesto
+> spustit*). Na **macOS** aplikaci poprvé spusťte pravým tlačítkem →
+> *Otevřít* (nebo *Nastavení systému → Soukromí a zabezpečení → Přesto
+> otevřít*).
+
+## Aktualizace a bezpečnost
+
+*O programu → Zkontrolovat aktualizace* hledá novou verzi v GitHub Releases;
+se zaškrtnutým *Nabízet i beta verze* nabízí i předběžné verze. Tlačítko
+**Aktualizovat a restartovat** stáhne balíček pro váš systém, vymění
+nainstalovanou kopii a spustí novou verzi. Neuložené paměti nabídne nejdřív
+uložit.
+
+Aktualizace jsou chráněné tak, aby vám nikdo nemohl podstrčit jiný software:
+
+- každé vydání nese manifest s velikostí a otiskem **SHA-256** každého
+  balíčku, **podepsaný Ed25519**; soukromý klíč nikdy neopouští počítač
+  vydavatele (není na GitHubu ani v CI), veřejné klíče jsou zabudované
+  v aplikaci;
+- KREEKET nainstaluje jen vydání s platným podpisem, se souhlasící verzí
+  novější než běžící (žádný návrat ke starší) a s balíčkem, který odpovídá
+  podepsané velikosti i otisku;
+- stahuje se jen přes HTTPS z GitHubu a archivy se rozbalují bezpečně (žádné
+  cesty mimo cílovou složku, žádné odkazy ven).
+
+Podrobnosti a otisky klíčů: [`SECURITY.md`](SECURITY.md).
 
 ## Instalace ze zdrojových kódů
 

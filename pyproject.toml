@@ -22,13 +22,16 @@ dependencies = [
 [project.optional-dependencies]
 ok = [
     'PySide6-Essentials>=6.6',
+    # ověřování podpisu aktualizací (Ed25519) a certifikáty pro HTTPS
+    'cryptography>=41',
+    'certifi',
 ]
 ble = [
     # bezdrátová komunikace s radiostanicemi přes Bluetooth LE (KREEKET)
     'bleak>=0.22',
 ]
 build = [
-    # balení samostatných buildů KREEKETu (Win/Linux) přes PyInstaller
+    # balení samostatných buildů KREEKETu (Linux/Windows/macOS) přes PyInstaller
     'pyinstaller>=6',
 ]
 wx = [

@@ -37,7 +37,7 @@ from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
                                QGridLayout, QScrollArea, QSpinBox, QMessageBox,
                                QDialog, QFormLayout, QDialogButtonBox,
                                QCompleter, QProgressBar, QPlainTextEdit,
-                               QDoubleSpinBox, QAbstractSpinBox,
+                               QDoubleSpinBox, QAbstractSpinBox, QTextBrowser,
                                QAbstractScrollArea)
 
 from chirp.okui import (APP_NAME, APP_VERSION, backend, blocks, updater,
@@ -1749,12 +1749,14 @@ class _Worker(QRunnable):
         super().__init__()
         self.fn = fn
         self.signals = _Signals()
+        self.last_exc = None
 
     def run(self):
         try:
             result = self.fn(self.signals)
         except Exception as exc:  # noqa: BLE001
             traceback.print_exc()
+            self.last_exc = exc
             self.signals.error.emit(str(exc))
             return
         self.signals.done.emit(result)
@@ -2081,6 +2083,8 @@ class ChirpOKWindow(QMainWindow):
         if i == NAV_TEMP:
             n = sum(1 for c in self.scratch if not c.empty)
             return f"{label} ({n})"
+        if i == NAV_ABOUT and getattr(self, "_update", None):
+            return f"{label}  ●"
         return label
 
     def _update_nav_counts(self):
@@ -5030,6 +5034,15 @@ class ChirpOKWindow(QMainWindow):
 
         # malé tlačítko aktualizace dole + volba beta verzí
         bottom = QHBoxLayout()
+        info = getattr(self, "_update", None)
+        if info:
+            newl = QLabel(t("upd.about_new", v=info.version)
+                          + ("  (beta)" if info.is_beta else ""))
+            newl.setStyleSheet(f"color:{T.ACCENT}; font-weight:600;")
+            bottom.addWidget(newl)
+            bottom.addWidget(self._primary_btn(
+                t("upd.open"), lambda: self._update_dialog(self._update)))
+            bottom.addSpacing(16)
         upd = self._btn(t("about.check_update"),
                         lambda: self._start_update_check(manual=True))
         bottom.addWidget(upd)
@@ -5196,24 +5209,245 @@ class ChirpOKWindow(QMainWindow):
 
     # ================= aktualizace =================
     def _start_update_check(self, manual=False):
+        """Najde novější podepsané vydání na GitHubu (na pozadí). Při ručním
+        spuštění rovnou otevře dialog aktualizace, nebo oznámí výsledek."""
         if manual:
             self._set_status(t("upd.checking"))
 
         def job(sig):
-            return updater.check_for_update(APP_VERSION)
+            return updater.check(APP_VERSION)
 
         worker = _Worker(job)
 
-        def done(info):
-            if info:
-                self._update = info
-                key = "upd.available_beta" if info.is_beta else "upd.available"
-                self.notify(t(key, v=info.version))
+        def done(res):
+            self._update = res.info
+            self._update_rejected = res.rejected
+            self._mark_update_nav()
+            if self._nav == NAV_ABOUT and not manual:
+                self._show_about()
+            if res.info:
+                key = ("upd.available_beta" if res.info.is_beta
+                       else "upd.available")
+                self.notify(t(key, v=res.info.version))
+                if manual:
+                    if self._nav == NAV_ABOUT:
+                        self._show_about()
+                    self._update_dialog(res.info)
             elif manual:
-                self.notify(t("upd.latest"))
+                if res.rejected:
+                    self.notify(t("upd.rejected", v=res.rejected[0][0]))
+                else:
+                    self.notify(t("upd.latest"))
+                if self._nav == NAV_ABOUT:
+                    self._show_about()
+
+        def err(msg):
+            if manual:
+                self.notify(t("upd.check_err", err=msg))
 
         worker.signals.done.connect(done)
+        worker.signals.error.connect(err)
         self._start(worker)
+
+    def _mark_update_nav(self):
+        """Tečka u „O programu", když čeká nová verze."""
+        items = getattr(self, "_nav_items", None)
+        if not items or self._nav_collapsed:
+            return
+        try:
+            items[NAV_ABOUT].setText(self._nav_text(NAV_ABOUT))
+        except RuntimeError:
+            pass
+
+    def _show_update_result_from_args(self):
+        """Hláška po restartu z aktualizace (předává ji ``run()`` v env)."""
+        old = os.environ.pop("KREEKET_UPDATED_FROM", "")
+        if old:
+            self.notify(t("upd.done_from", old=old, new=APP_VERSION))
+        if os.environ.pop("KREEKET_UPDATE_FAILED", ""):
+            QMessageBox.warning(self, t("upd.title"),
+                                t("upd.failed_restart"))
+
+    def _update_error_text(self, exc) -> str:
+        code = getattr(exc, "code", "")
+        if code in ("network", "rate_limit", "bad_hash", "bad_archive",
+                    "bad_signature", "cancelled"):
+            return t("upd.err." + code, err=getattr(exc, "detail", "")
+                     or str(exc))
+        return t("upd.failed", err=str(exc))
+
+    def _update_dialog(self, info):
+        """Dialog aktualizace: co je nového, stažení s ověřením, restart."""
+        root = updater.install_root()
+        blocker = updater.self_update_blocker(root)
+        dlg = FramedDialog(self, t("upd.title"))
+        dlg.resize(640, 560)
+        lay = QVBoxLayout(dlg.body)
+        lay.setSpacing(10)
+
+        head = QLabel(t("upd.versions", cur=APP_VERSION, new=info.version))
+        head.setStyleSheet("font-size:15px; font-weight:700;")
+        lay.addWidget(head)
+        if info.is_beta:
+            beta = QLabel(t("upd.is_beta"))
+            beta.setObjectName("warn")
+            lay.addWidget(beta)
+
+        lay.addWidget(self._settings_heading(t("upd.notes")))
+        notes = QTextBrowser()
+        notes.setOpenExternalLinks(True)
+        if info.notes.strip():
+            notes.setMarkdown(info.notes)
+        else:
+            notes.setPlainText(t("upd.no_notes"))
+        lay.addWidget(notes, 1)
+
+        secure = QLabel("🔒  " + t("upd.secure"))
+        secure.setObjectName("dim")
+        secure.setWordWrap(True)
+        lay.addWidget(secure)
+
+        status = QLabel(t("upd.blk." + blocker) if blocker else "")
+        status.setWordWrap(True)
+        if blocker:
+            status.setObjectName("warn")
+        lay.addWidget(status)
+        bar = QProgressBar()
+        bar.setRange(0, 1000)
+        bar.setValue(0)
+        bar.setTextVisible(False)
+        bar.setFixedHeight(8)
+        bar.setVisible(False)
+        lay.addWidget(bar)
+
+        btns = QHBoxLayout()
+        page_btn = self._btn(t("upd.page"), lambda: QDesktopServices.openUrl(
+            QUrl(info.page_url)))
+        btns.addWidget(page_btn)
+        btns.addStretch(1)
+        later_btn = self._btn(t("upd.later"), dlg.reject)
+        btns.addWidget(later_btn)
+        install_btn = self._primary_btn(t("upd.install"), lambda: None)
+        install_btn.setEnabled(blocker is None)
+        btns.addWidget(install_btn)
+        lay.addLayout(btns)
+
+        state = {"cancel": False, "busy": False}
+
+        def on_reject():
+            state["cancel"] = True
+        dlg.rejected.connect(on_reject)
+
+        def start():
+            if state["busy"] or not self._confirm_unsaved_for_update():
+                return
+            state["busy"] = True
+            install_btn.setEnabled(False)
+            bar.setVisible(True)
+            status.setObjectName("")
+            status.setStyleSheet("")
+            status.setText(t("upd.progress", done="0.0",
+                             total=f"{info.size / 1e6:.1f}"))
+            staging_parent = os.path.dirname(root)
+
+            def job(sig):
+                import tempfile
+                tmp = tempfile.mkdtemp(prefix="kreeket-dl-")
+                try:
+                    last = [0.0]
+
+                    def prog(got, total):
+                        now = time.monotonic()
+                        if now - last[0] > 0.1 or got >= total:
+                            last[0] = now
+                            sig.progress.emit(f"{got}/{total}")
+                    path = updater.download(
+                        info, tmp, progress=prog,
+                        cancel=lambda: state["cancel"])
+                    sig.progress.emit("verify")
+                    return updater.prepare(path, root, info.version)
+                finally:
+                    import shutil
+                    shutil.rmtree(tmp, ignore_errors=True)
+
+            worker = _Worker(job)
+
+            def on_progress(msg):
+                try:
+                    if msg == "verify":
+                        bar.setRange(0, 0)
+                        status.setText(t("upd.verifying"))
+                        return
+                    got, total = (int(x) for x in msg.split("/"))
+                    bar.setValue(int(1000 * got / max(1, total)))
+                    status.setText(t("upd.progress", done=f"{got / 1e6:.1f}",
+                                     total=f"{total / 1e6:.1f}"))
+                except RuntimeError:
+                    pass
+
+            def on_done(new_top):
+                try:
+                    status.setText(t("upd.restarting"))
+                    updater.apply(new_top, root,
+                                  ["--updated-from", APP_VERSION])
+                except Exception as exc:          # noqa: BLE001
+                    LOG.exception("Aktualizace: výměna selhala")
+                    state["busy"] = False
+                    bar.setVisible(False)
+                    status.setText(self._update_error_text(exc))
+                    install_btn.setEnabled(True)
+                    return
+                LOG.info("Aktualizace na %s připravena – restart",
+                         info.version)
+                self._dirty = False          # uloženo/zahozeno výše
+                dlg.accept()
+                QTimer.singleShot(150, QApplication.instance().quit)
+
+            def on_error(msg):
+                state["busy"] = False
+                try:
+                    bar.setRange(0, 1000)
+                    bar.setVisible(False)
+                    status.setText(self._update_error_text(
+                        worker.last_exc or Exception(msg)))
+                    install_btn.setEnabled(True)
+                except RuntimeError:
+                    pass
+                updater.cleanup_leftovers(root) if staging_parent else None
+
+            worker.signals.progress.connect(on_progress)
+            worker.signals.done.connect(on_done)
+            worker.signals.error.connect(on_error)
+            self._start(worker)
+
+        install_btn.clicked.disconnect()
+        install_btn.clicked.connect(start)
+        self._upd_dialog = dlg                       # pro testy
+        if not getattr(self, "_upd_no_exec", False):
+            dlg.exec()
+        return dlg
+
+    def _confirm_unsaved_for_update(self) -> bool:
+        """Před restartem: neuložené změny v pamětech uložit / zahodit."""
+        if not getattr(self, "_dirty", False):
+            return True
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Warning)
+        box.setWindowTitle(t("upd.title"))
+        box.setText(t("upd.unsaved"))
+        save = box.addButton(t("close.save"), QMessageBox.AcceptRole)
+        box.addButton(t("close.discard"), QMessageBox.DestructiveRole)
+        cancel = box.addButton(t("temp.cancel"), QMessageBox.RejectRole)
+        self._style_cancel(cancel)
+        box.setDefaultButton(save)
+        box.setEscapeButton(cancel)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is cancel:
+            return False
+        if clicked is save:
+            return bool(self._save_image())
+        return True
 
 
 class _SimpleModel(QAbstractTableModel):
@@ -5258,6 +5492,7 @@ def main(argv=None):
     app.setDesktopFileName("chirpok")
     win = ChirpOKWindow()
     win.show()
+    QTimer.singleShot(400, win._show_update_result_from_args)
     # volitelně otevřít soubor zadaný na příkazové řádce (asociace souborů)
     for arg in argv[1:]:
         if arg and not arg.startswith("-") and os.path.exists(arg):

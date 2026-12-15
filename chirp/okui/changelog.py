@@ -15,33 +15,14 @@ from chirp.okui import APP_VERSION
 
 # (verze, [body změn])
 ENTRIES: list[tuple[str, list[str]]] = [
-    ("0.1.0-dev", [
-        "Nativní rozhraní Qt (PySide6) – rychlá tabulka pamětí i pro tisíce "
-        "řádků.",
-        "Editace pamětí přímo v tabulce (dvojklik na buňku) a ukládání do "
-        "obrazu radia.",
-        "Výběr pamětí přes zatrhávátka a blokové operace: posun nahoru/dolů, "
-        "vložení řádku, smazání, vyprázdnění.",
-        "Fulltextový filtr pamětí (hledá v názvu i frekvenci) a sloupec "
-        "Poznámka.",
-        "Opraven prázdný rámeček vlevo dole a pod tabulkou: vodorovné "
-        "posuvníky mají styl jako svislé a levé menu se šířkou přizpůsobí "
-        "nejdelší položce (žádné rolování do strany).",
-        "Čtyři nová barevná témata: Forest (tmavé zelené), Rosé a Ocean "
-        "(světlá) a Vysoký kontrast (černá/bílá/žlutá, čitelné i na slunci).",
-        "Kolečko myši už nemění rozbalovací seznamy ani číselná pole (celý "
-        "program) – při rolování se nastavení omylem nepřepíše, stránka "
-        "roluje dál.",
-        "Dialogy (knihovna bloků, úprava kanálu, BLE) mají stejnou horní "
-        "lištu jako hlavní okno.",
-        "Jádro CHIRP sloučeno s upstreamem (15. 12. 2026) – obrazy .img "
-        "zůstávají plně kompatibilní v obou směrech.",
-        "Fulltextový filtr i v Dočasném seznamu – filtruje sám od 3 znaků "
-        "(název, RX/TX kmitočet, poznámka; bez ohledu na diakritiku, "
-        "desetinná čárka i tečka).",
-        "Sbalitelné levé menu s ikonami a vlastní tmavá/světlá lišta okna.",
-        "Světlý i tmavý motiv, čeština / slovenština / angličtina.",
-        "Kontrola jediné instance a automatická kontrola aktualizací.",
+    ("0.2.0-beta.1", [
+        "Bezpečné aktualizace z GitHubu: „Zkontrolovat aktualizace“ najde "
+        "novou verzi (volitelně i beta) a tlačítkem „Aktualizovat a "
+        "restartovat“ ji nainstaluje. Každé vydání je podepsané (Ed25519) "
+        "a balíček se ověřuje otiskem SHA-256 – podvržený soubor se "
+        "nenainstaluje.",
+        "Hotové balíčky pro Linux, Windows a nově i macOS (Apple Silicon "
+        "i Intel, nepodepsané).",
         "Knihovna bloků kanálů: bloky (PMR446, CB, námořní VHF, letiště, "
         "sdílené kanály, převaděče…) se stahují na vyžádání z veřejného "
         "repozitáře github.com/michalsiman/kreeket-blocks – hledání, filtr "
@@ -54,6 +35,37 @@ ENTRIES: list[tuple[str, list[str]]] = [
         "z bloků.",
         "Při zápisu bloků do rádia se nastaví i výkon, DCS a cross tóny; "
         "nepodporovaný mód se nahradí příbuzným (NFM→FM, NAM→AM).",
+        "Fulltextový filtr i v Dočasném seznamu – filtruje sám od 3 znaků "
+        "(název, RX/TX kmitočet, poznámka; bez ohledu na diakritiku, "
+        "desetinná čárka i tečka).",
+        "Nový obraz podle vybraného modelu (paměti i nastavení) a nastavení "
+        "rádia hned po výběru modelu; ✓ v seznamu označuje modely, které "
+        "fungují i bez čtení z rádia. Test spojení po kabelu.",
+        "Čtyři nová barevná témata: Forest (tmavé zelené), Rosé a Ocean "
+        "(světlá) a Vysoký kontrast (černá/bílá/žlutá, čitelné i na slunci).",
+        "Kolečko myši už nemění rozbalovací seznamy ani číselná pole (celý "
+        "program) – při rolování se nastavení omylem nepřepíše, stránka "
+        "roluje dál.",
+        "Dialogy mají stejnou horní lištu jako hlavní okno; opraveny "
+        "vodorovné posuvníky a šířka levého menu.",
+        "Jádro CHIRP sloučeno s upstreamem (15. 12. 2026) – obrazy .img "
+        "zůstávají plně kompatibilní v obou směrech.",
+        "Překlady do 10 jazyků (čeština, slovenština, angličtina, němčina, "
+        "polština, francouzština, chorvatština, srbština, černohorština, "
+        "ukrajinština).",
+    ]),
+    ("0.1.0-dev", [
+        "Nativní rozhraní Qt (PySide6) – rychlá tabulka pamětí i pro tisíce "
+        "řádků.",
+        "Editace pamětí přímo v tabulce (dvojklik na buňku) a ukládání do "
+        "obrazu radia.",
+        "Výběr pamětí přes zatrhávátka a blokové operace: posun nahoru/dolů, "
+        "vložení řádku, smazání, vyprázdnění.",
+        "Fulltextový filtr pamětí (hledá v názvu i frekvenci) a sloupec "
+        "Poznámka.",
+        "Sbalitelné levé menu s ikonami a vlastní tmavá/světlá lišta okna.",
+        "Bluetooth LE pro Quansheng UV-K10 Pro.",
+        "Kontrola jediné instance.",
     ]),
 ]
 

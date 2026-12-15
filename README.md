@@ -50,6 +50,10 @@ blocks from GitHub and an interface in **10 languages**.
 - ⚙️ **Radio settings** generated from the driver, plus per-channel extras
   (APRS, scan lists, scrambler, signalling…).
 - 🎨 **10 colour themes** — including a high-contrast one for bright sunlight.
+- 🔄 **Secure one-click updates** — new versions (and optional betas) come
+  from GitHub Releases; every release is signed and verified before it is
+  installed.
+- 💻 **Linux, Windows and macOS** — ready-to-run packages, no Python needed.
 - 🔁 **Compatible with CHIRP** — the radio core *is* CHIRP, kept in sync with
   upstream; `.img` files open in both directions.
 - 🛡️ **No accidental changes** — the mouse wheel never changes drop-down lists
@@ -205,18 +209,42 @@ bright sunlight.
 
 ## Download (ready-to-run)
 
-Prebuilt bundles are attached to each
+Prebuilt packages are attached to each
 [**Release**](https://github.com/michalsiman/kreeket/releases) — no Python
 needed:
 
-- **Windows** — download `kreeket-windows-x86_64.zip`, unzip it anywhere, run
-  `kreeket.exe`.
-- **Linux** — download `kreeket-linux-x86_64.tar.gz`, extract it
-  (`tar -xzf kreeket-linux-x86_64.tar.gz`), run `./kreeket/kreeket`. For USB
-  cable access add yourself to the `dialout` group (see below).
+| System | File | How to run |
+|---|---|---|
+| **Windows** 10/11 | `kreeket-windows-x86_64.zip` | Unzip anywhere, run `kreeket\kreeket.exe`. |
+| **Linux** x86_64 | `kreeket-linux-x86_64.tar.gz` | `tar -xzf kreeket-linux-x86_64.tar.gz`, run `./kreeket/kreeket`. For a USB cable join the `dialout` group (see below). |
+| **macOS** 11+ (Apple Silicon) | `kreeket-macos-arm64.tar.gz` | Unpack, move **KREEKET.app** to *Applications*. |
+| **macOS** 11+ (Intel) | `kreeket-macos-x86_64.tar.gz` | Same as above. |
 
-> These are early development builds — unsigned, so Windows SmartScreen or your
-> antivirus may warn on first run.
+> The packages are not code-signed by Apple or Microsoft. **Windows**
+> SmartScreen may warn on first run (*More info → Run anyway*). On **macOS**
+> start the app the first time with right-click → *Open* (or *System Settings
+> → Privacy & Security → Open Anyway*).
+
+## Updates & security
+
+*About → Check for updates* looks for a newer version on GitHub Releases;
+with *Offer beta versions* it also offers pre-releases. **Update and restart**
+downloads the package for your system, replaces the installed copy and starts
+the new version. Unsaved memories are offered for saving first.
+
+Updates are protected so that nobody can slip you different software:
+
+- every release carries a manifest with the size and **SHA-256** of each
+  package, **signed with Ed25519**; the private key never leaves the
+  publisher's computer (it is not on GitHub or in CI), the public keys are
+  built into the app;
+- KREEKET installs only a release whose signature is valid, whose version
+  matches and is newer than the running one (no downgrades), and whose
+  package matches the signed size and fingerprint;
+- downloads use HTTPS to GitHub only, and archives are unpacked safely (no
+  paths outside the target folder, no links pointing out).
+
+Details and key fingerprints: [`SECURITY.md`](SECURITY.md).
 
 ## Install from source
 

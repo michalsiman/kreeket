@@ -22,7 +22,12 @@ ChirpOK je odvozené dílo projektu CHIRP (GPLv3). Tento soubor dokumentuje
     data převedena do repozitáře bloků).
   - `repeaters.py` – stažení seznamu převaděčů (prevadece.smoce.net,
     RepeaterBook) včetně souřadnic; používají ho online bloky.
-  - `updater.py` – kontrola a nabídka automatické aktualizace.
+  - `updater.py` – bezpečné aktualizace z GitHub Releases: podepsaný
+    manifest (Ed25519, offline klíč), ověření SHA-256, ochrana proti návratu
+    ke starší verzi, bezpečné rozbalení a výměna instalace (Linux, Windows,
+    macOS). Podpis vydání: `tools/release.py`; postup v `SECURITY.md`.
+  - `packaging/kreeket.spec` – PyInstaller build pro Linux, Windows a macOS
+    (`KREEKET.app`); `--selftest` ověří zabalený build v CI.
   - `compat.py` – lehký shim, aby šly datové zdroje CHIRP (`chirp.sources`)
     použít bez wxPython.
 

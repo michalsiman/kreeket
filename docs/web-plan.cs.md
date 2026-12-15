@@ -17,7 +17,8 @@
   `web/app/serial.js` a `WebSerialPipe` v `kreeket_web.py`) – etapa 3;
   ověřeno testem proti emulátoru UV-5R (`web/test_fake_uv5r.js`) se
   skutečným ovladačem CHIRP: čtení 104 bloků za 6 s, zápis 385 bloků za 21 s.
-  Rádia v živém režimu (CAT) zatím ne;
+  **Na skutečném rádiu ověřeno 15. 12. 2026: Quansheng UV-K10 Pro po kabelu
+  – čtení i zápis bez problémů.** Rádia v živém režimu (CAT) zatím ne;
 - Python (Pyodide) i jádro CHIRP se načítají z téhož webu – žádné cizí CDN;
   Pyodide je připnutý otiskem SHA-256, stránka má přísné CSP.
 

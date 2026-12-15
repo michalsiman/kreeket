@@ -1038,7 +1038,14 @@ function fillRwModels() {
 function showModelPicker(show) {
   $("#rw-model-box").hidden = !show;
   $("#rw-model-line").hidden = show || !rw.ident;
-  if (show) { $("#rw-search").value = ""; $("#rw-model").value = ""; fillRwModels(); $("#rw-search").focus(); }
+  if (show) {
+    $("#rw-search").value = "";
+    $("#rw-model").value = "";
+    fillRwModels();          // předvybere rw.ident (naposledy použitý model)
+    const o = $("#rw-model").selectedOptions[0];
+    if (o) o.scrollIntoView({ block: "center" });
+    $("#rw-search").focus();
+  }
 }
 function rwReset() {
   $("#rw-bar-box").hidden = true;
@@ -1076,7 +1083,10 @@ function openRw(mode, opts) {
   $("#rw-title").textContent = T(read ? "rw.read_title" : "rw.write_title");
   $("#rw-model-name").textContent = rw.ident ? modelLabel(rw.ident) : "";
   $("#rw-change").hidden = !read;
-  showModelPicker(read && !rw.ident);
+  // rovnou číst jen model otevřeného obrazu; naposledy použitý model (třeba
+  // z minula) jen předvybrat – připojené rádio může být jiné
+  const sure = read && currentIdent();
+  showModelPicker(read && !sure);
   const n = usedCount();
   const confirmRead = read && state.dirty && n > 0;
   $("#rw-text").textContent = read ? (confirmRead ? T("rw.read_confirm", { n }) : "") : T("rw.write_confirm", { n });
@@ -1086,7 +1096,7 @@ function openRw(mode, opts) {
   $("#rw-dlg").showModal();
   // známý model a nic neuloženého → rovnou číst (klik na „Načíst z rádia“
   // je zároveň gesto, které prohlížeč chce pro výběr portu)
-  if (read && rw.ident && !confirmRead && !opts.noAuto) return runRw();
+  if (read && sure && !confirmRead && !opts.noAuto) return runRw();
   return null;
 }
 async function runRw(forcePick) {

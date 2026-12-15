@@ -259,6 +259,14 @@ try:
     check(c5["name"] == "CABLE" and c5["freq"] == 433500000,
           f"po zápisu a novém čtení kanál 5 = {c5['name']} {c5['freq']}")
     check(ev("window.__picks") == 1, "zapamatovaný port – prohlížeč se znovu neptal")
+    # bez obrazu, jen s naposledy použitým modelem → výběr s předvolbou, nic se nečte
+    r0 = ev("window.__fake.reads")
+    ev("localStorage.setItem('kreeket.model', currentIdent()); window.__saveInfo = state.info; state.info = null; openRw('read')")
+    time.sleep(0.3)
+    pre = ev("document.querySelector('#rw-model').value")
+    check(not ev("document.querySelector('#rw-model-box').hidden") and pre == ev("localStorage.getItem('kreeket.model')")
+          and ev("window.__fake.reads") == r0, f"bez obrazu: zeptá se na model (předvybrán {pre}), nečte hned")
+    ev("document.querySelector('#rw-dlg').close(); state.info = window.__saveInfo")
     # bez obrazu a bez uloženého modelu → ukáže se výběr modelu
     ev("localStorage.removeItem('kreeket.model'); window.__saveInfo = state.info; state.info = null; openRw('read', {noAuto: true})")
     check(not ev("document.querySelector('#rw-model-box').hidden"), "bez známého modelu se nabídne výběr")

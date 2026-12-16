@@ -38,6 +38,8 @@ interface NativeLink {
     fun close()
     fun pairCount(): Int
     fun usePair(i: Int)
+    /** Krátký popis linky (služby) pro chybová hlášení. */
+    fun pairName(i: Int): String = ""
     /** Přerušení přenosu uživatelem (Zrušit) – probíhající čtení/zápis selže. */
     fun abort() {}
 }
@@ -337,6 +339,7 @@ class BleSession private constructor(private val ctx: Context, private val addre
     fun rxSize(): Int = rx.size()
     fun rxClear() = rx.clear()
     fun pairCount(): Int = pairs.size
+    fun pairName(i: Int): String = pairs.getOrNull(i)?.let { "${it.service}".take(8) + " (" + "${it.rx.uuid}".take(8) + "/" + "${it.tx.uuid}".take(8) + ")" } ?: ""
 
     internal fun closeGatt() {
         gatt?.let { g ->
@@ -378,6 +381,7 @@ class BleLinkNative(private val s: BleSession, private val pairIdx: Int) : Nativ
     override fun resetInput() = s.rxClear()
     override fun close() { /* spojení zůstává pro další přenos */ }
     override fun pairCount(): Int = s.pairCount()
+    override fun pairName(i: Int): String = s.pairName(i)
     override fun usePair(i: Int) {
         try {
             s.usePair(i)

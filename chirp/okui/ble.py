@@ -357,6 +357,19 @@ class BlePipe:
         with self._lock:
             self._buf.clear()
 
+    def drain(self, wait=0.8) -> bytes:
+        """Počká a zahodí, co rádio (BLE modul) poslalo samo od sebe – např.
+        úvodní hlášku po připojení, která by rozhodila handshake ovladače."""
+        import time
+        time.sleep(wait)
+        with self._lock:
+            junk = bytes(self._buf)
+            self._buf.clear()
+        if junk:
+            LOG.info("BLE: zahozeno %d B od rádia před handshake: %s",
+                     len(junk), junk[:32].hex(" "))
+        return junk
+
     def reset_output_buffer(self):
         pass
 

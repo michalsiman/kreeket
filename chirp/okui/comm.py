@@ -428,17 +428,27 @@ def read_memories_ble(ident: str, address: str,
         for i, (rx, tx, su) in enumerate(pairs):
             if i > 0:
                 pipe.use_pair(rx, tx)    # jen přepni linku, zůstává připojeno
-            radio = cls(pipe)
-            # Přes BLE jede UV-K10 Pro protokol v PLAINTEXTU (bez XOR obfuskace)
-            # – ověřeno odposlechem originální appky. Ovladač to respektuje.
-            radio._obfuscate = False
-            if progress:
-                radio.status_fn = progress
-            try:
-                radio.sync_in()
-            except Exception as exc:     # tahle linka nefunguje, zkus další
-                last_exc = exc
-                LOG.info("BLE linka %s nefunguje (%s), zkouším další", su, exc)
+            # ovladač bez vlastního BLE handshake (Baofeng UV-5R Mini…): BLE
+            # modul může po připojení poslat hlášku → zahodit, 1× zopakovat
+            generic = not hasattr(cls, "_link")
+            radio = None
+            for attempt in range(2 if generic else 1):
+                if generic:
+                    pipe.drain()
+                radio = cls(pipe)
+                # Přes BLE jede UV-K10 Pro protokol v PLAINTEXTU (bez XOR
+                # obfuskace) – ověřeno odposlechem originální appky.
+                radio._obfuscate = False
+                if progress:
+                    radio.status_fn = progress
+                try:
+                    radio.sync_in()
+                    break
+                except Exception as exc:  # tahle linka nefunguje
+                    last_exc = exc
+                    radio = None
+                    LOG.info("BLE linka %s nefunguje (%s)", su, exc)
+            if radio is None:
                 continue
             radio._ble_pair = (rx, tx)   # zapamatuj pro zápis
             _ble_pair_cache[address] = (rx, tx)
@@ -570,6 +580,8 @@ def upload_radio_ble(radio, address: str,
     if progress:
         radio.status_fn = progress
     try:
+        if not hasattr(type(radio), "_link"):
+            pipe.drain()                 # úvodní hláška BLE modulu (viz čtení)
         radio.sync_out()
     finally:
         try:

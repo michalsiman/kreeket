@@ -483,6 +483,7 @@ class WebSerialPipe:
 
     def __init__(self, link, rclass, baud=None, ble=False):
         self.kreeket_ble = bool(ble)    # ovladač pozná BLE (menší bloky zápisu)
+        self.trace = []                 # posledních pár rámců pro diagnostiku
         try:
             from pyodide.ffi import run_sync
         except ImportError:             # Android: nativní linka je synchronní
@@ -557,7 +558,34 @@ class WebSerialPipe:
         if size <= 0:
             return b""
         data = self._run(self._link.read(int(size), self._ms()))
-        return bytes(data.to_py() if hasattr(data, "to_py") else data)
+        data = bytes(data.to_py() if hasattr(data, "to_py") else data)
+        if data:
+            self._note("←", data)
+        return data
+
+    def _note(self, way, data):
+        self.trace.append((way, bytes(data[:20]), len(data)))
+        del self.trace[:-8]
+
+    def trace_text(self) -> str:
+        """Posledních pár přenesených rámců (→ do rádia, ← z rádia) v hexu."""
+        return " ".join("%s %s%s" % (w, d.hex(" "), "…(%d B)" % n if n > len(d) else "")
+                        for w, d, n in self.trace)
+
+    def drain(self, wait=0.8) -> bytes:
+        """Počká a zahodí, co rádio (BLE modul) poslalo samo od sebe –
+        např. úvodní hlášku po připojení, která by jinak rozhodila handshake."""
+        old = self._timeout
+        self._timeout = wait
+        try:
+            junk = self._run(self._link.read(4096, self._ms()))
+            junk = bytes(junk.to_py() if hasattr(junk, "to_py") else junk)
+        finally:
+            self._timeout = old
+        self._link.resetInput()
+        if junk:
+            self._note("← (samo)", junk)
+        return junk
 
     def read_until(self, expected=b"\n", size=None):
         out = b""
@@ -576,6 +604,7 @@ class WebSerialPipe:
         if isinstance(data, str):
             data = data.encode("latin-1")
         data = bytes(data)
+        self._note("→", data)
         try:
             from pyodide.ffi import to_js
         except ImportError:             # Android: bajty jdou přímo
@@ -653,6 +682,15 @@ def ble_capable(ident: str) -> bool:
     return comm.ble_capable(ident)
 
 
+def _pair_name(link, i) -> str:
+    """Krátký název BLE linky (služby) pro chybové hlášení."""
+    try:
+        name = str(link.pairName(i))
+    except Exception:
+        name = ""
+    return name or "#%d" % i
+
+
 def read_radio(ident: str, link, progress, ble=False) -> str:
     """Stáhne obraz z rádia přes Web Serial nebo (pokusně) Web Bluetooth.
     Volat přes callPromising. Přes BLE se jako na desktopu zkouší kandidátské
@@ -666,26 +704,44 @@ def read_radio(ident: str, link, progress, ble=False) -> str:
     pair = 0
     try:
         tries = int(link.pairCount()) if ble else 1
+        # ovladače bez vlastního BLE handshake (Baofeng UV-5R Mini…): BLE modul
+        # rádia může po připojení poslat vlastní hlášku → zahodit a 1× zopakovat
+        generic = ble and not hasattr(cls, "_link")
         last = None
+        fails = []
         for i in range(max(tries, 1)):
             if ble and i > 0:
                 pipe._run(link.usePair(i))
-            radio = cls(pipe)
-            if ble:
-                radio._obfuscate = False
-            radio.status_fn = _status_cb(progress)
-            try:
-                radio.sync_in()
-            except Exception as exc:
-                last = exc
-                radio = None
+            for attempt in range(2 if generic else 1):
+                if attempt == 0:
+                    pipe.trace.clear()
+                if generic:
+                    pipe.drain()
+                radio = cls(pipe)
                 if ble:
-                    logging.getLogger("kreeket.web").info("BLE linka %d nefunguje: %s", i, exc)
-                    continue
-                raise
-            pair = i
-            break
+                    radio._obfuscate = False
+                radio.status_fn = _status_cb(progress)
+                try:
+                    radio.sync_in()
+                except Exception as exc:
+                    last = exc
+                    radio = None
+                    if ble:
+                        logging.getLogger("kreeket.web").info(
+                            "BLE linka %d nefunguje: %s [%s]", i, exc, pipe.trace_text())
+                        continue
+                    raise
+                break
+            if radio is not None:
+                pair = i
+                break
+            if ble:
+                fails.append("%s: %s [%s]" % (_pair_name(link, i), _errtext(last),
+                                              pipe.trace_text()))
         if radio is None:
+            if fails:
+                raise RuntimeError("%s | BLE: %s" % (_errtext(last) if last else "no link answered",
+                                                     " | ".join(fails)))
             raise last or RuntimeError("BLE: no link answered")
     except Exception as exc:
         return _j({"ok": False, "error": _errtext(exc)})
@@ -729,9 +785,12 @@ def write_radio(link, progress, ble=False) -> str:
         elif "_obfuscate" in vars(radio):
             del radio._obfuscate             # kabel = původní (XOR) rámce
         radio.status_fn = _status_cb(progress)
+        if ble and not hasattr(type(radio), "_link"):
+            pipe.drain()                 # úvodní hláška BLE modulu (viz čtení)
         radio.sync_out()
     except Exception as exc:
-        return _j({"ok": False, "error": _errtext(exc)})
+        tr = pipe.trace_text() if ble else ""
+        return _j({"ok": False, "error": _errtext(exc) + (" [%s]" % tr if tr else "")})
     finally:
         pipe.close()
     used = sum(1 for c in backend.read_channels(radio)[0] if not c.empty)

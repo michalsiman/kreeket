@@ -154,6 +154,11 @@ class BleLink extends SerialLink {
 
   pairCount() { return this.pairs.length; }
 
+  pairName(i) {
+    const p = this.pairs[i];
+    return p ? `${p.service.slice(0, 8)} (${p.rx.uuid.slice(0, 8)}/${p.tx.uuid.slice(0, 8)})` : "";
+  }
+
   async usePair(i) {
     if (this.tx) {
       this.tx.removeEventListener("characteristicvaluechanged", this._onNotify);

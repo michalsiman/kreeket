@@ -1077,3 +1077,56 @@ def test_uv5r_mini_ble_support(monkeypatch):
     r.pipe = BlePipe()
     r.sync_out()
     assert r._is_on_ble is True
+
+
+_BLE_GREETING_SCRIPT = r'''
+import json, sys
+sys.path.insert(0, "web/app")
+import kreeket_web as kw
+
+class Link:
+    """Falešná BLE linka: modul rádia po připojení pošle vlastní hlášku
+    (dorazí až při prvním čtení), pak rádio na ident odpoví 0x06."""
+    def __init__(self):
+        self.buf = b""; self.greet = b"CONNECTED\r\n"; self.writes = []
+    def open(self, baud, rts): pass
+    def setSignals(self, rts, dtr): pass
+    def read(self, n, ms):
+        if self.greet:
+            self.buf += self.greet; self.greet = b""
+        out, self.buf = self.buf[:n], self.buf[n:]
+        return out
+    def write(self, data):
+        self.writes.append(bytes(data))
+        if bytes(data).startswith(b"PROGRAM"):
+            self.buf += b"\x06"
+    def available(self): return len(self.buf)
+    def resetInput(self): self.buf = b""
+    def close(self): pass
+    def pairCount(self): return 1
+    def usePair(self, i): pass
+    def pairName(self, i): return "0000ffe0 (0000ffe1/0000ffe1)"
+
+link = Link()
+res = json.loads(kw.read_radio("Baofeng_UV-5R_Mini", link, lambda *a: None, True))
+print(json.dumps({"res": res, "writes": [w.hex() for w in link.writes]}))
+'''
+
+
+def test_ble_generic_driver_drains_greeting_and_reports_trace():
+    """BLE u ovladače bez vlastního handshake (UV-5R Mini): úvodní hláška BLE
+    modulu se zahodí (ident pak projde) a chyba obsahuje linku + rámce."""
+    import json
+    import subprocess
+    import sys
+    out = subprocess.run([sys.executable, "-c", _BLE_GREETING_SCRIPT],
+                         capture_output=True, text=True, timeout=120,
+                         cwd=os.path.dirname(os.path.dirname(os.path.dirname(
+                             os.path.abspath(__file__)))))
+    assert out.returncode == 0, out.stderr[-2000:]
+    data = json.loads(out.stdout.strip().splitlines()[-1])
+    err = data["res"]["error"]
+    # ident prošel (po něm šly další příkazy ovladače), hláška byla zahozena
+    assert any(w.startswith("46") for w in data["writes"]), data
+    assert "Unexpected response" not in err, err
+    assert "0000ffe0" in err and "← (samo) 43 4f 4e" in err and "← 06" in err, err

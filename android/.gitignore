@@ -1,0 +1,9 @@
+.gradle/
+build/
+app/build/
+local.properties
+# generuje prepare.py (web + jádro z repa)
+app/src/main/assets/web/
+app/src/main/python-gen/
+*.jks
+*.keystore

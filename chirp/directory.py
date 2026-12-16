@@ -275,6 +275,12 @@ def import_drivers(limit=None):
     driver_files = glob.glob(os.path.join(chirp_module_base,
                                           'drivers',
                                           '*.py'))
+    if not driver_files:
+        # KREEKET pro Android: ovladače jsou jen zkompilované v APK – seznam
+        # je staticky v chirp/drivers/__init__.py (jako ve frozen buildu)
+        import chirp.drivers
+        driver_files = [os.path.join(chirp_module_base, 'drivers', m + '.py')
+                        for m in chirp.drivers.__all__]
     for driver_file in driver_files:
         module, ext = os.path.splitext(driver_file)
         driver_module = os.path.basename(module)

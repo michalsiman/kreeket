@@ -17,6 +17,7 @@ import json
 import logging
 import os
 import sys
+import tempfile
 import types
 
 # --- prostředí prohlížeče ---------------------------------------------------
@@ -62,7 +63,7 @@ from chirp.okui.rcfg_names import rcfg_tr  # noqa: E402
 from chirp.okui import rgbcolor  # noqa: E402
 from chirp.okui import blockformat as bf  # noqa: E402
 
-WORK = "/tmp/kreeket"
+WORK = os.environ.get("KREEKET_WORK") or os.path.join(tempfile.gettempdir(), "kreeket")
 os.makedirs(WORK, exist_ok=True)
 
 STATE: dict = {"radio": None, "name": "", "lib": None, "models": None,
@@ -477,7 +478,11 @@ class WebSerialPipe:
     """
 
     def __init__(self, link, rclass, baud=None):
-        from pyodide.ffi import run_sync
+        try:
+            from pyodide.ffi import run_sync
+        except ImportError:             # Android: nativní linka je synchronní
+            def run_sync(x):
+                return x
         self._run = run_sync
         self._link = link
         self.port = "webserial"
@@ -547,7 +552,7 @@ class WebSerialPipe:
         if size <= 0:
             return b""
         data = self._run(self._link.read(int(size), self._ms()))
-        return bytes(data.to_py())
+        return bytes(data.to_py() if hasattr(data, "to_py") else data)
 
     def read_until(self, expected=b"\n", size=None):
         out = b""
@@ -563,11 +568,15 @@ class WebSerialPipe:
     readline = read_until
 
     def write(self, data):
-        from pyodide.ffi import to_js
         if isinstance(data, str):
             data = data.encode("latin-1")
         data = bytes(data)
-        self._run(self._link.write(to_js(data)))
+        try:
+            from pyodide.ffi import to_js
+        except ImportError:             # Android: bajty jdou přímo
+            self._run(self._link.write(data))
+        else:
+            self._run(self._link.write(to_js(data)))
         return len(data)
 
     @property

@@ -7,6 +7,8 @@ const $$ = (s) => Array.from(document.querySelectorAll(s));
 // otisk buildu (doplní web/build.py) – nové soubory po každém nasazení
 const BUILD = (document.querySelector('meta[name="kreeket-build"]') || {}).content || "dev";
 const vurl = (name) => `${name}?v=${BUILD}`;
+// aplikace pro Android: Python běží nativně (Chaquopy), ne v Pyodide – viz android.js
+const ANDROID = !!window.KreeketNative;
 
 const state = {
   py: null, kw: null, lang: "en", S: {}, info: null, dirty: false,
@@ -126,7 +128,7 @@ function progress(msg, pct) { $("#load-msg").textContent = msg; $("#load-bar").s
 // otevřená karta drží starou verzi – občas se podívej, jestli nevyšla nová
 let lastVerCheck = 0;
 async function checkNewVersion() {
-  if (BUILD === "dev" || Date.now() - lastVerCheck < 5 * 60 * 1000) return;
+  if (ANDROID || BUILD === "dev" || Date.now() - lastVerCheck < 5 * 60 * 1000) return;
   lastVerCheck = Date.now();
   try {
     const r = await fetch("index.html?nv=" + Date.now(), { cache: "no-store" });
@@ -137,6 +139,7 @@ async function checkNewVersion() {
 // prohlížeč, který aplikaci spustí, ale rádio nepřipojí (Firefox, Safari,
 // iPhone) nebo je na to moc starý (bez JSPI) → upozornění nahoře (zavíratelné)
 function compatKind() {
+  if (ANDROID) return "";
   const jspi = typeof WebAssembly.Suspending === "function";
   if (!navigator.serial && !navigator.bluetooth) return "radio";
   if (!jspi) return "update";
@@ -148,18 +151,7 @@ function renderCompat() {
   $("#compat").hidden = hide;
   if (!hide) $("#compat-msg").textContent = T(k === "radio" ? "web.compat_radio" : "web.compat_update");
 }
-async function boot() {
-  if (window.KREEKET_FATAL) return;
-  applyTheme(localStorage.getItem("kreeket.theme") || "auto");
-  // jazyk načítací obrazovky: volba z Nastavení, jinak jazyk prohlížeče
-  // (Američan uvidí angličtinu), jinak angličtina
-  const has = (c) => !!WEB_STRINGS["web.loading"][c];
-  const pref = localStorage.getItem("kreeket.lang");
-  const nav = (navigator.languages || [navigator.language || "en"])
-    .map((l) => String(l).toLowerCase().replace(/^(no|nn)\b.*/, "nb").slice(0, 2)).find(has);
-  state.lang = pref && pref !== "auto" && has(pref) ? pref : nav || "en";
-  document.documentElement.lang = state.lang;
-  progress(T("web.loading"), 10);
+async function bootPyodide() {
   const py = await loadPyodide({ indexURL: new URL("pyodide/", location.href).href });
   state.py = py;
   progress(T("web.loading"), 40);
@@ -177,6 +169,21 @@ sys.path.insert(0, "/tmp")
   progress(T("web.drivers"), 60);
   await new Promise((r) => setTimeout(r, 30));
   state.kw = py.pyimport("kreeket_web");
+}
+async function boot() {
+  if (window.KREEKET_FATAL) return;
+  applyTheme(localStorage.getItem("kreeket.theme") || "auto");
+  // jazyk načítací obrazovky: volba z Nastavení, jinak jazyk prohlížeče
+  // (Američan uvidí angličtinu), jinak angličtina
+  const has = (c) => !!WEB_STRINGS["web.loading"][c];
+  const pref = localStorage.getItem("kreeket.lang");
+  const nav = (navigator.languages || [navigator.language || "en"])
+    .map((l) => String(l).toLowerCase().replace(/^(no|nn)\b.*/, "nb").slice(0, 2)).find(has);
+  state.lang = pref && pref !== "auto" && has(pref) ? pref : nav || "en";
+  document.documentElement.lang = state.lang;
+  progress(T("web.loading"), 10);
+  if (ANDROID) state.kw = await androidKw((pct) => progress(T(pct < 60 ? "web.loading" : "web.drivers"), pct));
+  else await bootPyodide();
   const init = JSON.parse(state.kw.init());
   progress(T("web.drivers"), 95);
   try { THEMES = await fetch(vurl("themes.json")).then((r) => r.json()); } catch (e) { /* jen světlé/tmavé */ }
@@ -451,6 +458,15 @@ function saveImage() {
   } catch (e) { toast(T("save.error", { err: String(e) }), true); return; }
   const lower = state.info.name.toLowerCase();
   const name = lower.endsWith(".img") || lower.endsWith(".csv") ? state.info.name : state.info.name + ".img";
+  if (ANDROID) {
+    androidSaveFile(name, bytes).then((ok) => {
+      if (!ok) return;
+      state.dirty = false;
+      renderTitle();
+      toast(T("save.ok", { file: name }));
+    });
+    return;
+  }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([bytes], { type: name.toLowerCase().endsWith(".csv") ? "text/csv" : "application/octet-stream" }));
   a.download = name;
@@ -1245,7 +1261,8 @@ async function logReport() {
     ["Web Serial", serialSupported() ? "ano" : "ne"],
     ["Web Bluetooth", navigator.bluetooth ? "ano" : "ne"],
   ];
-  if (serialSupported() && navigator.serial.getPorts) {
+  if (ANDROID) info.push(...androidInfo());
+  if (serialSupported() && navigator.serial && navigator.serial.getPorts) {
     try {
       const ports = await navigator.serial.getPorts();
       info.push(["Povolené porty", String(ports.length)]);
@@ -1267,6 +1284,7 @@ async function logCopy() {
 }
 async function logSave() {
   const txt = await logReport();
+  if (ANDROID) { androidSaveFile(`kreeket-log-${new Date().toISOString().slice(0, 10)}.txt`, new TextEncoder().encode(txt)); return; }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([txt], { type: "text/plain" }));
   a.download = `kreeket-log-${new Date().toISOString().slice(0, 10)}.txt`;
@@ -1290,15 +1308,18 @@ async function renderSettingsPage() {
   $("#set-confirm-rw").checked = flagOn("kreeket.confirm_rw");
   $("#set-warn-del").checked = flagOn("kreeket.warn_delshift");
   let n = 0;
-  if (serialSupported() && navigator.serial.getPorts) {
+  if (serialSupported() && navigator.serial && navigator.serial.getPorts) {
     try { n = (await navigator.serial.getPorts()).length; } catch (e) { n = 0; }
+    $("#set-ports").textContent = n ? String(n) : T("web.set_none");
+  } else if (ANDROID) {
+    n = localStorage.getItem("kreeket.port") ? 1 : 0;
     $("#set-ports").textContent = n ? String(n) : T("web.set_none");
   } else $("#set-ports").textContent = T("web.serial_need");
   $("#set-ports-forget").disabled = !n;
 }
 async function forgetPorts() {
   try {
-    for (const p of await navigator.serial.getPorts()) { if (p.forget) await p.forget(); }
+    if (navigator.serial) for (const p of await navigator.serial.getPorts()) { if (p.forget) await p.forget(); }
   } catch (e) { /* nic */ }
   localStorage.removeItem("kreeket.port");
   toast(T("web.ports_forgot"));
@@ -1355,6 +1376,7 @@ function rwReset() {
   $("#rw-err").textContent = "";
 }
 async function choosePort(forcePick) {
+  if (ANDROID) return androidChoosePort(forcePick);
   const info = (p) => { try { return p.getInfo(); } catch (e) { return {}; } };
   let port = null;
   if (!forcePick && navigator.serial.getPorts) {

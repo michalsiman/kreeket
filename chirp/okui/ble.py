@@ -183,30 +183,47 @@ _SKIP_SVC = ("00001800", "00001801", "0000180a", "0000fe59",
              "00001530-1212-efde")
 
 
+def _pairs_from_services(services):
+    """Seřazené kandidátské linky (rx_write, tx_notify, služba):
+    Nordic UART → služba s read+write+notify → ostatní write+notify.
+
+    Má-li služba charakteristiku se zápisem i notifikací (HM-10 / Baofeng
+    ffe1), zkusí se jako obousměrná linka nejdřív – ostatní charakteristiky
+    služby bývají jiné kanály (UV-5R Mini: zápis do ff31 odpovídá „!“).
+    UV-K10 Pro (ff12: fff2 zápis / fff3 notify) zůstává beze změny."""
+    found = []
+    for s in services:
+        su = str(s.uuid).lower()
+        if any(su.startswith(p) for p in _SKIP_SVC):
+            continue
+        w = n = dual = None
+        has_read = False
+        for ch in s.characteristics:
+            props = set(ch.properties)
+            can_w = bool(props & {"write", "write-without-response"})
+            if w is None and can_w:
+                w = ch.uuid
+            if n is None and "notify" in props:
+                n = ch.uuid
+            if dual is None and can_w and "notify" in props:
+                dual = ch.uuid
+            if "read" in props:
+                has_read = True
+        if w and n:
+            prio = 0 if su == NUS_SERVICE else (1 if has_read else 2)
+            if dual and not su.startswith("0000ff12") and (dual, dual) != (w, n):
+                found.append((prio, dual, dual, su))
+            found.append((prio, w, n, su))
+    found.sort(key=lambda x: x[0])
+    return [(w, n, su) for _, w, n, su in found]
+
+
 async def _serial_pairs(address):
     from bleak import BleakClient
     found = []
     async with BleakClient(address, timeout=20.0) as client:
-        for s in client.services:
-            su = str(s.uuid).lower()
-            if any(su.startswith(p) for p in _SKIP_SVC):
-                continue
-            w = n = None
-            has_read = False
-            for ch in s.characteristics:
-                props = set(ch.properties)
-                if w is None and (props & {"write", "write-without-response"}):
-                    w = ch.uuid
-                if n is None and "notify" in props:
-                    n = ch.uuid
-                if "read" in props:
-                    has_read = True
-            if w and n:
-                # priorita: Nordic UART → služba s read+write+notify → ostatní
-                prio = 0 if su == NUS_SERVICE else (1 if has_read else 2)
-                found.append((prio, w, n, su))
-    found.sort(key=lambda x: x[0])
-    return [(w, n, su) for _, w, n, su in found]
+        found = _pairs_from_services(client.services)
+    return found
 
 
 def serial_pairs(address: str):
@@ -291,26 +308,7 @@ class BlePipe:
     def _collect_pairs(self):
         """Seřazené kandidátské linky (rx_write, tx_notify, služba):
         Nordic UART → služba s read+write+notify → ostatní write+notify."""
-        found = []
-        for s in self._client.services:
-            su = str(s.uuid).lower()
-            if any(su.startswith(p) for p in self._SKIP_SVC):
-                continue
-            w = n = None
-            has_read = False
-            for ch in s.characteristics:
-                props = set(ch.properties)
-                if w is None and (props & {"write", "write-without-response"}):
-                    w = ch.uuid
-                if n is None and "notify" in props:
-                    n = ch.uuid
-                if "read" in props:
-                    has_read = True
-            if w and n:
-                prio = 0 if su == NUS_SERVICE else (1 if has_read else 2)
-                found.append((prio, w, n, su))
-        found.sort(key=lambda x: x[0])
-        return [(w, n, su) for _, w, n, su in found]
+        return _pairs_from_services(self._client.services)
 
     def candidate_pairs(self):
         """Kandidátské linky zjištěné při připojení (bez reconnectu)."""

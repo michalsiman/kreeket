@@ -237,7 +237,14 @@ class BleSession private constructor(private val ctx: Context, private val addre
             }
             if (w != null && n != null) {
                 // známá linka UV-K10 Pro (ff12: fff2 zápis / fff3 notify, ověřeno odposlechem) první
-                out.add(Pair(s.uuid, w, n, if (su.startsWith("0000ff12")) -1 else if (s.uuid == NUS) 0 else if (hasRead) 1 else 2))
+                val prio = if (su.startsWith("0000ff12")) -1 else if (s.uuid == NUS) 0 else if (hasRead) 1 else 2
+                // charakteristika se zápisem i notifikací (HM-10 / Baofeng ffe1) = obousměrná
+                // linka; jinde ve službě bývají jiné kanály (UV-5R Mini: ff31 odpovídá „!“)
+                val dual = s.characteristics.firstOrNull { c ->
+                    (c.properties and (BluetoothGattCharacteristic.PROPERTY_WRITE or BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE)) != 0 &&
+                        (c.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY) != 0 }
+                if (dual != null && prio != -1 && (dual != w || dual != n)) out.add(Pair(s.uuid, dual, dual, prio))
+                out.add(Pair(s.uuid, w, n, prio))
             }
         }
         return out.sortedBy { it.prio }

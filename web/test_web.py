@@ -539,6 +539,13 @@ try:
     shot("06b-new-dj175.png")
     blec = ev("[state.kw.ble_capable('Baofeng_UV-5R_Mini'), state.kw.ble_capable('Baofeng_UV-5G_Mini'), state.kw.ble_capable('Baofeng_UV-17Pro')]")
     check(blec == [True, True, False], f"UV-5R Mini / UV-5G Mini nabízí Bluetooth {blec}")
+    bp = ev("""(async()=>{const U=(x)=>`0000${x}-0000-1000-8000-00805f9b34fb`, mk=(u,p)=>({uuid:U(u),properties:p});
+        const svc=(u,cs)=>({uuid:U(u),getCharacteristics:async()=>cs});
+        const srv={getPrimaryServices:async()=>[
+          svc('ffe0',[mk('ff31',{writeWithoutResponse:true}),mk('ffe1',{read:true,writeWithoutResponse:true,notify:true})]),
+          svc('ff12',[mk('fff2',{write:true}),mk('fff3',{write:true,notify:true})])]};
+        return (await bleCollectPairs(srv)).map(p=>p.rx.uuid.slice(4,8)+'/'+p.tx.uuid.slice(4,8));})()""")
+    check(bp == ["fff2/fff3", "ffe1/ffe1", "ff31/ffe1"], f"BLE linky: K10 beze změny, u FFE0 nejdřív obousměrná FFE1 {bp}")
     ev("state.dirty=false; newImage('Quansheng_UV-K10_Pro_F4WAT')")
     why = ev("document.querySelector('#extra-why').textContent")
     check(ev("document.querySelector('#show-extra').disabled") and "kanál" in why,

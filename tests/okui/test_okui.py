@@ -1130,3 +1130,22 @@ def test_ble_generic_driver_drains_greeting_and_reports_trace():
     assert any(w.startswith("46") for w in data["writes"]), data
     assert "Unexpected response" not in err, err
     assert "0000ffe0" in err and "← (samo) 43 4f 4e" in err and "← 06" in err, err
+
+
+def test_ble_pairs_prefer_dual_characteristic():
+    """Služba s charakteristikou zápis+notify (Baofeng ffe1) ji zkusí jako
+    obousměrnou linku dřív než „první zápis + první notify“ (ff31 → „!“);
+    UV-K10 Pro (ff12: fff2/fff3) zůstává beze změny."""
+    from types import SimpleNamespace as NS
+    from chirp.okui import ble
+    u = "0000%s-0000-1000-8000-00805f9b34fb".__mod__
+    ffe0 = NS(uuid=u("ffe0"), characteristics=[
+        NS(uuid=u("ff31"), properties=["write-without-response"]),
+        NS(uuid=u("ffe1"), properties=["read", "write-without-response", "notify"])])
+    ff12 = NS(uuid=u("ff12"), characteristics=[
+        NS(uuid=u("fff2"), properties=["write"]),
+        NS(uuid=u("fff3"), properties=["write", "notify"])])
+    pairs = ble._pairs_from_services([ffe0])
+    assert pairs[0] == (u("ffe1"), u("ffe1"), u("ffe0"))
+    assert pairs[1] == (u("ff31"), u("ffe1"), u("ffe0"))
+    assert ble._pairs_from_services([ff12]) == [(u("fff2"), u("fff3"), u("ff12"))]

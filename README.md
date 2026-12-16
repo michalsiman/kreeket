@@ -7,7 +7,7 @@
 **A modern desktop tool for programming handheld radios.**
 
 A native Qt (PySide6) GUI fork of [CHIRP](https://chirpmyradio.com) — 580+
-radios, Bluetooth&nbsp;LE for the Quansheng UV-K10 Pro, community channel
+radios, Bluetooth&nbsp;LE for the Quansheng UV-K10 Pro and Baofeng UV-5R Mini, community channel
 blocks from GitHub and an interface in **18 languages**.
 
 **English** · [Čeština](README.cs.md)
@@ -59,8 +59,9 @@ blocks from GitHub and an interface in **18 languages**.
   files, filter, reorder, then drop them into the memories at any position.
 - 📻 **580+ radios over a USB cable** — every model CHIRP supports, the whole
   Quansheng line included.
-- 📶 **Bluetooth LE** — read and write the **Quansheng UV-K10 Pro** without a
-  cable.
+- 📶 **Bluetooth LE** — read and write the **Quansheng UV-K10 Pro** and the
+  **Baofeng UV-5R Mini** without a cable, both **tested on real radios**.
+  Available in the desktop app, the web version (Chrome/Edge) and the Android app.
 - 🆕 **Start without the radio** — pick a model and get a blank image with that
   exact radio's memories and settings (✓ marks models that support it).
 - ⚙️ **Radio settings** generated from the driver, plus per-channel extras
@@ -88,7 +89,7 @@ flowchart LR
 ```
 
 1. **Choose your radio** — in *Settings* pick the model and the serial port
-   (or Bluetooth LE for the UV-K10 Pro). *Test connection* checks the link
+   (or Bluetooth LE for the UV-K10 Pro / UV-5R Mini). *Test connection* checks the link
    without reading anything.
 2. **Get the memories** — *Read from radio*, open a saved `.img`, or create a
    *New empty list* for the selected model.
@@ -234,8 +235,9 @@ the **block library**, change **radio settings** and per-channel extra options,
 create a blank image for your model and save it back — with the same colour
 themes as the desktop app. Everything stays on your computer. In Chrome or Edge
 it also **reads and writes the radio by cable** (Web Serial) — the same CHIRP
-drivers as the desktop app. Bluetooth and online repeater blocks stay in the
-desktop app for now.
+drivers as the desktop app — and, as an experimental feature, **over
+Bluetooth LE** (Web Bluetooth) for the UV-K10 Pro and UV-5R Mini. Online
+repeater blocks stay in the desktop app for now.
 
 ## Download (ready-to-run)
 
@@ -317,8 +319,10 @@ sudo usermod -aG dialout "$USER"   # then log out and back in
 ## Supported radios
 
 Everything CHIRP drives over a USB programming cable, which includes the whole
-Quansheng line. **Bluetooth LE** is currently specific to the **Quansheng
-UV-K10 Pro**; all other radios connect with a cable.
+Quansheng line. **Bluetooth LE** works with the **Quansheng UV-K10 Pro** and
+the **Baofeng UV-5R Mini** (read and write tested on real radios); the UV-5G
+Mini uses the same driver but has not been tested yet. All other radios connect
+with a cable.
 
 ## Compatibility with CHIRP
 

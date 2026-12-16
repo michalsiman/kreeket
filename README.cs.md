@@ -7,7 +7,7 @@
 **Moderní program pro programování ručních radiostanic.**
 
 Fork [CHIRPu](https://chirpmyradio.com) s nativním rozhraním Qt (PySide6) —
-přes 580 radiostanic, Bluetooth&nbsp;LE pro Quansheng UV-K10 Pro, komunitní
+přes 580 radiostanic, Bluetooth&nbsp;LE pro Quansheng UV-K10 Pro a Baofeng UV-5R Mini, komunitní
 bloky kanálů z GitHubu a rozhraní v **18 jazycích**.
 
 [English](README.md) · **Čeština**
@@ -61,7 +61,9 @@ bloky kanálů z GitHubu a rozhraní v **18 jazycích**.
   a souborů, vyfiltrujete, seřadíte a vložíte do pamětí od libovolné pozice.
 - 📻 **Přes 580 radiostanic po USB kabelu** — všechny modely, které umí CHIRP,
   včetně celé řady Quansheng.
-- 📶 **Bluetooth LE** — čtení i zápis **Quansheng UV-K10 Pro** bez kabelu.
+- 📶 **Bluetooth LE** — čtení i zápis **Quansheng UV-K10 Pro** a **Baofeng
+  UV-5R Mini** bez kabelu, obojí **vyzkoušeno na skutečných rádiích**.
+  Funguje v desktopové aplikaci, ve webové verzi (Chrome/Edge) i v aplikaci pro Android.
 - 🆕 **Začít i bez rádia** — vyberete model a dostanete prázdný obraz s
   pamětmi i nastavením přesně tohoto rádia (✓ označuje modely, které to umí).
 - ⚙️ **Nastavení rádia** generované z ovladače a doplňkové volby u kanálů
@@ -89,7 +91,7 @@ flowchart LR
 ```
 
 1. **Vyberte rádio** — v *Nastavení* zvolte model a sériový port (u UV-K10 Pro
-   případně Bluetooth LE). Tlačítko *Vyzkoušet spojení* ověří komunikaci, aniž
+   a UV-5R Mini případně Bluetooth LE). Tlačítko *Vyzkoušet spojení* ověří komunikaci, aniž
    by cokoli četlo nebo zapisovalo.
 2. **Získejte paměti** — *Načíst z rádia*, otevřít uložený `.img`, nebo
    *Nový prázdný seznam* pro vybraný model.
@@ -233,7 +235,8 @@ použijte **dočasný seznam** a **knihovnu bloků**, změňte **nastavení rád
 i rozšířené volby kanálů, založte prázdný obraz pro svůj model a uložte ho —
 se stejnými barevnými tématy jako desktop. Vše zůstává ve vašem počítači.
 V Chrome nebo Edge umí i **číst a zapisovat rádio kabelem** (Web Serial) —
-stejnými ovladači CHIRPu jako desktopová aplikace. Bluetooth a online bloky
+stejnými ovladači CHIRPu jako desktopová aplikace – a pokusně i **přes
+Bluetooth LE** (Web Bluetooth) u UV-K10 Pro a UV-5R Mini. Online bloky
 převaděčů zatím zůstávají v desktopové aplikaci.
 
 ## Ke stažení (hned ke spuštění)
@@ -318,8 +321,9 @@ sudo usermod -aG dialout "$USER"   # pak se odhlaste a znovu přihlaste
 ## Podporované radiostanice
 
 Vše, co CHIRP ovládá přes programovací USB kabel, včetně celé řady Quansheng.
-**Bluetooth LE** je zatím jen pro **Quansheng UV-K10 Pro**; ostatní rádia se
-připojují kabelem.
+**Bluetooth LE** funguje s **Quansheng UV-K10 Pro** a **Baofeng UV-5R Mini**
+(čtení i zápis vyzkoušeny na skutečných rádiích); UV-5G Mini používá stejný
+ovladač, ale zatím vyzkoušený není. Ostatní rádia se připojují kabelem.
 
 ## Kompatibilita s CHIRPem
 

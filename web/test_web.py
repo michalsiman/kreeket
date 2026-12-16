@@ -676,6 +676,8 @@ try:
     check(rg[0] > 0 and rg[1] <= 0 and abs(rg[2]) <= 1 and rg[3] <= 390,
           f"mobil: Nastavení rádia se vejde, lišta Uložit dole bez mezery, paleta se zalomí {rg}")
     shot("22b-mobile-radio.png")
+    ob = ev("[getComputedStyle(document.documentElement).overscrollBehaviorY, getComputedStyle(document.body).overscrollBehaviorY, getComputedStyle(document.querySelector('#page-radio')).overscrollBehaviorY]")
+    check(ob == ["none", "none", "contain"], f"mobil: tažení dolů stránku znovu nenačte {ob}")
     ev("showPage('mem'); openEditor(1)")
     time.sleep(0.3)
     dw = ev("document.querySelector('#edit-dlg').getBoundingClientRect().width")

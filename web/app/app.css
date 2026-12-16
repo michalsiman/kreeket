@@ -15,6 +15,8 @@
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
+/* mobil: tažení dolů nesmí znovu načíst stránku (ztratila by se neuložená práce) */
+html, body { overscroll-behavior-y: none; }
 body {
   background: var(--bg); color: var(--text);
   font: 14px/1.45 "Noto Sans", "Segoe UI", system-ui, -apple-system, "Nirmala UI", sans-serif;
@@ -78,7 +80,7 @@ main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 }
 #top h1 { font-size: 16px; margin: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .actions { display: flex; gap: 8px; }
-.page { flex: 1; overflow: auto; padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.page { flex: 1; overflow: auto; overscroll-behavior-y: contain; padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 
 /* paměti */
 .empty { max-width: 640px; margin: 60px auto; text-align: center; display: flex; flex-direction: column; gap: 14px; align-items: center; }

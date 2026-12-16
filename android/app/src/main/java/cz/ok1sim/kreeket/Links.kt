@@ -164,7 +164,15 @@ class BleSession private constructor(private val ctx: Context, private val addre
         val l = CountDownLatch(1)
         opLatch = l
         opStatus = 0
-        if (!start()) throw IllegalStateException("BLE: $what failed to start")
+        // Android zvládne jen jednu GATT operaci najednou; dokud dobíhá
+        // předchozí, nová se odmítne → krátce počkat a zkusit znovu
+        var started = false
+        for (i in 0 until 30) {
+            if (!connected) throw IllegalStateException("BLE: disconnected")
+            if (start()) { started = true; break }
+            Thread.sleep(100)
+        }
+        if (!started) throw IllegalStateException("BLE: $what failed to start (GATT busy)")
         if (!l.await(timeoutMs, TimeUnit.MILLISECONDS)) throw IllegalStateException("BLE: $what timeout")
         if (!connected) throw IllegalStateException("BLE: disconnected")
     }
@@ -179,7 +187,7 @@ class BleSession private constructor(private val ctx: Context, private val addre
         for (attempt in 0..1) {
             try {
                 connLatch = CountDownLatch(1); discLatch = CountDownLatch(1)
-                Log.i(TAG, "BLE: připojuji $address (pokus ${attempt + 1})")
+                NativeLog.i("BLE: připojuji $address (pokus ${attempt + 1})")
                 val g = dev.connectGatt(ctx, false, cb, BluetoothDevice.TRANSPORT_LE)
                 gatt = g
                 if (!connLatch.await(12, TimeUnit.SECONDS) || !connected) throw IllegalStateException("BLE: connect timeout")
@@ -188,7 +196,7 @@ class BleSession private constructor(private val ctx: Context, private val addre
                 op(10000, "service discovery") { g.discoverServices() }
                 pairs = collectPairs(g)
                 if (pairs.isEmpty()) throw IllegalStateException("BLE: no write+notify characteristic pair (serial link) found")
-                Log.i(TAG, "BLE: MTU $mtu, linek ${pairs.size}")
+                NativeLog.i("BLE: MTU $mtu, linek ${pairs.size}")
                 return
             } catch (e: Exception) {
                 last = e
@@ -202,9 +210,15 @@ class BleSession private constructor(private val ctx: Context, private val addre
     private fun collectPairs(g: BluetoothGatt): List<Pair> {
         val out = ArrayList<Pair>()
         for (s in g.services) {
+            // jako desktop (ble._SKIP_SVC): GAP, GATT, Device Info, DFU –
+            // do aktualizace firmwaru se nesmí nic posílat
+            val su = s.uuid.toString().lowercase()
+            if (SKIP_SVC.any { su.startsWith(it) }) continue
             var w: BluetoothGattCharacteristic? = null
             var n: BluetoothGattCharacteristic? = null
             var hasRead = false
+            NativeLog.i("BLE: služba $su: " + s.characteristics.joinToString { c ->
+                "${c.uuid.toString().substring(4, 8)}[${propsText(c.properties)}]" })
             for (c in s.characteristics) {
                 val p = c.properties
                 if (w == null && (p and (BluetoothGattCharacteristic.PROPERTY_WRITE or BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE)) != 0) w = c
@@ -212,11 +226,20 @@ class BleSession private constructor(private val ctx: Context, private val addre
                 if ((p and BluetoothGattCharacteristic.PROPERTY_READ) != 0) hasRead = true
             }
             if (w != null && n != null) {
-                out.add(Pair(s.uuid, w, n, if (s.uuid == NUS) 0 else if (hasRead) 1 else 2))
+                // známá linka UV-K10 Pro (ff12: fff2 zápis / fff3 notify, ověřeno odposlechem) první
+                out.add(Pair(s.uuid, w, n, if (su.startsWith("0000ff12")) -1 else if (s.uuid == NUS) 0 else if (hasRead) 1 else 2))
             }
         }
         return out.sortedBy { it.prio }
     }
+
+    private fun propsText(p: Int): String = listOfNotNull(
+        "r".takeIf { p and BluetoothGattCharacteristic.PROPERTY_READ != 0 },
+        "w".takeIf { p and BluetoothGattCharacteristic.PROPERTY_WRITE != 0 },
+        "wn".takeIf { p and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0 },
+        "n".takeIf { p and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0 },
+        "i".takeIf { p and BluetoothGattCharacteristic.PROPERTY_INDICATE != 0 },
+    ).joinToString("")
 
     @Synchronized
     fun usePair(i: Int) {
@@ -226,7 +249,7 @@ class BleSession private constructor(private val ctx: Context, private val addre
         current = p
         rx.clear(); rx.closed = false
         setNotify(g, p.tx, true)
-        Log.i(TAG, "BLE: linka ${p.service} RX=${p.rx.uuid} TX=${p.tx.uuid}")
+        NativeLog.i("BLE: linka ${p.service} RX=${p.rx.uuid} TX=${p.tx.uuid}")
     }
 
     private fun setNotify(g: BluetoothGatt, c: BluetoothGattCharacteristic, on: Boolean) {
@@ -261,6 +284,9 @@ class BleSession private constructor(private val ctx: Context, private val addre
 
     fun link(pairIdx: Int): NativeLink = BleLinkNative(this, pairIdx)
 
+    @Synchronized
+    fun reconnect() { closeGatt(); Thread.sleep(500); ensureConnected() }
+
     fun rxRead(n: Int, ms: Int): ByteArray = rx.read(n, ms)
     fun rxSize(): Int = rx.size()
     fun rxClear() = rx.clear()
@@ -279,6 +305,7 @@ class BleSession private constructor(private val ctx: Context, private val addre
         private const val TAG = "Kreeket"
         private val NUS = UUID.fromString("6e400001-b5a3-f393-e0a9-e50e24dcca9e")
         private val CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
+        private val SKIP_SVC = listOf("00001800", "00001801", "0000180a", "0000fe59", "00001530-1212-efde")
         private val sessions = HashMap<String, BleSession>()
 
         @Synchronized
@@ -304,5 +331,30 @@ class BleLinkNative(private val s: BleSession, private val pairIdx: Int) : Nativ
     override fun resetInput() = s.rxClear()
     override fun close() { /* spojení zůstává pro další přenos */ }
     override fun pairCount(): Int = s.pairCount()
-    override fun usePair(i: Int) = s.usePair(i)
+    override fun usePair(i: Int) {
+        try {
+            s.usePair(i)
+        } catch (e: Exception) {
+            // GATT zaseknutý (nevyřízená operace z předchozí linky) → znovu připojit
+            NativeLog.i("BLE: přepnutí linky selhalo ($e) – připojuji znovu")
+            s.reconnect()
+            s.usePair(i)
+        }
+    }
+}
+
+/** Události nativní části (BLE, USB) – kopie jde do diagnostiky v O programu. */
+object NativeLog {
+    private val lines = ArrayDeque<String>()
+    private val fmt = java.text.SimpleDateFormat("HH:mm:ss.SSS", java.util.Locale.ROOT)
+
+    @Synchronized
+    fun i(msg: String) {
+        Log.i("Kreeket", msg)
+        lines.addLast("${fmt.format(java.util.Date())} $msg")
+        while (lines.size > 300) lines.removeFirst()
+    }
+
+    @Synchronized
+    fun text(): String = lines.joinToString("\n")
 }

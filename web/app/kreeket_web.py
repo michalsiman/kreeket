@@ -614,6 +614,16 @@ class WebSerialPipe:
         pass
 
 
+def _errtext(exc) -> str:
+    """Text chyby pro uživatele: bez výpisu zásobníku (výjimky z Javy na
+    Androidu ho mají přímo v textu)."""
+    import re
+    text = str(exc) or type(exc).__name__
+    text = re.split(r"\s+at [\w$.<>]+\(", text, maxsplit=1)[0]
+    text = re.sub(r"^(java|kotlin|android)\.[\w.$]+: ", "", text.split("\n")[0].strip())
+    return text or type(exc).__name__
+
+
 def _status_cb(progress):
     def cb(status):
         try:
@@ -673,7 +683,7 @@ def read_radio(ident: str, link, progress, ble=False) -> str:
         if radio is None:
             raise last or RuntimeError("BLE: no link answered")
     except Exception as exc:
-        return _j({"ok": False, "error": str(exc) or type(exc).__name__})
+        return _j({"ok": False, "error": _errtext(exc)})
     finally:
         pipe.close()
     STATE["radio"] = radio
@@ -714,7 +724,7 @@ def write_radio(link, progress, ble=False) -> str:
         radio.status_fn = _status_cb(progress)
         radio.sync_out()
     except Exception as exc:
-        return _j({"ok": False, "error": str(exc) or type(exc).__name__})
+        return _j({"ok": False, "error": _errtext(exc)})
     finally:
         pipe.close()
     used = sum(1 for c in backend.read_channels(radio)[0] if not c.empty)

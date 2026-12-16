@@ -224,7 +224,8 @@ async function bleCollectPairs(server) {
       if (!n && pr.notify) n = ch;
       if (pr.read) hasRead = true;
     }
-    if (w && n) found.push({ prio: s.uuid === BLE_NUS ? 0 : hasRead ? 1 : 2, rx: w, tx: n, service: s.uuid });
+    // známá linka UV-K10 Pro (ff12, ověřeno odposlechem) první
+    if (w && n) found.push({ prio: s.uuid.startsWith("0000ff12") ? -1 : s.uuid === BLE_NUS ? 0 : hasRead ? 1 : 2, rx: w, tx: n, service: s.uuid });
   }
   found.sort((a, b) => a.prio - b.prio);
   return found;

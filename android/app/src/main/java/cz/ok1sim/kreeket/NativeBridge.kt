@@ -66,6 +66,7 @@ class NativeBridge(private val act: MainActivity) {
                 py.callAttr("run_rw", id, mode, ident, ble, link, this).toString()
             } catch (e: Throwable) {
                 Log.e(TAG, "přenos selhal", e)
+                NativeLog.i("přenos selhal: $e")
                 JSONObject().put("ok", false).put("error", e.message ?: e.toString()).toString()
             }
             resolve(id, res)
@@ -251,6 +252,7 @@ class NativeBridge(private val act: MainActivity) {
             .put(JSONArray().put("Zařízení").put("${Build.MANUFACTURER} ${Build.MODEL}"))
             .put(JSONArray().put("Aplikace").put("${pi.versionName} (${pi.longVersionCode})"))
             .put(JSONArray().put("USB kabely").put(UsbSerialProber.getDefaultProber().findAllDrivers(usb).size.toString()))
+            .put(JSONArray().put("Nativní log").put("\n" + NativeLog.text()))
             .toString()
     }
 

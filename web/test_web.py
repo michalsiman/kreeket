@@ -682,6 +682,12 @@ try:
     check(geo[0] > 760 and geo[1] < 80 and geo[2] <= 390 and geo[3] <= 390 and geo[4] == 5 and geo[5],
           f"mobil: menu dole, nic nepřetéká {geo}")
     shot("20-mobile-mem.png")
+    tb = ev("""(()=>{const f=document.querySelector('#mem-filter').getBoundingClientRect();
+        const t=document.querySelector('#mem-main > .toolbar').getBoundingClientRect();
+        const a=document.querySelector('#hide-empty').closest('label').getBoundingClientRect();
+        const b=document.querySelector('#l-show-extra').getBoundingClientRect();
+        return [Math.round(t.width - f.width), Math.round(Math.abs(a.top - b.top)), Math.round(b.right)];})()""")
+    check(tb[0] <= 2 and tb[1] <= 2 and tb[2] <= 390, f"mobil: filtr přes celou šířku, zaškrtávátka na jednom řádku {tb}")
     lb = ev("""$$('.actions > button').map(b=>{const m=b.querySelector('.m-lbl');
         return [m.textContent, m.offsetWidth>0, m.scrollWidth<=m.clientWidth, b.querySelector('span[data-t]:not(.m-lbl)').offsetWidth];})""")
     check([x[0] for x in lb] == ["Nový", "Otevřít", "Uložit", "Z rádia", "Do rádia"]

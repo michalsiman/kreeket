@@ -333,3 +333,13 @@ label.chk.off { opacity: .55; }
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
 }
+
+/* mobil – Paměti / Dočasný seznam: filtr přes celou šířku, zaškrtávátka
+   vedle sebe na jednom řádku, vysvětlivka pod nimi drobně */
+@media (max-width: 760px) {
+  #mem-main > .toolbar:first-child { gap: 6px 14px; }
+  #mem-filter, #scr-filter { flex: 1 1 100%; width: 100%; }
+  #mem-main > .toolbar:first-child .chk { font-size: 14px; white-space: nowrap; }
+  #extra-why { flex: 1 1 100%; font-size: 12.5px; margin-top: -4px; }
+  #extra-why:empty { display: none; }
+}

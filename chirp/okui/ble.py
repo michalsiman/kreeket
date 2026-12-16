@@ -23,6 +23,7 @@ LOG = logging.getLogger("chirp.okui.ble")
 # Pozn.: BLE modul Quanshengů se umí hlásit i obecně (např. „K8_001"),
 # proto bereme i k5–k10 varianty – rozhoduje stejně MAC a GATT služby.
 LIKELY = ("uv-k10", "uvk10", "k10", "quansheng", "uv-k", "uvk",
+          "uv-5r", "uv5r", "5rm", "baofeng", "walkie",
           "k5", "k6", "k8", "k9")
 
 # Nordic UART Service (NUS) – „sériová linka přes BLE", kterou tyhle rádia
@@ -228,6 +229,8 @@ class BlePipe:
     charakteristiku (po částech dle MTU), příjem chodí notifikacemi z TX do
     bufferu, odkud ``read`` odebírá.
     """
+
+    kreeket_ble = True      # pro ovladače CHIRPu: jde o BLE linku (viz comm)
 
     def __init__(self, address, rx_uuid=None, tx_uuid=None,
                  connect_timeout=20.0):

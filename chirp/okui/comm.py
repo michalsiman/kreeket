@@ -305,15 +305,67 @@ def ble_capable(ident: Optional[str]) -> bool:
     (má HAS_BLE=True). Podle toho se v UI nabízí (ne)nabízí hledání BLE."""
     if not ident:
         return False
+    ensure_ble_support()
     try:
         return bool(getattr(_get_radio(ident), "HAS_BLE", False))
     except Exception:
         return False
 
 
+# Ovladače CHIRPu, které umí stejný protokol i přes BLE sériovou linku rádia
+# (transparentní UART, u Baofengů FFE0/FFE1). Podtřídy dědí (UV-5G Mini).
+_BLE_SERIAL_DRIVERS = (("chirp.drivers.baofeng_uv17Pro", "UV5RMini"),)
+_ble_ready = False
+
+
+def ensure_ble_support() -> None:
+    """Označí BLE-schopné ovladače CHIRPu (HAS_BLE) a naučí
+    ``platform.is_ble_serial`` poznat naše BLE linky (atribut ``kreeket_ble``).
+
+    Ovladač UV-5R Mini podle toho volí menší bloky při zápisu přes BLE
+    (oprava CHIRPu #12251); původní test podle názvu portu (/tmp/ttyBLE,
+    registry Windows) na naše linky nesedí. Idempotentní."""
+    global _ble_ready
+    if _ble_ready:
+        return
+    _ble_ready = True
+    import importlib
+    for mod, name in _BLE_SERIAL_DRIVERS:
+        try:
+            setattr(getattr(importlib.import_module(mod), name), "HAS_BLE", True)
+        except Exception as exc:
+            LOG.debug("BLE příznak pro %s.%s: %s", mod, name, exc)
+    try:
+        from chirp import platform as cp
+    except Exception:
+        return
+    for kname in ("Platform", "UnixPlatform", "Win32Platform"):
+        klass = getattr(cp, kname, None)
+        if klass is None:
+            continue
+        orig = klass.__dict__.get("is_ble_serial")
+        if orig is None and kname != "Platform":
+            continue
+        if getattr(orig, "_kreeket", False):
+            continue
+
+        def is_ble_serial(self, serial, _orig=orig):
+            if getattr(serial, "kreeket_ble", False):
+                return True
+            if _orig is None:
+                return False
+            try:
+                return bool(_orig(self, serial))
+            except Exception:           # např. roura bez atributu .port
+                return False
+        is_ble_serial._kreeket = True
+        setattr(klass, "is_ble_serial", is_ble_serial)
+
+
 def _get_radio(ident: str):
     """directory.get_radio(ident), ale když ident chybí (externí ovladač ještě
     nenaregistrovaný – třeba po obnově posledního spojení), doregistruje je."""
+    ensure_ble_support()
     try:
         return directory.get_radio(ident)
     except Exception:
@@ -427,6 +479,12 @@ def connect_ble(ident: str, address: str) -> str:
         for i, (rx, tx, su) in enumerate(pairs):
             if i > 0:
                 pipe.use_pair(rx, tx)    # jen přepni linku, zůstává připojeno
+            if not hasattr(cls, "_link"):
+                # ovladač bez lehkého handshake (např. Baofeng UV-5R Mini):
+                # ověřili jsme jen spojení a sériovou linku, zbytek ukáže čtení
+                _ble_pair_cache[address] = (rx, tx)
+                return ("%s %s" % (getattr(cls, "VENDOR", ""),
+                                   getattr(cls, "MODEL", ""))).strip() or ident
             radio = cls(pipe)
             radio._obfuscate = False     # BLE = plaintext rámce (viz read)
             try:

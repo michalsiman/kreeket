@@ -537,6 +537,8 @@ try:
     nrow = ev("$$('#mem-table tbody tr').length")
     check(ev("state.info.channels.length") == 100 and nrow == 100, f"nový obraz Alinco DJ175: {nrow} řádků k úpravě")
     shot("06b-new-dj175.png")
+    blec = ev("[state.kw.ble_capable('Baofeng_UV-5R_Mini'), state.kw.ble_capable('Baofeng_UV-5G_Mini'), state.kw.ble_capable('Baofeng_UV-17Pro')]")
+    check(blec == [True, True, False], f"UV-5R Mini / UV-5G Mini nabízí Bluetooth {blec}")
     ev("state.dirty=false; newImage('Quansheng_UV-K10_Pro_F4WAT')")
     why = ev("document.querySelector('#extra-why').textContent")
     check(ev("document.querySelector('#show-extra').disabled") and "kanál" in why,

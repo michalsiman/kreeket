@@ -1,11 +1,11 @@
-**KREEKET pro Android – zkušební verze 8**
+**KREEKET pro Android – zkušební verze 9**
 
-- **Úprava kanálu – vysílání (TX):** místo matoucí pomlčky jsou volby „Simplex (bez posunu)“, „+ kladný posun“, „− záporný posun“, „TX frekvence (zadat přímo)“ a „TX vypnuto“.
-- **TX frekvence přímo:** stačí napsat frekvenci vysílání, KREEKET ji uloží jako standardní posun (+/−), u velkého rozdílu jako split, pokud ho rádio umí. Pod políčkem je vidět výsledný posun, resp. výsledná TX frekvence. Přepnutí posun ↔ TX frekvence hodnotu přepočítá a aplikace si pamatuje, který způsob zadání používáš.
-- Z verze 7: naposledy použité modely i se způsobem připojení.
+- **Baofeng UV-5R Mini a UV-5G Mini přes Bluetooth (pokusně):** v dialogu Načíst / Zapsat lze u těchto modelů zvolit Bluetooth. Rádio používá přes Bluetooth stejný protokol jako kabel; zápis jede menšími bloky (jako oficiální CHIRP). V rádiu musí být zapnutý Bluetooth.
+- V seznamu nalezených zařízení se UV-5R Mini označí jako rádio.
+- Z verze 8: v úpravě kanálu lze zadat přímo TX frekvenci, srozumitelné volby místo pomlčky.
 
 **Instalace:** stáhni `KREEKET-…-android.apk` a otevři ho v telefonu (nainstaluje se přes předchozí verzi). Android 8.0+, 64bitový telefon (ARM64).
 
 ---
 
-**KREEKET for Android – test build 8.** Channel editor: clear duplex labels instead of a dash; TX frequency can be entered directly (stored as a standard +/− offset, or split for large differences when supported), with live offset/TX hint.
+**KREEKET for Android – test build 9.** Baofeng UV-5R Mini / UV-5G Mini over Bluetooth LE (experimental; same protocol as the cable, smaller upload blocks as in upstream CHIRP).

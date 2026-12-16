@@ -1050,3 +1050,30 @@ def test_channel_dialog_tx_frequency_entry(monkeypatch):
     dlg3 = qt_app.ChannelEditDialog(None, app, sp)
     assert dlg3._cur_dup() == "tx"
     assert (dlg3.result_channel(sp).duplex, dlg3.result_channel(sp).offset) == ("split", 435_000_000)
+
+
+def test_uv5r_mini_ble_support(monkeypatch):
+    """UV-5R Mini (a UV-5G Mini) se nabízí přes BLE a ovladač pozná naši BLE
+    linku → při zápisu použije menší bloky (oprava CHIRPu #12251)."""
+    from chirp import directory, platform as cp
+    from chirp.drivers import baofeng_uv17Pro as bf
+    from chirp.okui import comm
+    comm.ensure_ble_support()
+    assert comm.ble_capable(directory.radio_class_id(bf.UV5RMini))
+    assert comm.ble_capable(directory.radio_class_id(bf.UV5GMini))
+    assert not comm.ble_capable(directory.radio_class_id(bf.UV17Pro))
+
+    class BlePipe:
+        kreeket_ble = True
+
+    class Plain:                       # roura bez .port (web/Android kabel)
+        pass
+
+    plat = cp.get_platform()
+    assert plat.is_ble_serial(BlePipe()) is True
+    assert plat.is_ble_serial(Plain()) is False
+    monkeypatch.setattr(bf.UV17Pro, "sync_out", lambda self: None)
+    r = bf.UV5RMini.__new__(bf.UV5RMini)
+    r.pipe = BlePipe()
+    r.sync_out()
+    assert r._is_on_ble is True

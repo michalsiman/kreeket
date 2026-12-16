@@ -231,7 +231,7 @@ class BlePicker(
         /** Služby, přes které rádia mluví (UV-K10 Pro ff12, HM-10/CC254x ffe0, Nordic UART). */
         private val RADIO_SVC = listOf("0000ff12", "0000ffe0", "6e400001")
         private val RADIO_NAME = Regex(
-            "(?i)(quansheng|uv-?k\\d|\\bk(5|6|10)\\b|baofeng|btech|b-tech|radtel|radioddity|tidradio|td-?h\\d|" +
+            "(?i)(quansheng|uv-?k\\d|uv-?5r|5rm|walkie|\\bk(5|6|10)\\b|baofeng|btech|b-tech|radtel|radioddity|tidradio|td-?h\\d|" +
                 "vero|vr-n|retevis|wouxun|anytone|yaesu|kenwood|icom|ft-?\\d|ic-?\\d|th-?d\\d|radio|uart|serial)")
 
         fun looksLikeRadio(name: String?, uuids: List<String>): Boolean =

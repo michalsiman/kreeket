@@ -481,7 +481,8 @@ class WebSerialPipe:
     dorazí do ``timeout`` sekund.
     """
 
-    def __init__(self, link, rclass, baud=None):
+    def __init__(self, link, rclass, baud=None, ble=False):
+        self.kreeket_ble = bool(ble)    # ovladač pozná BLE (menší bloky zápisu)
         try:
             from pyodide.ffi import run_sync
         except ImportError:             # Android: nativní linka je synchronní
@@ -660,7 +661,7 @@ def read_radio(ident: str, link, progress, ble=False) -> str:
     cls = comm._get_radio(ident)
     if not issubclass(cls, chirp_common.CloneModeRadio):
         return _j({"ok": False, "code": "live"})
-    pipe = WebSerialPipe(link, cls)
+    pipe = WebSerialPipe(link, cls, ble=ble)
     radio = None
     pair = 0
     try:
@@ -716,9 +717,11 @@ def write_radio(link, progress, ble=False) -> str:
     if not isinstance(radio, chirp_common.CloneModeRadio):
         csv = radio.__class__.__name__ == "CSVRadio"
         return _j({"ok": False, "code": "csv" if csv else "live"})
+    from chirp.okui import comm
+    comm.ensure_ble_support()
     if ble and not getattr(type(radio), "HAS_BLE", False):
         return _j({"ok": False, "code": "no_ble"})
-    pipe = WebSerialPipe(link, type(radio))
+    pipe = WebSerialPipe(link, type(radio), ble=ble)
     try:
         radio.pipe = pipe
         if ble:

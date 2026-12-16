@@ -454,7 +454,7 @@ def _folder_icon(color, px=18):
 
 
 def _save_icon(color, px=18):
-    """Ikona 'uložit': šipka dolů do misky."""
+    """Ikona 'uložit': disketa (šipka dolů patří čtení z rádia)."""
     pm = QPixmap(px, px)
     pm.fill(Qt.transparent)
     p = QPainter(pm)
@@ -464,17 +464,22 @@ def _save_icon(color, px=18):
     pen.setCapStyle(Qt.RoundCap)
     p.setPen(pen)
     p.setBrush(Qt.NoBrush)
-    cx = px * 0.5
-    # svislá šipka dolů
-    p.drawLine(QPointF(cx, px * 0.18), QPointF(cx, px * 0.58))
-    p.drawPolyline(QPolygonF([QPointF(px * 0.32, px * 0.42),
-                              QPointF(cx, px * 0.62),
-                              QPointF(px * 0.68, px * 0.42)]))
-    # miska (tácek)
-    p.drawPolyline(QPolygonF([QPointF(px * 0.20, px * 0.70),
-                              QPointF(px * 0.20, px * 0.82),
-                              QPointF(px * 0.80, px * 0.82),
-                              QPointF(px * 0.80, px * 0.70)]))
+    # obrys se seříznutým pravým horním rohem
+    p.drawPolygon(QPolygonF([QPointF(px * 0.16, px * 0.16),
+                             QPointF(px * 0.70, px * 0.16),
+                             QPointF(px * 0.84, px * 0.30),
+                             QPointF(px * 0.84, px * 0.84),
+                             QPointF(px * 0.16, px * 0.84)]))
+    # kovová závěrka nahoře
+    p.drawPolyline(QPolygonF([QPointF(px * 0.32, px * 0.16),
+                              QPointF(px * 0.32, px * 0.36),
+                              QPointF(px * 0.62, px * 0.36),
+                              QPointF(px * 0.62, px * 0.16)]))
+    # štítek dole
+    p.drawPolyline(QPolygonF([QPointF(px * 0.28, px * 0.84),
+                              QPointF(px * 0.28, px * 0.58),
+                              QPointF(px * 0.72, px * 0.58),
+                              QPointF(px * 0.72, px * 0.84)]))
     p.end()
     return QIcon(pm)
 

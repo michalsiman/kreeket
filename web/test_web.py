@@ -664,6 +664,10 @@ try:
     check(geo[0] > 760 and geo[1] < 80 and geo[2] <= 390 and geo[3] <= 390 and geo[4] == 5 and geo[5],
           f"mobil: menu dole, nic nepřetéká {geo}")
     shot("20-mobile-mem.png")
+    lb = ev("""$$('.actions > button').map(b=>{const m=b.querySelector('.m-lbl');
+        return [m.textContent, m.offsetWidth>0, m.scrollWidth<=m.clientWidth, b.querySelector('span[data-t]:not(.m-lbl)').offsetWidth];})""")
+    check([x[0] for x in lb] == ["Nový", "Otevřít", "Uložit", "Z rádia", "Do rádia"]
+          and all(x[1] and x[2] and x[3] == 0 for x in lb), f"mobil: tlačítka nahoře mají krátké popisky {lb}")
     ev("showPage('scr')"); shot("21-mobile-scr.png")
     ev("showPage('settings')"); shot("22-mobile-settings.png")
     ev("showPage('radio')"); time.sleep(0.3)
@@ -685,6 +689,9 @@ try:
     shot("23-mobile-edit.png")
     ev("document.querySelector('#edit-dlg').close()")
     send("Emulation.setDeviceMetricsOverride", width=1320, height=840, deviceScaleFactor=1, mobile=False)
+    time.sleep(0.3)
+    check(ev("$$('.m-lbl').every(m=>m.offsetWidth===0) && $$('.actions span[data-t]:not(.m-lbl)').every(m=>m.offsetWidth>0)"),
+          "desktop: tlačítka nahoře mají plné popisky, krátké skryté")
     errs = [l for l in logs if l.startswith(("[error]", "[exception]"))]
     check(not errs, "žádné chyby v konzoli")
     # prohlížeč, který aplikaci vůbec nespustí (bez WebAssembly) → jasná hláška

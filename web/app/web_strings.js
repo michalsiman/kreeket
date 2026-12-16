@@ -469,6 +469,12 @@ const WEB_STRINGS = {
     "Kabel (USB)", "Kábel (USB)", "Cable (USB)", "Kabel (USB)", "Kabel (USB)", "Câble (USB)",
     "Kabel (USB)", "Kabl (USB)", "Kabl (USB)", "Кабель (USB)", "Cavo (USB)", "Cable (USB)",
     "Cabo (USB)", "Кабель (USB)", "Kabel (USB)", "Kabel (USB)", "Kabel (USB)", "केबल (USB)"),
+  // krátké popisky tlačítek v horní liště na mobilu
+  "web.m_new": row("Nový", "Nový", "New", "Neu", "Nowy", "Nouveau", "Novi", "Novi", "Novi", "Новий", "Nuovo", "Nuevo", "Novo", "Новый", "Nieuw", "Ny", "Ny", "नया"),
+  "web.m_open": row("Otevřít", "Otvoriť", "Open", "Öffnen", "Otwórz", "Ouvrir", "Otvori", "Otvori", "Otvori", "Відкрити", "Apri", "Abrir", "Abrir", "Открыть", "Openen", "Öppna", "Åpne", "खोलें"),
+  "web.m_save": row("Uložit", "Uložiť", "Save", "Speichern", "Zapisz", "Enregistrer", "Spremi", "Sačuvaj", "Sačuvaj", "Зберегти", "Salva", "Guardar", "Guardar", "Сохранить", "Opslaan", "Spara", "Lagre", "सहेजें"),
+  "web.m_read": row("Z rádia", "Z rádia", "From radio", "Vom Gerät", "Z radia", "Depuis radio", "S radija", "Sa radija", "Sa radija", "З рації", "Da radio", "Desde radio", "Do rádio", "С рации", "Van radio", "Från radio", "Fra radio", "रेडियो से"),
+  "web.m_write": row("Do rádia", "Do rádia", "To radio", "Ins Gerät", "Do radia", "Vers radio", "U radio", "U radio", "U radio", "У рацію", "Su radio", "A radio", "Para rádio", "В рацию", "Naar radio", "Till radio", "Til radio", "रेडियो में"),
   "web.via_ble": row(
     "Bluetooth (pokusně)", "Bluetooth (pokusne)", "Bluetooth (experimental)", "Bluetooth (experimentell)",
     "Bluetooth (eksperymentalnie)", "Bluetooth (expérimental)", "Bluetooth (eksperimentalno)",

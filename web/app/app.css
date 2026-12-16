@@ -80,6 +80,7 @@ main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 }
 #top h1 { font-size: 16px; margin: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .actions { display: flex; gap: 8px; }
+.actions .m-lbl { display: none; }
 .page { flex: 1; overflow: auto; overscroll-behavior-y: contain; padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 
 /* paměti */
@@ -175,7 +176,6 @@ dialog h3 { margin: 0 0 12px; }
   #top h1 { font-size: 14.5px; }
   .actions { gap: 4px; flex: none; }
   .actions > button { padding: 6px 9px; min-width: 36px; }
-  .actions > button > span:not(:first-child) { display: none; }
   .page { padding: 10px; }
   .toolbar { gap: 6px; }
   .toolbar > button { padding: 4px 9px; font-size: 13px; }
@@ -314,4 +314,22 @@ label.chk.off { opacity: .55; }
   .rcfg-vals select, .rcfg-vals input[type=text], .rcfg-vals input[type=number] { max-width: none; }
   .rcfg-rgb .rgb-box { flex: 1 1 100%; min-width: 0; }
   .rcfg-actions { bottom: -10px; padding-bottom: 10px; }
+}
+
+/* mobil – horní lišta: název na prvním řádku, pod ním pět tlačítek
+   s ikonou a krátkým popiskem (samotné ikony byly matoucí) */
+@media (max-width: 760px) {
+  #top { flex-wrap: wrap; row-gap: 6px; }
+  #top h1 { flex: 1 1 100%; }
+  .actions { flex: 1 1 100%; gap: 5px; }
+  .actions > button {
+    flex: 1 1 0; min-width: 0; padding: 5px 2px 4px;
+    display: flex; flex-direction: column; align-items: center; gap: 1px; line-height: 1.15;
+  }
+  .actions > button > span:first-child { font-size: 16px; }
+  .actions > button > span[data-t]:not(.m-lbl) { display: none; }
+  .actions > button > .m-lbl {
+    display: block; font-size: 10.5px; max-width: 100%;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
 }

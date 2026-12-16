@@ -666,6 +666,16 @@ try:
     shot("20-mobile-mem.png")
     ev("showPage('scr')"); shot("21-mobile-scr.png")
     ev("showPage('settings')"); shot("22-mobile-settings.png")
+    ev("showPage('radio')"); time.sleep(0.3)
+    rg = ev("""(()=>{const p=document.querySelector('#page-radio');
+        p.scrollTop=p.scrollHeight/2;
+        const a=document.querySelector('.rcfg-actions').getBoundingClientRect();
+        const sw=$$('.rgb-sw').map(b=>b.getBoundingClientRect().right);
+        return [$$('#rcfg-groups .rcfg-card').length, p.scrollWidth - p.clientWidth,
+                Math.round(p.getBoundingClientRect().bottom - a.bottom), Math.max(0, ...sw)];})()""")
+    check(rg[0] > 0 and rg[1] <= 0 and abs(rg[2]) <= 1 and rg[3] <= 390,
+          f"mobil: Nastavení rádia se vejde, lišta Uložit dole bez mezery, paleta se zalomí {rg}")
+    shot("22b-mobile-radio.png")
     ev("showPage('mem'); openEditor(1)")
     time.sleep(0.3)
     dw = ev("document.querySelector('#edit-dlg').getBoundingClientRect().width")

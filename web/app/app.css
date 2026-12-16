@@ -222,7 +222,7 @@ tbody tr.sel td.n { font-weight: 700; }
 .rcfg-item > span { color: var(--dim); font-size: 13px; overflow-wrap: anywhere; }
 .rcfg-vals { display: flex; gap: 6px; flex-wrap: wrap; }
 .rcfg-vals select, .rcfg-vals input[type=text], .rcfg-vals input[type=number] { min-width: 0; width: 100%; max-width: 260px; }
-.rcfg-actions { margin-top: 14px; position: sticky; bottom: 0; padding: 8px 0; background: var(--bg); }
+.rcfg-actions { margin-top: 14px; position: sticky; bottom: -14px; padding: 8px 0 14px; background: var(--bg); }
 #f-extra-box h4 { margin: 14px 0 8px; color: var(--dim); font-size: 13px; }
 td.x { color: var(--dim); }
 th.x { white-space: nowrap; max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
@@ -302,3 +302,14 @@ label.chk.off { opacity: .55; }
 #compat[hidden] { display: none; }
 #compat span { flex: 1; }
 #load-msg.fatal { color: var(--err, #c33); max-width: 420px; text-align: center; }
+
+/* mobil – Nastavení rádia (až za základními pravidly, ať je přebije):
+   jeden sloupec, pole se vejdou do šířky, paleta se zalomí, lišta Uložit až dole */
+@media (max-width: 760px) {
+  .rcfg-card { padding: 10px 12px 12px; }
+  .rcfg-grid { grid-template-columns: minmax(0, 1fr); }
+  .rcfg-item { grid-template-columns: minmax(0, 45%) minmax(0, 1fr); }
+  .rcfg-vals select, .rcfg-vals input[type=text], .rcfg-vals input[type=number] { max-width: none; }
+  .rcfg-rgb .rgb-box { flex: 1 1 100%; min-width: 0; }
+  .rcfg-actions { bottom: -10px; padding-bottom: 10px; }
+}

@@ -182,6 +182,10 @@ try:
     check(names(30, 31) == ["", before[6]], "vyprázdnit bez posunu")
     click_row(25, count=2)
     check(ev("document.querySelector('#edit-dlg').open && state.editing===25"), "dvojklik otevře úpravu")
+    dups = ev("[...document.querySelector('#f-duplex').options].map(o=>[o.value,o.text])")
+    check(dups and all(t not in ("—", "-", "") for _, t in dups)
+          and dict(dups).get("", "").startswith("Simplex"),
+          f"duplex: srozumitelné popisky bez samotné pomlčky {dups}")
     ev("document.querySelector('#edit-dlg').close()")
     # rozšířené sloupce
     check(not ev("document.querySelector('#show-extra').disabled"), "přepínač rozšířených sloupců je aktivní")

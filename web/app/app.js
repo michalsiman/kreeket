@@ -492,9 +492,12 @@ function toneText(c) {
   if (c.tmode === "DTCS") return `DCS ${String(c.dtcs).padStart(3, "0")}`;
   return c.tmode;
 }
+// popisky duplexu v rozbalovacím seznamu – prázdná hodnota nesmí vypadat jako „-“
+const DUP_KEYS = { "": "dup.none", "+": "dup.plus", "-": "dup.minus", split: "dup.split", off: "dup.off" };
+function dupLabel(v) { return DUP_KEYS[v] ? T(DUP_KEYS[v]) : String(v); }
 function dupText(c) {
   if (c.duplex === "split") return mhz(c.offset);
-  if (c.duplex === "off") return "TX off";
+  if (c.duplex === "off") return T("dup.off");
   return c.duplex || "";
 }
 // rozšířené sloupce: prázdný obraz je nemá, objeví se s prvním uloženým kanálem
@@ -736,9 +739,9 @@ function fillSelect(sel, values, labels) {
   values.forEach((v, i) => sel.add(new Option(labels ? labels[i] : (v === "" ? "—" : String(v)), String(v))));
 }
 // nastaví hodnotu; když ji model nezná (např. výkon z bloku), přidá ji
-function setSel(sel, value) {
+function setSel(sel, value, label) {
   const v = String(value ?? "");
-  if (![...sel.options].some((o) => o.value === v)) sel.add(new Option(v === "" ? "—" : v, v));
+  if (![...sel.options].some((o) => o.value === v)) sel.add(new Option(label ? label(v) : (v === "" ? "—" : v), v));
   sel.value = v;
 }
 function scrFeatures() {
@@ -756,8 +759,9 @@ function openEditor(number, target) {
   $("#f-name").value = c.empty ? "" : c.name;
   if (isScr) $("#f-name").removeAttribute("maxlength"); else $("#f-name").maxLength = f.name_len;
   $("#f-freq").value = c.empty ? "" : mhz(c.freq);
-  fillSelect($("#f-duplex"), f.duplexes.length ? f.duplexes : [""]);
-  setSel($("#f-duplex"), c.empty ? "" : (c.duplex || ""));
+  const dups = f.duplexes.length ? f.duplexes : [""];
+  fillSelect($("#f-duplex"), dups, dups.map(dupLabel));
+  setSel($("#f-duplex"), c.empty ? "" : (c.duplex || ""), dupLabel);
   $("#f-offset").value = c.offset ? mhz(c.offset) : "";
   fillSelect($("#f-mode"), f.modes);
   setSel($("#f-mode"), c.empty || !c.mode ? (f.modes.includes("FM") ? "FM" : f.modes[0]) : c.mode);

@@ -986,3 +986,19 @@ def test_cable_upload_after_ble_read_uses_obfuscation(monkeypatch):
     monkeypatch.setattr(comm, "_open_pipe", lambda *a, **k: FakePipe())
     comm.upload_radio(r, "/dev/null")
     assert r.seen is True
+
+
+def test_duplex_labels_clear_in_all_languages():
+    """Volba duplexu „bez posunu“ nesmí vypadat jako „-“ (záporný posun)."""
+    from chirp.okui import i18n
+    from chirp.okui.qt_app import COMBO_COLS, COL_DUP, dup_label
+    old = i18n._current["lang"]
+    try:
+        for lang in i18n.LANGS:
+            i18n._current["lang"] = lang
+            labels = [dup_label(v) for v in COMBO_COLS[COL_DUP] + ["split"]]
+            assert len(set(labels)) == len(labels), lang
+            for lab in labels:
+                assert lab not in ("", "-", "—", "+") and not lab.startswith("dup."), (lang, lab)
+    finally:
+        i18n._current["lang"] = old

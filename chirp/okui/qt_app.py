@@ -204,6 +204,16 @@ COMBO_COLS = {
 }
 ROW_H = 30
 
+_DUP_KEYS = {"": "dup.none", "+": "dup.plus", "-": "dup.minus",
+             "split": "dup.split", "off": "dup.off"}
+
+
+def dup_label(value: str) -> str:
+    """Srozumitelný popisek duplexu do rozbalovacích seznamů – prázdná
+    hodnota nesmí vypadat jako „-“ (záporný posun)."""
+    key = _DUP_KEYS.get(value or "")
+    return t(key) if key else str(value)
+
 _QT_ALIGN = {
     "left": Qt.AlignLeft | Qt.AlignVCenter,
     "right": Qt.AlignRight | Qt.AlignVCenter,
@@ -873,7 +883,7 @@ class ChannelModel(QAbstractTableModel):
         if col == COL_RX:
             return c.freq_mhz
         if col == COL_DUP:
-            return "—" if c.duplex == "off" else (c.duplex or "")
+            return t("dup.off") if c.duplex == "off" else (c.duplex or "")
         if col == COL_OFF:
             return c.offset_mhz
         if col == COL_MODE:
@@ -1349,7 +1359,8 @@ class ComboDelegate(QStyledItemDelegate):
         if opts is None:
             return super().createEditor(parent, option, index)
         cb = QComboBox(parent)
-        cb.addItems([o or "—" for o in opts])
+        cb.addItems([dup_label(o) for o in opts] if index.column() == COL_DUP
+                    else [o or "—" for o in opts])
         cb._opts = opts
         return cb
 
@@ -1533,7 +1544,7 @@ class ChannelEditDialog(FramedDialog):
         self.e_name = QLineEdit(channel.name or "")
         self.e_freq = QLineEdit(channel.freq_mhz)   # už hotový řetězec / ""
         self.e_dup = QComboBox()
-        self.e_dup.addItems([o or "—" for o in COMBO_COLS[COL_DUP]])
+        self.e_dup.addItems([dup_label(o) for o in COMBO_COLS[COL_DUP]])
         self._set_combo(self.e_dup, COMBO_COLS[COL_DUP], channel.duplex or "")
         self.e_off = QLineEdit(channel.offset_mhz)   # už hotový řetězec / ""
         self.e_mode = QComboBox()

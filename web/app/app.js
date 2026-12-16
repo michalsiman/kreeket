@@ -1042,6 +1042,7 @@ async function ensureModels() {
 // výběr modelu jako desktop: značky → modely; ✓ = jde začít bez rádia
 function renderModels() {
   if (!state.models) return;
+  renderRecent();
   const q = fold($("#model-search").value.trim());
   const blank = state.blankable || new Set();
   const nav = $("#model-nav"), legend = $("#model-legend"), box = $("#model-list");
@@ -1078,6 +1079,7 @@ async function newImage(ident) {
   if (!res.ok && res.code === "not_blankable") { toast(`${m ? m.label : ident}: ${T("web.not_blankable")}`, true); return; }
   if (setInfo(res)) {
     localStorage.setItem("kreeket.model", ident);
+    rememberModel(ident);
     $("#hide-empty").checked = false;
     renderTable();
     toast(T("act.new_for_model", { model: m ? m.label : ident, n: res.channels.length }));
@@ -1353,6 +1355,38 @@ function knownIdent() {
   const ok = (id) => id && state.models.some((m) => m.ident === id);
   return currentIdent() || (ok(last) ? last : null);
 }
+// ---------- naposledy použité modely (3) i se způsobem připojení ----------
+function recentModels() {
+  let r;
+  const raw = localStorage.getItem("kreeket.recent");
+  try { r = JSON.parse(raw || "[]"); } catch (e) { r = []; }
+  // první spuštění s touto funkcí: převzít naposledy použitý model
+  if (raw === null && localStorage.getItem("kreeket.model"))
+    r = [{ id: localStorage.getItem("kreeket.model"), via: localStorage.getItem("kreeket.via") }];
+  const ok = (id) => (state.models || []).some((m) => m.ident === id);
+  return (Array.isArray(r) ? r : []).filter((x) => x && ok(x.id)).slice(0, 3);
+}
+function recentVia(id) {
+  const x = recentModels().find((r) => r.id === id);
+  return x ? x.via || null : null;
+}
+function rememberModel(id, via) {
+  if (!id) return;
+  const old = recentModels();
+  const prev = old.find((r) => r.id === id);
+  const item = { id, via: via || (prev && prev.via) || null };
+  localStorage.setItem("kreeket.recent", JSON.stringify([item, ...old.filter((r) => r.id !== id)].slice(0, 3)));
+  renderRecent();
+}
+// řádek tlačítek „Naposledy použité:“ (stránka Nový obraz a dialog čtení)
+function renderRecent() {
+  const list = recentModels();
+  const html = list.length ? `<div class="recent-head">${esc(T("radios.recent").replace(/\s*:\s*$/, ""))}</div>` + list.map((r) =>
+    `<button type="button" class="recent-chip" data-ident="${esc(r.id)}"><span class="rc-name">${esc(modelLabel(r.id))}</span>` +
+    (r.via ? `<span class="rc-via">${r.via === "ble" ? "ᛒ Bluetooth" : "🔌 " + esc(T("web.via_cable").replace(/\s*\(.*\)\s*$/, ""))}</span>` : "") +
+    "</button>").join("") : "";
+  ["#model-recent", "#rw-recent"].forEach((s) => { const el = $(s); if (el) { el.innerHTML = html; el.hidden = !list.length; } });
+}
 function fillRwModels() {
   const q = fold($("#rw-search").value.trim());
   const sel = $("#rw-model");
@@ -1369,6 +1403,7 @@ function showModelPicker(show) {
   $("#rw-model-box").hidden = !show;
   $("#rw-model-line").hidden = show || !rw.ident;
   if (show) {
+    renderRecent();
     $("#rw-search").value = "";
     $("#rw-model").value = "";
     fillRwModels();          // předvybere rw.ident (naposledy použitý model)
@@ -1418,8 +1453,13 @@ function syncVia() {
   bb.disabled = !ble;
   if (!cable && ble) bb.checked = true;
   if (!ble) cb.checked = true;
-  if (rw.ble && ble && cable && localStorage.getItem("kreeket.via") === "ble") bb.checked = true;
-  rw.ble = true;
+  // způsob připojení naposledy použitý s tímto modelem (jinak celkově poslední);
+  // jen při změně modelu – ruční přepnutí kabel/Bluetooth se nepřebíjí
+  if (id !== rw.viaFor) {
+    rw.viaFor = id;
+    const pref = recentVia(id) || localStorage.getItem("kreeket.via");
+    if (ble && cable) (pref === "ble" ? bb : cb).checked = true;
+  }
   const via = rwVia();
   $("#rw-hint").textContent = T(via === "ble" ? "web.ble_hint" : "web.pick_port");
   $("#rw-port").textContent = T(via === "ble" ? "web.other_ble" : "web.other_port");
@@ -1455,7 +1495,7 @@ function openRw(mode, opts) {
   $("#rw-go").textContent = T(read ? "conn.read" : "rw.write_yes");
   $("#rw-go").className = read ? "primary" : "danger";
   rwReset();
-  rw.ble = true;
+  rw.viaFor = undefined;
   syncVia();
   $("#rw-dlg").showModal();
   // nic se nespouští samo: výběr portu prohlížeče až po kliknutí na „Načíst“
@@ -1530,6 +1570,7 @@ async function runRw(forcePick) {
     return;
   }
   $("#rw-dlg").close();
+  rememberModel(read ? ident : rw.ident, viaBle ? "ble" : "cable");
   if (read) {
     localStorage.setItem("kreeket.model", ident);
     $("#hide-empty").checked = true;
@@ -1597,6 +1638,20 @@ function wire() {
   });
   $("#rw-dlg").addEventListener("cancel", (e) => { if (rw.busy) e.preventDefault(); });
   $("#rw-search").addEventListener("input", fillRwModels);
+  $("#rw-recent").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-ident]");
+    if (!b) return;
+    $("#rw-search").value = "";
+    fillRwModels();
+    $("#rw-model").value = b.dataset.ident;
+    const o = $("#rw-model").selectedOptions[0];
+    if (o) o.scrollIntoView({ block: "center" });
+    syncVia();
+  });
+  $("#model-recent").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-ident]");
+    if (b) newImage(b.dataset.ident);
+  });
   $("#rw-model").addEventListener("dblclick", () => runRw());
   $("#mem-filter").addEventListener("input", renderTable);
   $("#hide-empty").addEventListener("change", renderTable);

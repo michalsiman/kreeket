@@ -174,6 +174,8 @@ CFG_CONN_DEVICE = "kreeket_conn_device"
 CFG_CONN_BAUD = "kreeket_conn_baud"
 CFG_CONN_BLE = "kreeket_conn_ble"
 CFG_CONN_IS_BLE = "kreeket_conn_is_ble"   # poslední spojení bylo přes BLE?
+# naposledy použité modely (3) i se způsobem připojení – JSON seznam
+CFG_RECENT_MODELS = "kreeket_recent_models"
 # cache seznamu „blankovatelných" modelů (prázdný obraz bez čtení z rádia)
 CFG_BLANK_SIG = "kreeket_blank_sig"       # otisk sady ovladačů (platnost cache)
 CFG_BLANK_IDENTS = "kreeket_blank_idents"  # identy oddělené \n
@@ -3291,6 +3293,56 @@ class KreeketWindow(QMainWindow):
         set_cfg(CFG_CONN_BAUD, str(self.conn_baud) if self.conn_baud else "")
         set_cfg(CFG_CONN_BLE, self._ble_address or "")
         set_cfg(CFG_CONN_IS_BLE, "1" if self._conn_is_ble else "")
+        self._remember_recent()
+
+    # ---- naposledy použité modely (i s kabel / Bluetooth) ----
+    def _recent_models(self):
+        import json
+        try:
+            lst = json.loads(get_cfg(CFG_RECENT_MODELS) or "[]")
+        except ValueError:
+            lst = []
+        return [x for x in lst if isinstance(x, dict) and x.get("ident")][:3]
+
+    def _remember_recent(self):
+        """Aktuální model na začátek seznamu posledních (s tím, jak se k němu
+        naposledy připojovalo)."""
+        import json
+        if not self.conn_ident:
+            return
+        item = {"ident": self.conn_ident, "label": self.conn_label or self.conn_ident,
+                "via": "ble" if self._conn_is_ble else "cable",
+                "ble": self._ble_address if self._conn_is_ble else None}
+        lst = [item] + [x for x in self._recent_models()
+                        if x["ident"] != self.conn_ident]
+        set_cfg(CFG_RECENT_MODELS, json.dumps(lst[:3], ensure_ascii=False))
+        try:
+            self._render_recent()
+        except RuntimeError:
+            pass
+
+    def _render_recent(self):
+        lay = getattr(self, "recent_lay", None)
+        if lay is None:
+            return
+        self._clear_layout(lay)
+        lst = self._recent_models()
+        self.recent_w.setVisible(bool(lst))
+        if not lst:
+            return
+        lbl = QLabel(t("radios.recent").rstrip(" :"))
+        lbl.setStyleSheet("font-weight:600;")
+        lay.addWidget(lbl)
+        for x in lst:
+            via = "ᛒ  Bluetooth" if x.get("via") == "ble" else "🔌  USB"
+            b = QPushButton(f"{x.get('label') or x['ident']}      {via}")
+            b.setStyleSheet("text-align:left; padding:6px 12px;")
+            b.setMaximumWidth(460)
+            b.setCursor(Qt.PointingHandCursor)
+            b.setToolTip(t("conn.model") + " " + (x.get("label") or x["ident"]))
+            b.clicked.connect(lambda _=False, xx=x: self._conn_pick_ident(
+                xx["ident"], xx.get("label") or xx["ident"]))
+            lay.addWidget(b)
 
     def _load_conn_state(self):
         """Obnoví poslední použité spojení z konfigurace (voláno při startu)."""
@@ -3350,8 +3402,29 @@ class KreeketWindow(QMainWindow):
 
     def _conn_pick_model(self, m):
         """Uživatel klikl na model v seznamu – nastav ho jako aktivní."""
-        self._conn_set_model(m.ident, m.label)
-        self.conn_status.setText(t("conn.picked", label=m.label))
+        self._conn_pick_ident(m.ident, m.label)
+
+    def _conn_pick_ident(self, ident, label):
+        """Nastaví model jako aktivní; způsob připojení (kabel / Bluetooth)
+        vezme z toho, jak se k tomuto modelu připojovalo naposledy."""
+        from chirp.okui import comm as _comm
+        prev = next((x for x in self._recent_models() if x["ident"] == ident), None)
+        if prev is not None:
+            if prev.get("via") == "ble" and prev.get("ble"):
+                self._conn_is_ble = True
+                self._ble_address = prev["ble"]
+            elif prev.get("via") == "cable":
+                self._conn_is_ble = False
+        try:
+            if self._conn_is_ble and not _comm.ble_capable(ident):
+                self._conn_is_ble = False
+        except Exception:
+            pass
+        self._conn_set_model(ident, label)
+        try:
+            self.conn_status.setText(t("conn.picked", label=label))
+        except RuntimeError:
+            pass
 
     def _conn_test_cable(self):
         """Jen vyzkouší komunikaci s vybraným modelem na zvoleném portu – nic
@@ -3494,6 +3567,14 @@ class KreeketWindow(QMainWindow):
         line.setObjectName("hline")
         line.setFrameShape(QFrame.HLine)
         lay.addWidget(line)
+
+        # naposledy použité modely – jedním klikem (i s kabel / Bluetooth)
+        self.recent_w = QWidget()
+        self.recent_lay = QVBoxLayout(self.recent_w)
+        self.recent_lay.setContentsMargins(0, 0, 0, 8)
+        self.recent_lay.setSpacing(4)
+        lay.addWidget(self.recent_w)
+        self._render_recent()
 
         mh = QLabel(t("radios.models_heading"))
         mh.setStyleSheet("font-weight:600;")

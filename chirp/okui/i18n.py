@@ -473,6 +473,8 @@ STRINGS: dict[str, dict[str, str]] = {
     "radios.search_hint": {"cs": "Hledat model…  (Baofeng UV-5R)",
                            "sk": "Hľadať model…  (Baofeng UV-5R)",
                            "en": "Search model…  (Baofeng UV-5R)"},
+    "radios.recent": {"cs": "Naposledy použité:", "sk": "Naposledy použité:",
+                      "en": "Recently used:"},
     "radios.brand_count": {"cs": "{n} značek – klikni pro modely:",
                            "sk": "{n} značiek – klikni pre modely:",
                            "en": "{n} brands – click for models:"},

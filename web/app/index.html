@@ -176,6 +176,7 @@
     <section id="page-models" class="page" hidden>
       <p data-t="web.pick_model"></p>
       <p><button id="new-csv"><span>＋</span> <span data-t="web.new_csv"></span></button></p>
+      <div id="model-recent" class="recent-row" hidden></div>
       <h3 class="models-head" data-t="radios.models_heading"></h3>
       <input id="model-search" type="search" data-t-ph="radios.search_hint">
       <div id="model-count" class="faint"></div>
@@ -283,6 +284,7 @@
     <button type="button" id="rw-change" class="small" data-t="web.change_model"></button>
   </div>
   <div id="rw-model-box">
+    <div id="rw-recent" class="recent-row" hidden></div>
     <label class="stack"><span data-t="conn.model"></span>
       <input id="rw-search" type="search" data-t-ph="radios.search_hint" autocomplete="off">
     </label>

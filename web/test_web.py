@@ -691,6 +691,29 @@ try:
     ev("document.querySelector('#mem-main').hidden=__mm[0]; document.querySelector('#mem-empty').hidden=__mm[1]")
     check(len({x[0] for x in eb}) == 1 and len({x[1] for x in eb}) == 1 and eb[0][2] < eb[1][2] < eb[2][2],
           f"mobil: úvodní tlačítka pod sebou {eb}")
+    # stránka Nový obraz na mobilu: dlouhé tlačítko CSV nepřetéká
+    ev("showPage('models')")
+    time.sleep(0.3)
+    csv = ev("[Math.round(document.querySelector('#new-csv').getBoundingClientRect().right), document.documentElement.scrollWidth]")
+    check(csv[0] <= 390 and csv[1] <= 390, f"mobil: tlačítko CSV nepřetéká {csv}")
+    # naposledy použité modely (3) i s kabel / Bluetooth
+    uvk = "Quansheng_UV-K10_Pro_F4WAT"
+    rec = ev(f"""(()=>{{localStorage.removeItem('kreeket.recent'); localStorage.removeItem('kreeket.model');
+        const ids = state.models.map(m=>m.ident).filter(i=>i!=='{uvk}').slice(0,3);
+        rememberModel('{uvk}', 'ble'); ids.slice(0,2).forEach(i=>rememberModel(i,'cable'));
+        renderModels();
+        const chips = [...document.querySelectorAll('#model-recent button')].map(b=>b.dataset.ident);
+        return [chips.length, chips[2], recentVia('{uvk}'), !document.querySelector('#model-recent').hidden];}})()""")
+    check(rec[0] == 3 and rec[1] == uvk and rec[2] == "ble" and rec[3], f"naposledy použité modely na stránce Nový obraz {rec}")
+    shot("23-mobile-models.png")
+    rv = ev(f"""(()=>{{Object.defineProperty(navigator, 'bluetooth', {{value: {{}}, configurable: true}}); state.dirty=false; const keep=state.info; state.info=null; openRw('read'); showModelPicker(true);
+        document.querySelector('input[name=rw-via][value=cable]').checked=true;
+        [...document.querySelectorAll('#rw-recent button')].find(b=>b.dataset.ident==='{uvk}').click();
+        const r=[document.querySelector('#rw-model').value, rwVia(), document.querySelectorAll('#rw-recent button').length];
+        document.querySelector('input[name=rw-via][value=cable]').click(); r.push(rwVia());
+        document.querySelector('#rw-dlg').close(); state.info=keep; delete navigator.bluetooth; return r;}})()""")
+    check(rv == [uvk, "ble", 3, "cable"], f"dialog čtení: poslední model jedním klikem, i s Bluetooth; ruční přepnutí platí {rv}")
+    ev("showPage('mem')"); time.sleep(0.3)
     tb = ev("""(()=>{const f=document.querySelector('#mem-filter').getBoundingClientRect();
         const t=document.querySelector('#mem-main > .toolbar').getBoundingClientRect();
         const a=document.querySelector('#hide-empty').closest('label').getBoundingClientRect();

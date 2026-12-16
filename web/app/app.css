@@ -349,3 +349,13 @@ label.chk.off { opacity: .55; }
   #mem-empty > .row { flex-direction: column; align-items: stretch; width: min(100%, 320px); gap: 12px; }
   #mem-empty > .row button, #empty-read { width: min(100%, 320px); justify-content: center; }
 }
+
+/* naposledy použité modely – pod sebou, název vlevo, kabel/Bluetooth vpravo */
+.recent-row { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin: 6px 0 14px; max-width: 460px; }
+.recent-head { font-weight: 600; margin-bottom: 2px; }
+.recent-row .recent-chip { display: flex; align-items: center; gap: 10px; text-align: left; padding: 8px 12px; }
+.recent-chip .rc-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-chip .rc-via { color: var(--dim); font-size: 12.5px; white-space: nowrap; }
+/* dlouhý text tlačítka (CSV) se na úzkém displeji zalomí, nepřeteče */
+#new-csv { max-width: 100%; white-space: normal; text-align: left; height: auto; }
+@media (max-width: 760px) { .recent-row { max-width: none; } .recent-row .recent-chip { padding: 10px 14px; font-size: 15px; } }

@@ -144,6 +144,7 @@ STRINGS = {
     "radios.models_heading": "Modeller som stöds",
     "radios.loading": "Läser in modellista…",
     "radios.search_hint": "Sök modell…  (Baofeng UV-5R)",
+    "radios.recent": "Senast använda:",
     "radios.brand_count": "{n} märken – klicka för modeller:",
     "radios.back": "Tillbaka till märken",
     "radios.count": "{n} modeller totalt:",

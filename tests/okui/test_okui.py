@@ -369,6 +369,38 @@ def test_ble_row_visible_only_for_ble_model():
     assert w.ble_row_w.isHidden() is True          # model bez BLE → skryje se
 
 
+def test_recent_models_remember_connection(monkeypatch):
+    """Naposledy použité modely (max 3) si pamatují i kabel / Bluetooth;
+    výběr modelu ze seznamu obnoví způsob připojení."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication, QPushButton
+    from chirp.okui import qt_app
+    cfg = {}
+    monkeypatch.setattr(qt_app, "get_cfg", lambda n, d="": cfg.get(n, d))
+    monkeypatch.setattr(qt_app, "set_cfg", lambda n, v: cfg.__setitem__(n, str(v)))
+    QApplication.instance() or QApplication([])
+    uv = comm._load_model_driver("uvk10pro")
+    others = [i for i in directory.DRV_TO_RADIO if i != uv][:3]
+    w = qt_app.KreeketWindow()
+    w._show_settings()
+    w._ble_address = "AA:BB:CC:DD:EE:FF"
+    w._conn_is_ble = True
+    w._conn_pick_ident(uv, "UV-K10 Pro")          # přes Bluetooth
+    w._conn_pick_ident(others[0], "A")              # BLE neumí → kabel
+    assert w._conn_is_ble is False
+    rec = w._recent_models()
+    assert [r["ident"] for r in rec] == [others[0], uv]
+    assert rec[1]["via"] == "ble" and rec[1]["ble"] == "AA:BB:CC:DD:EE:FF"
+    w._conn_pick_ident(uv, "UV-K10 Pro")            # zpět → zase Bluetooth
+    assert w._conn_is_ble is True and w._ble_address == "AA:BB:CC:DD:EE:FF"
+    for i in others:
+        w._conn_pick_ident(i, i)
+    assert len(w._recent_models()) == 3 and uv not in [r["ident"] for r in w._recent_models()]
+    texts = [b.text() for b in w.recent_w.findChildren(QPushButton)]
+    assert len(texts) == 3 and all("🔌" in x for x in texts)
+
+
 # ------------------- nový obraz pro vybraný model -------------------
 def test_new_radio_for_model():
     uv = comm._load_model_driver("uvk10pro")

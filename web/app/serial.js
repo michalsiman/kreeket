@@ -125,8 +125,28 @@ class BleLink extends SerialLink {
 
   async open() {
     if (this.opened) return;
-    const server = this.device.gatt.connected ? this.device.gatt : await this.device.gatt.connect();
-    if (!this.pairs.length) this.pairs = await bleCollectPairs(server);
+    const dev = this.device;
+    let server;
+    if (dev.gatt.connected && dev._kreeketPairs) {
+      server = dev.gatt;                 // spojení z minula (čtení → zápis) zůstalo
+    } else {
+      // Chrome na Androidu po odpojení občas connect() nikdy nedokončí –
+      // proto časový limit a jeden nový pokus, ať se aspoň ukáže chyba
+      for (let attempt = 0; ; attempt++) {
+        try {
+          console.info(`BLE: připojuji ${dev.name || dev.id} (pokus ${attempt + 1})`);
+          server = await withTimeout(dev.gatt.connect(), BleLink.connectTimeout, "BLE: connect timeout");
+          break;
+        } catch (e) {
+          try { dev.gatt.disconnect(); } catch (x) { /* nic */ }
+          if (attempt >= 1) throw e;
+          await new Promise((r) => setTimeout(r, 600));
+        }
+      }
+      dev._kreeketPairs = null;
+    }
+    if (!this.pairs.length) this.pairs = dev._kreeketPairs || await bleCollectPairs(server);
+    dev._kreeketPairs = this.pairs;
     if (!this.pairs.length) throw new Error("BLE: no write+notify characteristic pair (serial link) found");
     this.opened = true;
     await this.usePair(Math.min(this.pairIdx, this.pairs.length - 1));
@@ -173,8 +193,21 @@ class BleLink extends SerialLink {
       this.tx.removeEventListener("characteristicvaluechanged", this._onNotify);
       try { await this.tx.stopNotifications(); } catch (e) { /* nic */ }
     }
-    try { this.device.gatt.disconnect(); } catch (e) { /* nic */ }
+    // GATT spojení necháme otevřené: další přenos (typicky zápis po čtení)
+    // ho jen převezme – nové připojení na Androidu umí viset
+    if (this.dropOnClose) {
+      try { this.device.gatt.disconnect(); } catch (e) { /* nic */ }
+      this.device._kreeketPairs = null;
+    }
   }
+}
+
+BleLink.connectTimeout = 12000;
+
+function withTimeout(promise, ms, msg) {
+  let t;
+  return Promise.race([promise, new Promise((_, rej) => { t = setTimeout(() => rej(new Error(msg)), ms); })])
+    .finally(() => clearTimeout(t));
 }
 
 // kandidátské linky (zápis + notifikace) seřazené jako ble._collect_pairs:

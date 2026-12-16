@@ -1449,7 +1449,10 @@ async function runRw(forcePick) {
   let port;
   try {
     if (viaBle) {
-      if (!state.bleDevice || forcePick === true) { state.bleDevice = await bleRequestDevice(); state.blePair = 0; }
+      if (!state.bleDevice || forcePick === true) {
+        if (state.bleDevice) { try { state.bleDevice.gatt.disconnect(); } catch (e) { /* nic */ } state.bleDevice._kreeketPairs = null; }
+        state.bleDevice = await bleRequestDevice(); state.blePair = 0;
+      }
     } else port = await choosePort(forcePick === true);
   } catch (e) {
     // zrušený výběr portu / zařízení je v pořádku; jiná chyba se musí ukázat
@@ -1475,8 +1478,10 @@ async function runRw(forcePick) {
       : await state.kw.write_radio.callPromising(link, progress, viaBle);
     res = JSON.parse(out);
     if (viaBle && read && res.ok) state.blePair = res.ble_pair || 0;
+    if (viaBle && !res.ok) link.dropOnClose = true;
   } catch (e) {
     res = { ok: false, error: String(e) };
+    link.dropOnClose = true;
   } finally {
     try { await link.close(); } catch (e) { /* nic */ }
     rw.busy = false;

@@ -632,6 +632,24 @@ try:
       return [out.ok, link.pairIdx, (out.error || '').slice(0, 60)];
     })()""")
     check(tried[0] is False and tried[1] == 1, f"BLE čtení zkouší všechny linky jako desktop {tried}")
+    keep = ev("""(async () => {
+      // spojení po přenosu zůstává (zápis po čtení ho převezme bez connect())
+      const d = __fakeBle.device; let n = 0; const c0 = d.gatt.connect;
+      d.gatt.connect = async () => { n++; return c0(); };
+      const a = new BleLink(d); await a.open(); await a.close();
+      const b = new BleLink(d); await b.open(); await b.close();
+      d.gatt.connect = c0;
+      // visící connect() na Androidu → časový limit, nový pokus, pak chyba
+      let disc = 0, conn = 0;
+      const hang = {name: 'hang', gatt: {connected: false, connect: () => { conn++; return new Promise(() => {}); }, disconnect() { disc++; }}};
+      BleLink.connectTimeout = 200;
+      let err = '';
+      try { await new BleLink(hang).open(); } catch (e) { err = e.message; }
+      BleLink.connectTimeout = 12000;
+      return [n, conn, disc, err];
+    })()""")
+    check(keep[0] == 0 and keep[1] == 2 and keep[2] == 2 and "timeout" in keep[3],
+          f"BLE: spojení se mezi čtením a zápisem drží, visící připojení skončí chybou {keep}")
     ev("Object.defineProperty(navigator, 'bluetooth', {value: {}, configurable: true}); localStorage.setItem('kreeket.model', 'Quansheng_UV-K10_Pro_F4WAT'); state.dirty=false; openRw('read')")
     time.sleep(0.3)
     via = ev("[!document.querySelector('#rw-via').hidden, document.querySelector('#rw-hint').textContent.slice(0, 20)]")

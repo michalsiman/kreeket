@@ -8,4 +8,5 @@ export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 export KREEKET_BUILD_PYTHON="${KREEKET_BUILD_PYTHON:-/usr/bin/python3.12}"
 PY="${PY:-../.venv/bin/python}"
 [ "$1" = "--no-prepare" ] && shift || "$PY" prepare.py ${BLOCKS:+--blocks-dir "$BLOCKS"}
-./gradlew "${1:-assembleDebug}" --console=plain -q
+[ $# -eq 0 ] && set -- assembleDebug
+./gradlew "$@" --console=plain -q

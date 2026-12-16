@@ -30,7 +30,9 @@ android {
         targetSdk = 35
         versionCode = commitCount
         versionName = appVersion
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        // telefony: arm64-v8a; x86_64 pro emulátor (-Pabis=arm64-v8a zmenší vydání)
+        val abis = (project.findProperty("abis") as String? ?: "arm64-v8a,x86_64").split(",")
+        ndk { abiFilters += abis }
     }
 
     signingConfigs {

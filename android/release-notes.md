@@ -1,12 +1,11 @@
-**KREEKET pro Android – zkušební verze 7**
+**KREEKET pro Android – zkušební verze 8**
 
-- **Naposledy použité modely:** na stránce Nový obraz a v dialogu Načíst z rádia jsou nahoře 3 naposledy použité modely. Klepnutím se model vybere a předvolí se i způsob připojení (kabel nebo Bluetooth), jakým ses k němu naposledy připojoval.
-- Ruční přepnutí Kabel / Bluetooth v dialogu se už samo nevrací zpět.
-- Tlačítko Univerzální seznam (CSV) už nepřetéká z obrazovky.
-- Z verze 6: úvodní tlačítka pod sebou; z verze 5: Zrušit přeruší přenos, Zpět nezavře běžící přenos.
+- **Úprava kanálu – vysílání (TX):** místo matoucí pomlčky jsou volby „Simplex (bez posunu)“, „+ kladný posun“, „− záporný posun“, „TX frekvence (zadat přímo)“ a „TX vypnuto“.
+- **TX frekvence přímo:** stačí napsat frekvenci vysílání, KREEKET ji uloží jako standardní posun (+/−), u velkého rozdílu jako split, pokud ho rádio umí. Pod políčkem je vidět výsledný posun, resp. výsledná TX frekvence. Přepnutí posun ↔ TX frekvence hodnotu přepočítá a aplikace si pamatuje, který způsob zadání používáš.
+- Z verze 7: naposledy použité modely i se způsobem připojení.
 
 **Instalace:** stáhni `KREEKET-…-android.apk` a otevři ho v telefonu (nainstaluje se přes předchozí verzi). Android 8.0+, 64bitový telefon (ARM64).
 
 ---
 
-**KREEKET for Android – test build 7.** Recently used models (3) with their connection type (cable / Bluetooth); manual cable/Bluetooth choice sticks; CSV button no longer overflows.
+**KREEKET for Android – test build 8.** Channel editor: clear duplex labels instead of a dash; TX frequency can be entered directly (stored as a standard +/− offset, or split for large differences when supported), with live offset/TX hint.

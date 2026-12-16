@@ -257,10 +257,14 @@ def channels() -> str:
 
 
 def _spec(d: dict) -> backend.Channel:
+    duplex, offset = d.get("duplex", "") or "", int(d.get("offset") or 0)
+    if duplex == "tx":          # přímo zadaná TX frekvence → +/− posun / split
+        duplex, offset = backend.tx_to_duplex(int(d["freq"]), offset,
+                                              d.get("valid_duplexes"))
     return backend.Channel(
         number=int(d.get("number", 0)), name=d.get("name", "") or "",
-        freq=int(d["freq"]), duplex=d.get("duplex", "") or "",
-        offset=int(d.get("offset") or 0), tmode=d.get("tmode", "") or "",
+        freq=int(d["freq"]), duplex=duplex,
+        offset=offset, tmode=d.get("tmode", "") or "",
         rtone=float(d.get("rtone") or 88.5), ctone=float(d.get("ctone") or 88.5),
         dtcs=int(d.get("dtcs") or 23), mode=d.get("mode", "") or "",
         power=d.get("power", "") or "", comment=d.get("comment", "") or "",

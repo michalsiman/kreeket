@@ -205,7 +205,28 @@ COMBO_COLS = {
 ROW_H = 30
 
 _DUP_KEYS = {"": "dup.none", "+": "dup.plus", "-": "dup.minus",
-             "split": "dup.split", "off": "dup.off"}
+             "tx": "dup.tx", "split": "dup.split", "off": "dup.off"}
+# volby v editačním dialogu: split se zadává jako „TX frekvence"
+_DUP_EDIT_ORDER = ["", "+", "-", "tx", "off"]
+CFG_TX_ENTRY = "kreeket_tx_entry"     # naposledy zvolené zadání: tx / ofs
+
+
+def dup_edit_options(valid_duplexes) -> list:
+    """Volby duplexu pro editační dialog podle schopností rádia."""
+    d = list(valid_duplexes) if valid_duplexes else ["", "+", "-", "split",
+                                                       "off"]
+    have = set(d)
+    if have & {"+", "-", "split"}:
+        have.add("tx")
+    return ([x for x in _DUP_EDIT_ORDER if x in have]
+            + [x for x in d if x not in _DUP_EDIT_ORDER and x != "split"])
+
+
+def _short_mhz(hz: int) -> str:
+    """145600000 → 145.600, 145612500 → 145.6125."""
+    txt = f"{hz / 1_000_000:.5f}"
+    head, tail = txt.split(".")
+    return f"{head}.{tail[:3]}{tail[3:].rstrip('0')}"
 
 
 def dup_label(value: str) -> str:
@@ -1543,10 +1564,30 @@ class ChannelEditDialog(FramedDialog):
 
         self.e_name = QLineEdit(channel.name or "")
         self.e_freq = QLineEdit(channel.freq_mhz)   # už hotový řetězec / ""
+        self._valid_dup = getattr(app.features, "valid_duplexes", None)
+        self._dup_opts = dup_edit_options(self._valid_dup)
         self.e_dup = QComboBox()
-        self.e_dup.addItems([dup_label(o) for o in COMBO_COLS[COL_DUP]])
-        self._set_combo(self.e_dup, COMBO_COLS[COL_DUP], channel.duplex or "")
-        self.e_off = QLineEdit(channel.offset_mhz)   # už hotový řetězec / ""
+        self.e_dup.addItems([dup_label(o) for o in self._dup_opts])
+        dup, off_txt = channel.duplex or "", channel.offset_mhz
+        if dup == "split":
+            dup = "tx"
+        elif (dup in ("+", "-") and channel.offset and channel.freq
+              and get_cfg(CFG_TX_ENTRY) == "tx"):
+            tx = channel.freq + (channel.offset if dup == "+"
+                                 else -channel.offset)
+            dup, off_txt = "tx", f"{tx / 1_000_000:.5f}"
+        self._set_combo(self.e_dup, self._dup_opts, dup)
+        self._dup_prev = self._dup_opts[self.e_dup.currentIndex()]
+        self.e_off = QLineEdit(off_txt)   # posun, nebo TX frekvence
+        self.l_off = QLabel(t("edit.offset"))
+        self.l_hint = QLabel("")
+        self.l_hint.setObjectName("dim")
+        off_box = QWidget()
+        off_lay = QVBoxLayout(off_box)
+        off_lay.setContentsMargins(0, 0, 0, 0)
+        off_lay.setSpacing(2)
+        off_lay.addWidget(self.e_off)
+        off_lay.addWidget(self.l_hint)
         self.e_mode = QComboBox()
         self.e_mode.addItems(modes)
         self._set_combo(self.e_mode, modes, channel.mode or "FM")
@@ -1564,7 +1605,8 @@ class ChannelEditDialog(FramedDialog):
         form.addRow(t("ch.col.name"), self.e_name)
         form.addRow(t("edit.freq"), self.e_freq)
         form.addRow(t("ch.col.duptx"), self.e_dup)
-        form.addRow(t("edit.offset"), self.e_off)
+        form.addRow(self.l_off, off_box)
+        self._form, self._off_box = form, off_box
         form.addRow(t("ch.col.mode"), self.e_mode)
         form.addRow(t("ch.col.tone"), self.e_tone)
         form.addRow(t("ch.col.ctcss"), self.e_ctc)
@@ -1595,6 +1637,57 @@ class ChannelEditDialog(FramedDialog):
         bb.addWidget(save)
         bb.addWidget(cancel)
         form.addRow(bb)
+
+        self.e_dup.currentIndexChanged.connect(self._on_dup_change)
+        self.e_freq.textChanged.connect(self._update_dup_ui)
+        self.e_off.textChanged.connect(self._update_dup_ui)
+        self._update_dup_ui()
+
+    @staticmethod
+    def _mhz_or_none(txt):
+        try:
+            return _parse_mhz(txt) or None
+        except ValueError:
+            return None
+
+    def _cur_dup(self):
+        return self._dup_opts[self.e_dup.currentIndex()]
+
+    def _on_dup_change(self, *_):
+        """Přepnutí posun ↔ TX frekvence přepočítá hodnotu v políčku."""
+        now, prev = self._cur_dup(), self._dup_prev
+        rx = self._mhz_or_none(self.e_freq.text())
+        v = self._mhz_or_none(self.e_off.text())
+        if rx and v:
+            if prev in ("+", "-") and now == "tx":
+                tx = rx + (v if prev == "+" else -v)
+                self.e_off.setText(f"{tx / 1_000_000:.5f}")
+            elif prev == "tx" and now in ("+", "-"):
+                self.e_off.setText(
+                    "" if v == rx else f"{abs(v - rx) / 1_000_000:.5f}")
+        self._dup_prev = now
+        self._update_dup_ui()
+
+    def _update_dup_ui(self, *_):
+        """Popisek a viditelnost políčka + nápověda s výslednou TX/posunem."""
+        dup = self._cur_dup()
+        show = dup in ("+", "-", "tx", "split")
+        self._form.setRowVisible(self._off_box, show)
+        self.l_off.setText(t("edit.txfreq") if dup in ("tx", "split")
+                           else t("edit.offset"))
+        rx = self._mhz_or_none(self.e_freq.text())
+        v = self._mhz_or_none(self.e_off.text())
+        hint = ""
+        if show and rx and v:
+            if dup in ("+", "-"):
+                hint = t("dup.hint_tx",
+                         f=_short_mhz(rx + (v if dup == "+" else -v)))
+            elif dup == "tx":
+                d = v - rx
+                hint = (t("dup.hint_off", o=("+" if d > 0 else "−")
+                          + _short_mhz(abs(d))) if d else t("dup.none"))
+        self.l_hint.setText(hint)
+        self.l_hint.setVisible(bool(hint))
 
     @staticmethod
     def _set_combo(cb, opts, value):
@@ -1665,7 +1758,22 @@ class ChannelEditDialog(FramedDialog):
                 new.rtone = new.ctone = float(ctc_txt)
         except ValueError:
             return None
-        new.duplex = COMBO_COLS[COL_DUP][self.e_dup.currentIndex()]
+        dup = self._cur_dup()
+        if dup in ("", "off"):
+            new.duplex, new.offset = dup, 0
+        elif dup == "tx":
+            if not new.offset or not new.freq:
+                return None
+            new.duplex, new.offset = backend.tx_to_duplex(
+                new.freq, new.offset, self._valid_dup)
+        else:
+            if not new.offset:
+                return None
+            new.duplex = dup
+        if dup == "tx":
+            set_cfg(CFG_TX_ENTRY, "tx")
+        elif dup in ("+", "-"):
+            set_cfg(CFG_TX_ENTRY, "ofs")
         new.mode = self.e_mode.currentText() or "FM"
         new.tmode = COMBO_COLS[COL_TONE][self.e_tone.currentIndex()]
         new.comment = self.e_comment.text().strip()

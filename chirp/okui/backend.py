@@ -460,6 +460,31 @@ def _write_spec(radio, rf, slot: int, spec) -> tuple[bool, str | None]:
         return False, f"{getattr(spec, 'name', '?')}: {exc}"
 
 
+# do tohoto rozdílu RX/TX se přímo zadaná TX frekvence ukládá jako +/− posun
+# (běžné převaděče: 0,6 / 1,6 / 7,6 / 28 MHz…); větší rozdíl jde jako split
+TX_SHIFT_MAX = 50_000_000
+
+
+def tx_to_duplex(rx: int, tx: int, valid_duplexes=None) -> tuple[str, int]:
+    """Převede přímo zadanou TX frekvenci na duplex/offset podle CHIRPu.
+
+    Výsledek je standardní CHIRP (``+``/``-`` s posunem, nebo ``split``
+    s TX frekvencí v ``offset``), takže obraz i CSV zůstávají kompatibilní.
+    Split se použije jen pro velký rozdíl a jen když ho rádio umí; jinak se
+    zkusí posun (validaci rozsahu pak provede ovladač rádia)."""
+    valid = (list(valid_duplexes) if valid_duplexes is not None
+             else ["", "+", "-", "split"])
+    diff = int(tx) - int(rx)
+    if diff == 0:
+        return "", 0
+    sign = "+" if diff > 0 else "-"
+    if abs(diff) <= TX_SHIFT_MAX and sign in valid:
+        return sign, abs(diff)
+    if "split" in valid:
+        return "split", int(tx)
+    return sign, abs(diff)
+
+
 def _coerce_duplex(rf, duplex: str) -> str:
     """Vrátí duplex, který rádio umí. Když kanál „jen poslech" (duplex 'off')
     rádio nepodporuje (nemá 'off' ve valid_duplexes), zapíše se jako simplex

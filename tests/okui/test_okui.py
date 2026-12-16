@@ -996,9 +996,57 @@ def test_duplex_labels_clear_in_all_languages():
     try:
         for lang in i18n.LANGS:
             i18n._current["lang"] = lang
-            labels = [dup_label(v) for v in COMBO_COLS[COL_DUP] + ["split"]]
+            labels = [dup_label(v) for v in COMBO_COLS[COL_DUP] + ["split", "tx"]]
             assert len(set(labels)) == len(labels), lang
             for lab in labels:
                 assert lab not in ("", "-", "—", "+") and not lab.startswith("dup."), (lang, lab)
     finally:
         i18n._current["lang"] = old
+
+
+def test_tx_to_duplex_standard_chirp():
+    """Přímo zadaná TX frekvence → standardní CHIRP duplex/offset."""
+    f = backend.tx_to_duplex
+    assert f(145_000_000, 144_400_000) == ("-", 600_000)
+    assert f(438_850_000, 431_250_000) == ("-", 7_600_000)
+    assert f(145_000_000, 145_600_000, ["", "+", "-"]) == ("+", 600_000)
+    assert f(145_000_000, 145_000_000) == ("", 0)
+    # cross-band: split, když ho rádio umí; jinak velký posun (ověří ovladač)
+    assert f(145_000_000, 435_000_000, ["", "+", "-", "split"]) == ("split", 435_000_000)
+    assert f(145_000_000, 435_000_000, ["", "+", "-"]) == ("+", 290_000_000)
+    # rádio bez +/−, jen se splitem
+    assert f(145_000_000, 144_400_000, ["", "split"]) == ("split", 144_400_000)
+
+
+def test_channel_dialog_tx_frequency_entry(monkeypatch):
+    """Editační dialog: volba „TX frekvence“ přepočítá hodnotu a uloží posun."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    from types import SimpleNamespace
+    from PySide6.QtWidgets import QApplication
+    from chirp.okui import qt_app
+    QApplication.instance() or QApplication([])
+    cfg = {}
+    monkeypatch.setattr(qt_app, "get_cfg", lambda n, d="": cfg.get(n, d))
+    monkeypatch.setattr(qt_app, "set_cfg", lambda n, v: cfg.__setitem__(n, v))
+    app = SimpleNamespace(features=SimpleNamespace(
+        valid_duplexes=["", "+", "-", "split", "off"], valid_modes=["FM"]))
+    ch = backend.Channel(number=1, name="R", freq=145_600_000, duplex="-",
+                         offset=600_000, mode="FM")
+    dlg = qt_app.ChannelEditDialog(None, app, ch)
+    assert dlg._cur_dup() == "-" and dlg.l_hint.text() == "TX = 145.000 MHz"
+    dlg.e_dup.setCurrentIndex(dlg._dup_opts.index("tx"))
+    assert float(dlg.e_off.text()) == 145.0          # přepočteno na TX
+    dlg.e_off.setText("144.400")
+    new = dlg.result_channel(ch)
+    assert (new.duplex, new.offset) == ("-", 1_200_000)
+    assert cfg[qt_app.CFG_TX_ENTRY] == "tx"
+    # příště se kanál s posunem otevře rovnou jako TX frekvence
+    dlg2 = qt_app.ChannelEditDialog(None, app, ch)
+    assert dlg2._cur_dup() == "tx" and float(dlg2.e_off.text()) == 145.0
+    # split kanál se zobrazí jako TX frekvence (dřív spadl na simplex)
+    sp = backend.Channel(number=2, name="X", freq=145_000_000, duplex="split",
+                         offset=435_000_000, mode="FM")
+    dlg3 = qt_app.ChannelEditDialog(None, app, sp)
+    assert dlg3._cur_dup() == "tx"
+    assert (dlg3.result_channel(sp).duplex, dlg3.result_channel(sp).offset) == ("split", 435_000_000)

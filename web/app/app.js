@@ -493,8 +493,19 @@ function toneText(c) {
   return c.tmode;
 }
 // popisky duplexu v rozbalovacím seznamu – prázdná hodnota nesmí vypadat jako „-“
-const DUP_KEYS = { "": "dup.none", "+": "dup.plus", "-": "dup.minus", split: "dup.split", off: "dup.off" };
+const DUP_KEYS = { "": "dup.none", "+": "dup.plus", "-": "dup.minus", tx: "dup.tx", split: "dup.split", off: "dup.off" };
 function dupLabel(v) { return DUP_KEYS[v] ? T(DUP_KEYS[v]) : String(v); }
+// volby editoru: split se zadává jako „TX frekvence“ (uloží se +/− posun nebo split)
+const DUP_ORDER = ["", "+", "-", "tx", "off"];
+const TX_PREF = "kreeket.txentry";   // naposledy zvolený způsob zadání: "tx" / "ofs"
+function dupOptions(f) {
+  const d = f.duplexes.length ? f.duplexes : [""];
+  const have = new Set(d);
+  if (d.some((x) => x === "+" || x === "-" || x === "split")) have.add("tx");
+  return DUP_ORDER.filter((x) => have.has(x)).concat(d.filter((x) => !DUP_ORDER.includes(x) && x !== "split"));
+}
+// 145.60000 → 145.600, 145.61250 → 145.6125
+function shortMHz(hz) { return (hz / 1e6).toFixed(5).replace(/(\.\d{3}\d*?)0+$/, "$1"); }
 function dupText(c) {
   if (c.duplex === "split") return mhz(c.offset);
   if (c.duplex === "off") return T("dup.off");
@@ -759,10 +770,17 @@ function openEditor(number, target) {
   $("#f-name").value = c.empty ? "" : c.name;
   if (isScr) $("#f-name").removeAttribute("maxlength"); else $("#f-name").maxLength = f.name_len;
   $("#f-freq").value = c.empty ? "" : mhz(c.freq);
-  const dups = f.duplexes.length ? f.duplexes : [""];
+  const dups = dupOptions(f);
   fillSelect($("#f-duplex"), dups, dups.map(dupLabel));
-  setSel($("#f-duplex"), c.empty ? "" : (c.duplex || ""), dupLabel);
-  $("#f-offset").value = c.offset ? mhz(c.offset) : "";
+  let dup = c.empty ? "" : (c.duplex || ""), field = c.offset ? mhz(c.offset) : "";
+  if (dup === "split") dup = "tx";
+  else if ((dup === "+" || dup === "-") && c.offset && c.freq && localStorage.getItem(TX_PREF) === "tx") {
+    field = mhz(c.freq + (dup === "+" ? c.offset : -c.offset));
+    dup = "tx";
+  }
+  setSel($("#f-duplex"), dup, dupLabel);
+  $("#f-offset").value = field;
+  state.dupPrev = dup;
   fillSelect($("#f-mode"), f.modes);
   setSel($("#f-mode"), c.empty || !c.mode ? (f.modes.includes("FM") ? "FM" : f.modes[0]) : c.mode);
   fillSelect($("#f-tmode"), f.tmodes.includes("") ? f.tmodes : [""].concat(f.tmodes));
@@ -787,11 +805,39 @@ function openEditor(number, target) {
 }
 function updateEditorVisibility() {
   const dup = $("#f-duplex").value, tm = $("#f-tmode").value;
-  $("#l-offset").hidden = !(dup === "+" || dup === "-" || dup === "split");
-  $("#l-offset").querySelector("span").textContent = dup === "split" ? T("blk.col.tx") : T("edit.offset");
+  $("#l-offset").hidden = !(dup === "+" || dup === "-" || dup === "tx" || dup === "split");
+  $("#l-offset").querySelector("span").textContent = dup === "tx" || dup === "split" ? T("edit.txfreq") : T("edit.offset");
+  updateDupHint();
   $("#l-rtone").hidden = !(tm === "Tone" || tm === "Cross");
   $("#l-ctone").hidden = !(tm === "TSQL" || tm === "Cross");
   $("#l-dtcs").hidden = !(tm === "DTCS" || tm === "Cross");
+}
+// pod posunem ukáže výslednou TX frekvenci, pod TX frekvencí výsledný posun
+function updateDupHint() {
+  const dup = $("#f-duplex").value, h = $("#f-dup-hint");
+  const rx = parseMHz($("#f-freq").value), v = parseMHz($("#f-offset").value);
+  let s = "";
+  if (rx && v) {
+    if (dup === "+" || dup === "-") s = T("dup.hint_tx", { f: shortMHz(rx + (dup === "+" ? v : -v)) });
+    else if (dup === "tx") {
+      const d = v - rx;
+      s = d ? T("dup.hint_off", { o: (d > 0 ? "+" : "−") + shortMHz(Math.abs(d)) }) : T("dup.none");
+    }
+  }
+  h.textContent = s;
+  h.hidden = !s;
+}
+// přepnutí posun ↔ TX frekvence přepočítá hodnotu v políčku
+function onDupChange() {
+  const now = $("#f-duplex").value, prev = state.dupPrev;
+  const rx = parseMHz($("#f-freq").value), v = parseMHz($("#f-offset").value);
+  const pm = (x) => x === "+" || x === "-";
+  if (rx && v) {
+    if (pm(prev) && now === "tx") $("#f-offset").value = mhz(rx + (prev === "+" ? v : -v));
+    else if (prev === "tx" && pm(now)) $("#f-offset").value = v === rx ? "" : mhz(Math.abs(v - rx));
+  }
+  state.dupPrev = now;
+  updateEditorVisibility();
 }
 function saveEditor(ev) {
   ev.preventDefault();
@@ -799,10 +845,12 @@ function saveEditor(ev) {
   if (!freq) { $("#edit-err").textContent = T("ed.bad_freq"); return; }
   const dup = $("#f-duplex").value;
   let offset = 0;
-  if (dup === "+" || dup === "-" || dup === "split") {
+  if (dup === "+" || dup === "-" || dup === "split" || dup === "tx") {
     offset = parseMHz($("#f-offset").value);
     if (!offset) { $("#edit-err").textContent = T("ed.bad_freq"); return; }
   }
+  if (dup === "tx") localStorage.setItem(TX_PREF, "tx");
+  else if (dup === "+" || dup === "-") localStorage.setItem(TX_PREF, "ofs");
   const spec = {
     number: state.editing, name: $("#f-name").value, freq, duplex: dup, offset,
     mode: $("#f-mode").value, tmode: $("#f-tmode").value,
@@ -810,6 +858,7 @@ function saveEditor(ev) {
     dtcs: parseInt($("#f-dtcs").value, 10), power: $("#f-power").value || "",
     comment: $("#f-comment").value,
     extra: collectExtra(),
+    valid_duplexes: (state.editTarget === "scr" ? scrFeatures() : state.info.features).duplexes,
   };
   let res;
   if (state.editTarget === "scr") {
@@ -1778,7 +1827,9 @@ function wire() {
   $("#new-csv").addEventListener("click", newCsvList);
   $("#blk-file-btn").addEventListener("click", () => $("#blk-file").click());
   $("#blk-file").addEventListener("change", (e) => { loadBlockFile(e.target.files[0]); e.target.value = ""; });
-  $("#f-duplex").addEventListener("change", updateEditorVisibility);
+  $("#f-duplex").addEventListener("change", onDupChange);
+  $("#f-freq").addEventListener("input", updateDupHint);
+  $("#f-offset").addEventListener("input", updateDupHint);
   $("#f-tmode").addEventListener("change", updateEditorVisibility);
   $("#edit-form").addEventListener("submit", saveEditor);
   $("#f-cancel").addEventListener("click", () => $("#edit-dlg").close());

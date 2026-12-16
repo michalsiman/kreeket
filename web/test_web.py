@@ -186,6 +186,23 @@ try:
     check(dups and all(t not in ("—", "-", "") for _, t in dups)
           and dict(dups).get("", "").startswith("Simplex"),
           f"duplex: srozumitelné popisky bez samotné pomlčky {dups}")
+    ev("""(()=>{const $=(s)=>document.querySelector(s); $('#f-freq').value='145.600';
+        const d=$('#f-duplex'); d.value='-'; d.dispatchEvent(new Event('change'));
+        $('#f-offset').value='0.6'; $('#f-offset').dispatchEvent(new Event('input'));})()""")
+    h1 = ev("document.querySelector('#f-dup-hint').textContent")
+    ev("""(()=>{const d=document.querySelector('#f-duplex'); d.value='tx'; d.dispatchEvent(new Event('change'));})()""")
+    conv = ev("document.querySelector('#f-offset').value")
+    lab = ev("document.querySelector('#l-offset span').textContent")
+    ev("""(()=>{const o=document.querySelector('#f-offset'); o.value='144.4'; o.dispatchEvent(new Event('input'));})()""")
+    h2 = ev("document.querySelector('#f-dup-hint').textContent")
+    ev("document.querySelector('#f-save').click()")
+    saved = ev("(()=>{const c=state.info.channels.find(x=>x.number===25); return [c.duplex,c.offset,localStorage.getItem('kreeket.txentry')]})()")
+    check(h1 == "TX = 145.000 MHz" and conv == "145.00000" and lab.startswith("TX frekvence")
+          and h2 == "posun −1.200 MHz" and saved == ["-", 1200000, "tx"],
+          f"TX frekvence: přepočet, nápověda a uložení jako posun {[h1, conv, lab, h2, saved]}")
+    openv = ev("(()=>{openEditor(25); return [document.querySelector('#f-duplex').value, document.querySelector('#f-offset').value]})()")
+    check(openv == ["tx", "144.40000"], f"příště se otevře jako TX frekvence {openv}")
+    ev("localStorage.removeItem('kreeket.txentry')")
     ev("document.querySelector('#edit-dlg').close()")
     # rozšířené sloupce
     check(not ev("document.querySelector('#show-extra').disabled"), "přepínač rozšířených sloupců je aktivní")

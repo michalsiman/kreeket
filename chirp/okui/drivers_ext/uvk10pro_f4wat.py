@@ -1171,6 +1171,9 @@ class UVK10Pro(chirp_common.CloneModeRadio):
             except Exception:
                 pass
             time.sleep(0.5)
+            # rádio teď obsahuje zapsaný obraz → další zápis porovnávat s ním
+            # (ne s obrazem z posledního čtení)
+            self._orig = bytes(edited)
             LOG.info("UV-K10 Pro: wrote %d channel(s), %d flag chunk(s), "
                      "%d settings chunk(s)",
                      len(changed), len(flag_dirty), len(settings_dirty))

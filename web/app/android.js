@@ -116,6 +116,11 @@
     title: T("conn.ble_title"), noname: T("conn.ble_noname"), cancel: T("edit.cancel"),
     scanning: T("conn.ble_scanning"), none: T("conn.ble_none"),
     usbTitle: T("web.other_port"), noports: T("conn.no_ports"),
+    pick: T("web.ble_pick"), searching: T("web.ble_searching"), radio: T("web.ble_radio"),
+    last: T("web.ble_last"), unnamed: T("web.ble_unnamed"), wait: T("web.ble_wait"),
+    lastId: localStorage.getItem("kreeket.ble") || "",
+    demo: localStorage.getItem("kreeket.bledemo") === "1",   // jen ladicí APK
+    model: (typeof rw !== "undefined" && rw.ident) ? modelLabel(rw.ident) : "",
   });
 
   // systémové „Zpět“: nejdřív zavře otevřený dialog / kontextové menu
@@ -144,6 +149,7 @@
     const r = JSON.parse(await nativeAsync("pickBle", labels()));
     if (r.cancel) throw cancelled();
     if (r.error) throw new Error(r.error);
+    localStorage.setItem("kreeket.ble", r.id);
     return { id: r.id, name: r.name, gatt: { disconnect() { N.bleClose(r.id, true); } } };
   };
   serialSupported = () => true;

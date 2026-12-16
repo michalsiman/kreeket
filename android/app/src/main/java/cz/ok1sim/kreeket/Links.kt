@@ -140,6 +140,7 @@ class BleSession private constructor(private val ctx: Context, private val addre
             if (state == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
                 connected = true; connLatch.countDown()
             } else if (state == BluetoothProfile.STATE_DISCONNECTED) {
+                NativeLog.i("BLE: odpojeno (status $status)")
                 connected = false; connLatch.countDown(); discLatch.countDown()
                 rx.closed = true; rx.wake(); opLatch?.countDown()
             }
@@ -247,6 +248,8 @@ class BleSession private constructor(private val ctx: Context, private val addre
         current?.let { old -> setNotify(g, old.tx, false) }
         val p = pairs[i.coerceIn(0, pairs.size - 1)]
         current = p
+        currentIdx = i
+        writesOk = 0
         rx.clear(); rx.closed = false
         setNotify(g, p.tx, true)
         NativeLog.i("BLE: linka ${p.service} RX=${p.rx.uuid} TX=${p.tx.uuid}")
@@ -265,6 +268,20 @@ class BleSession private constructor(private val ctx: Context, private val addre
     }
 
     fun write(data: ByteArray) {
+        try {
+            writeOnce(data)
+        } catch (e: IllegalStateException) {
+            // první rámec po připojení nepotvrzen: spojení může být po restartu
+            // rádia (konec zápisu) „napůl mrtvé" → jednou znovu připojit a zkusit
+            if (writesOk > 0 || e.message?.contains("timeout") != true) throw e
+            NativeLog.i("BLE: první zápis nepotvrzen – připojuji znovu a zkouším ještě jednou")
+            reconnect()
+            usePair(currentIdx)
+            writeOnce(data)
+        }
+    }
+
+    private fun writeOnce(data: ByteArray) {
         val g = gatt ?: throw IllegalStateException("BLE closed")
         val p = current ?: throw IllegalStateException("BLE: no link")
         val noResp = (p.rx.properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0
@@ -273,14 +290,25 @@ class BleSession private constructor(private val ctx: Context, private val addre
         var i = 0
         while (i < data.size) {
             val part = data.copyOfRange(i, minOf(data.size, i + size))
-            op(3000, "write") {
+            val t0 = System.currentTimeMillis()
+            try {
+                op(3000, "write") {
                 if (Build.VERSION.SDK_INT >= 33) g.writeCharacteristic(p.rx, part, type) == BluetoothGatt.GATT_SUCCESS
                 else @Suppress("DEPRECATION") run { p.rx.writeType = type; p.rx.value = part; g.writeCharacteristic(p.rx) }
+                }
+            } catch (e: IllegalStateException) {
+                NativeLog.i("BLE: zápis ${part.size} B (${if (noResp) "bez odpovědi" else "s odpovědí"}) selhal " +
+                    "po ${System.currentTimeMillis() - t0} ms, potvrzených zápisů $writesOk: ${e.message}")
+                throw e
             }
             if (opStatus != BluetoothGatt.GATT_SUCCESS) throw IllegalStateException("BLE: write failed ($opStatus)")
+            writesOk++
             i += size
         }
     }
+
+    @Volatile private var writesOk = 0
+    @Volatile private var currentIdx = 0
 
     fun link(pairIdx: Int): NativeLink = BleLinkNative(this, pairIdx)
 

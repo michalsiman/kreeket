@@ -8,9 +8,6 @@ import android.app.AlertDialog
 import android.app.PendingIntent
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
-import android.bluetooth.le.ScanCallback
-import android.bluetooth.le.ScanResult
-import android.bluetooth.le.ScanSettings
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -173,46 +170,9 @@ class NativeBridge(private val act: MainActivity) {
 
     @SuppressLint("MissingPermission")
     private fun bleScan(id: Int, labels: JSONObject) {
-        val scanner = btManager!!.adapter.bluetoothLeScanner
-        val found = LinkedHashMap<String, Pair<String, Int>>()
-        val adapter = ArrayAdapter<String>(act, android.R.layout.simple_list_item_1, ArrayList())
-        var done = false
-        val noname = labels.optString("noname", "(no name)")
-        fun refresh() {
-            // nejdřív zařízení s názvem a nejsilnějším signálem
-            val list = found.entries.sortedWith(compareBy({ it.value.first == noname }, { -it.value.second }))
-            adapter.clear()
-            adapter.addAll(list.map { "${it.value.first}\n${it.key}  ${it.value.second} dBm" })
-        }
-        val cb = object : ScanCallback() {
-            override fun onScanResult(type: Int, r: ScanResult) {
-                val name = r.scanRecord?.deviceName ?: r.device.name ?: noname
-                found[r.device.address] = name to r.rssi
-                main.post { refresh() }
-            }
-        }
-        val stop = { runCatching { scanner.stopScan(cb) } }
-        val dlg = AlertDialog.Builder(act)
-            .setTitle(labels.optString("scanning", labels.optString("title", "Bluetooth")))
-            .setAdapter(adapter) { _, i ->
-                done = true; stop()
-                val list = found.entries.sortedWith(compareBy({ it.value.first == noname }, { -it.value.second }))
-                val e = list[i]
-                resolve(id, JSONObject().put("id", e.key).put("name", e.value.first).toString())
-            }
-            .setNegativeButton(labels.optString("cancel", "Cancel")) { _, _ -> }
-            .create()
-        dlg.setOnDismissListener { stop(); if (!done) { done = true; resolve(id, "{\"cancel\":true}") } }
-        dlg.setMessage(null)
-        dlg.show()
-        scanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), cb)
-        // po 10 s konec hledání: titulek řekne výsledek
-        main.postDelayed({
-            stop()
-            if (!done && dlg.isShowing) {
-                dlg.setTitle(if (found.isEmpty()) labels.optString("none", "No device found") else labels.optString("title", "Bluetooth"))
-            }
-        }, 10000)
+        BlePicker(act, main, btManager!!.adapter.bluetoothLeScanner, labels,
+            onPick = { addr, name -> resolve(id, JSONObject().put("id", addr).put("name", name).toString()) },
+            onCancel = { resolve(id, "{\"cancel\":true}") }).show()
     }
 
     @JavascriptInterface

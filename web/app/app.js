@@ -1508,7 +1508,8 @@ async function runRw(forcePick) {
       : await state.kw.write_radio.callPromising(link, progress, viaBle);
     res = JSON.parse(out);
     if (viaBle && read && res.ok) state.blePair = res.ble_pair || 0;
-    if (viaBle && !res.ok) link.dropOnClose = true;
+    // po zápisu se rádio restartuje → staré BLE spojení je mrtvé, příště znovu připojit
+    if (viaBle && (!res.ok || !read)) link.dropOnClose = true;
   } catch (e) {
     res = { ok: false, error: String(e) };
     link.dropOnClose = true;

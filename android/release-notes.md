@@ -1,14 +1,14 @@
-**KREEKET pro Android – první zkušební verze**
+**KREEKET pro Android – zkušební verze 2**
 
-Programování radiostanic z telefonu. Jádro CHIRPu běží přímo v telefonu (nativní Python), rozhraní je stejné jako mobilní webová verze, jen rychlejší a bez internetu.
+Opravy podle prvního testu na telefonu:
+- Čtení a zápis: u modelu vybraného hledáním (např. UV-K10 Pro) se teď nabídne i **Bluetooth** – dřív se zkoušel jen USB kabel.
+- Obsah už nepřekrývá stavový řádek telefonu; lišty mají barvu motivu.
+- Nápovědy pro dotyk (podržení prstu = menu, dvojité klepnutí = úprava).
+- Jazyk po instalaci: „Automaticky (podle systému)“.
+- Hledání Bluetooth ukazuje průběh, případně „nenalezeno“.
 
-- Otevření, úpravy a uložení obrazů (.img / .csv), nový prázdný obraz pro 280+ modelů
-- Nastavení rádia, knihovna bloků, dočasný seznam, diagnostika
-- Čtení a zápis rádia **USB kabelem přes OTG redukci** (CH340, CP210x, FTDI, PL2303, CDC)
-- **Bluetooth LE** pro rádia, která ho umí (UV-K10 Pro) – zkušebně
-
-**Instalace:** stáhni `KREEKET-…-android.apk`, otevři ho v telefonu a povol instalaci z tohoto zdroje. Android 8.0 nebo novější, 64bitový telefon (ARM64).
+**Instalace:** stáhni `KREEKET-…-android.apk` a otevři ho v telefonu (nainstaluje se přes předchozí verzi). Android 8.0+, 64bitový telefon (ARM64).
 
 ---
 
-**KREEKET for Android – first test build.** Program radios from your phone: the CHIRP core runs natively on the phone, the UI matches the mobile web version. USB cable via OTG; Bluetooth LE for radios that support it (UV-K10 Pro, experimental). Download the APK, open it on the phone and allow installing from this source. Android 8.0+, 64-bit ARM.
+**KREEKET for Android – test build 2.** Bluetooth is now offered when the model is picked by search; content no longer overlaps the status bar; touch hints; language defaults to the system one.

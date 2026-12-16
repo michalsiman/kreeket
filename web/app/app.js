@@ -1425,6 +1425,8 @@ function syncVia() {
   $("#rw-port").textContent = T(via === "ble" ? "web.other_ble" : "web.other_port");
 }
 function openRw(mode, opts) {
+  // přenos ještě běží (dialog zavřený třeba gestem Zpět) → jen ho znovu ukázat
+  if (rw.busy) { if (!$("#rw-dlg").open) $("#rw-dlg").showModal(); return null; }
   opts = opts || {};
   if (!serialSupported() && !bleSupported()) { toast(T("web.serial_need"), true); return null; }
   if (mode === "write" && !state.info) { toast(T("act.need_image"), true); return null; }
@@ -1490,7 +1492,9 @@ async function runRw(forcePick) {
     return;
   }
   rw.busy = true;
+  rw.aborted = false;
   ["#rw-go", "#rw-cancel", "#rw-change", "#rw-port"].forEach((s) => { $(s).disabled = true; });
+  if (ANDROID) $("#rw-cancel").disabled = false;   // přerušení přenosu
   rwReset();
   $("#rw-bar-box").hidden = false;
   if (read) { rw.ident = ident; $("#rw-model-name").textContent = modelLabel(ident); showModelPicker(false); }
@@ -1519,7 +1523,7 @@ async function runRw(forcePick) {
     ["#rw-go", "#rw-cancel", "#rw-change", "#rw-port"].forEach((s) => { $(s).disabled = false; });
   }
   if (!res.ok) {
-    $("#rw-err").textContent = res.code === "csv" ? T("web.write_csv") : res.code === "live" ? T("web.live_unsupported")
+    $("#rw-err").textContent = rw.aborted ? T("web.rw_aborted") : res.code === "csv" ? T("web.write_csv") : res.code === "live" ? T("web.live_unsupported")
       : res.code === "no_ble" ? T("web.ble_model")
       : !read && /read-only|jen pro čtení|nepodporovan|unsupported|upload is disabled/i.test(res.error || "") ? T("rw.write_readonly")
       : T(read ? "conn.read_err" : "rw.write_err", { err: res.error || "?" });
@@ -1586,7 +1590,11 @@ function wire() {
   $("#set-warn-del").addEventListener("change", (e) => localStorage.setItem("kreeket.warn_delshift", e.target.checked ? "1" : "0"));
   $("#rw-port").addEventListener("click", () => runRw(true));
   $("#rw-change").addEventListener("click", () => showModelPicker(true));
-  $("#rw-cancel").addEventListener("click", () => { if (!rw.busy) $("#rw-dlg").close(); });
+  $("#rw-cancel").addEventListener("click", () => {
+    if (!rw.busy) { $("#rw-dlg").close(); return; }
+    // Android: Zrušit přeruší běžící přenos (rádio nebo spojení neodpovídá)
+    if (ANDROID && window.KreeketNative) { rw.aborted = true; window.KreeketNative.rwAbort(); $("#rw-cancel").disabled = true; }
+  });
   $("#rw-dlg").addEventListener("cancel", (e) => { if (rw.busy) e.preventDefault(); });
   $("#rw-search").addEventListener("input", fillRwModels);
   $("#rw-model").addEventListener("dblclick", () => runRw());

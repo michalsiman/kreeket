@@ -181,6 +181,11 @@ def main() -> None:
     check(via[0] == "Quansheng_UV-K10_Pro_F4WAT" and (via[1] or not via[2]) and "Prohlížeč" not in via[3],
           f"čtení: hledání vybere model a nabídne Bluetooth {via}")
     shot("a06-rw.png")
+    # běžící přenos: Zpět dialog nezavře, znovuotevření ho jen ukáže
+    busy = ev("""(()=>{rw.busy=true; androidBack(); const a=document.querySelector('#rw-dlg').open;
+        document.querySelector('#rw-dlg').close(); openRw('read'); const b=document.querySelector('#rw-dlg').open;
+        rw.busy=false; return [a, b];})()""")
+    check(busy == [True, True], f"běžící přenos: Zpět dialog nezavře, lze ho znovu ukázat {busy}")
     ev("document.querySelector('#rw-dlg').close()")
 
     # čtení přes kabel bez připojeného kabelu → srozumitelná chyba

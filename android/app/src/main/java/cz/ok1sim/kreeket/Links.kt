@@ -38,6 +38,8 @@ interface NativeLink {
     fun close()
     fun pairCount(): Int
     fun usePair(i: Int)
+    /** Přerušení přenosu uživatelem (Zrušit) – probíhající čtení/zápis selže. */
+    fun abort() {}
 }
 
 /** Příchozí data: read(n, ms) počká na n bajtů nebo vyprší čas (jako pyserial). */
@@ -103,6 +105,8 @@ class UsbLink(private val usb: UsbManager, private val deviceName: String) : Nat
     }
     override fun available(): Int = rx.size()
     override fun resetInput() = rx.clear()
+    override fun abort() = close()
+
     override fun close() {
         io?.stop(); io = null
         runCatching { port?.close() }; port = null
@@ -162,6 +166,7 @@ class BleSession private constructor(private val ctx: Context, private val addre
     }
 
     private fun op(timeoutMs: Long, what: String, start: () -> Boolean) {
+        if (aborted) throw IllegalStateException("BLE: cancelled")
         val l = CountDownLatch(1)
         opLatch = l
         opStatus = 0
@@ -175,6 +180,7 @@ class BleSession private constructor(private val ctx: Context, private val addre
         }
         if (!started) throw IllegalStateException("BLE: $what failed to start (GATT busy)")
         if (!l.await(timeoutMs, TimeUnit.MILLISECONDS)) throw IllegalStateException("BLE: $what timeout")
+        if (aborted) throw IllegalStateException("BLE: cancelled")
         if (!connected) throw IllegalStateException("BLE: disconnected")
     }
 
@@ -186,6 +192,7 @@ class BleSession private constructor(private val ctx: Context, private val addre
         val dev: BluetoothDevice = bm.adapter.getRemoteDevice(address)
         var last: Exception? = null
         for (attempt in 0..1) {
+            if (aborted) throw IllegalStateException("BLE: cancelled")
             try {
                 connLatch = CountDownLatch(1); discLatch = CountDownLatch(1)
                 NativeLog.i("BLE: připojuji $address (pokus ${attempt + 1})")
@@ -273,7 +280,8 @@ class BleSession private constructor(private val ctx: Context, private val addre
         } catch (e: IllegalStateException) {
             // první rámec po připojení nepotvrzen: spojení může být po restartu
             // rádia (konec zápisu) „napůl mrtvé" → jednou znovu připojit a zkusit
-            if (writesOk > 0 || e.message?.contains("timeout") != true) throw e
+            if (writesOk > 0 || retryLeft <= 0 || e.message?.contains("timeout") != true) throw e
+            retryLeft--
             NativeLog.i("BLE: první zápis nepotvrzen – připojuji znovu a zkouším ještě jednou")
             reconnect()
             usePair(currentIdx)
@@ -308,6 +316,16 @@ class BleSession private constructor(private val ctx: Context, private val addre
     }
 
     @Volatile private var writesOk = 0
+    /** Kolikrát smí přenos sám znovu připojit (ať se čekání nenasčítá). */
+    @Volatile var retryLeft = 1
+    @Volatile var aborted = false
+
+    fun abort() {
+        NativeLog.i("BLE: přerušeno uživatelem")
+        aborted = true
+        drop(address)
+        connLatch.countDown(); opLatch?.countDown()
+    }
     @Volatile private var currentIdx = 0
 
     fun link(pairIdx: Int): NativeLink = BleLinkNative(this, pairIdx)
@@ -350,7 +368,8 @@ class BleSession private constructor(private val ctx: Context, private val addre
 
 /** Linka pro Python nad sdíleným BLE spojením (veřejná třída – Chaquopy). */
 class BleLinkNative(private val s: BleSession, private val pairIdx: Int) : NativeLink {
-    override fun open(baud: Int, rtscts: Boolean) { s.ensureConnected(); s.usePair(pairIdx) }
+    override fun open(baud: Int, rtscts: Boolean) { s.retryLeft = 1; s.ensureConnected(); s.usePair(pairIdx) }
+    override fun abort() = s.abort()
     override fun setSignals(rts: Boolean, dtr: Boolean) {}
     override fun setBaud(baud: Int) {}
     override fun read(n: Int, ms: Int): ByteArray = s.rxRead(n, ms)
@@ -363,6 +382,8 @@ class BleLinkNative(private val s: BleSession, private val pairIdx: Int) : Nativ
         try {
             s.usePair(i)
         } catch (e: Exception) {
+            if (s.aborted || s.retryLeft <= 0) throw e
+            s.retryLeft--
             // GATT zaseknutý (nevyřízená operace z předchozí linky) → znovu připojit
             NativeLog.i("BLE: přepnutí linky selhalo ($e) – připojuji znovu")
             s.reconnect()

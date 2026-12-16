@@ -126,7 +126,11 @@
   // systémové „Zpět“: nejdřív zavře otevřený dialog / kontextové menu
   window.androidBack = () => {
     const d = [...document.querySelectorAll("dialog[open]")].pop();
-    if (d) { d.close(); return true; }
+    if (d) {
+      // běžící čtení/zápis se Zpět nezavírá (jako Esc na počítači)
+      if (!(d.id === "rw-dlg" && typeof rw !== "undefined" && rw.busy)) d.close();
+      return true;
+    }
     const ctx = document.querySelector("#ctx-menu:not([hidden])");
     if (ctx && typeof closeCtx === "function") { closeCtx(); return true; }
     if (typeof state !== "undefined" && state.page && state.page !== "mem") { showPage("mem"); return true; }

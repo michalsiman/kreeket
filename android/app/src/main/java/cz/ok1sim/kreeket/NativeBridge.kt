@@ -60,14 +60,24 @@ class NativeBridge(private val act: MainActivity) {
                     "usb" -> UsbLink(usb, d.getString("id"))
                     else -> BleSession.get(act, d.getString("id")).link(d.optInt("pair", 0))
                 }
+                curLink = link
                 py.callAttr("run_rw", id, mode, ident, ble, link, this).toString()
             } catch (e: Throwable) {
                 Log.e(TAG, "přenos selhal", e)
                 NativeLog.i("přenos selhal: $e")
                 JSONObject().put("ok", false).put("error", e.message ?: e.toString()).toString()
             }
+            curLink = null
             resolve(id, res)
         }
+    }
+
+    @Volatile private var curLink: NativeLink? = null
+
+    /** Zrušit během přenosu: probíhající čtení/zápis skončí chybou. */
+    @JavascriptInterface
+    fun rwAbort() {
+        curLink?.let { l -> thread(name = "kreeket-abort") { runCatching { l.abort() } } }
     }
 
     // ---------- USB kabel (OTG) ----------

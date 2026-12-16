@@ -5,9 +5,13 @@ package cz.ok1sim.kreeket
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.util.Log
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.widget.LinearLayout
 import android.webkit.ConsoleMessage
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -19,6 +23,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
 import com.chaquo.python.Python
@@ -27,6 +32,8 @@ import kotlin.concurrent.thread
 
 class MainActivity : ComponentActivity() {
     lateinit var web: WebView
+    private lateinit var topBar: View
+    private lateinit var bottomBar: View
     lateinit var bridge: NativeBridge
     private var fileCallback: ValueCallback<Array<Uri>>? = null
 
@@ -45,13 +52,26 @@ class MainActivity : ComponentActivity() {
         // ladicí build: WebView jde ovládat přes adb (automatický test test_android.py)
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) WebView.setWebContentsDebuggingEnabled(true)
         web = WebView(this)
-        setContentView(web)
-        // Android 15+: obsah kreslí i pod stavový řádek – odsadit o systémové lišty a klávesnici
-        ViewCompat.setOnApplyWindowInsetsListener(web) { v, insets ->
-            val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
-            v.setPadding(b.left, b.top, b.right, b.bottom)
+        // Android 15+ kreslí aplikaci i pod stavový a navigační řádek: WebView
+        // samo odsazení neumí, proto obal – pruh nahoře a dole v barvě motivu
+        topBar = View(this)
+        bottomBar = View(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(topBar, LinearLayout.LayoutParams(MATCH_PARENT, 0))
+            addView(web, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            addView(bottomBar, LinearLayout.LayoutParams(MATCH_PARENT, 0))
+        }
+        setContentView(root)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            v.setPadding(b.left, 0, b.right, 0)
+            topBar.layoutParams = topBar.layoutParams.apply { height = b.top }
+            bottomBar.layoutParams = bottomBar.layoutParams.apply { height = maxOf(b.bottom, ime.bottom) }
             WindowInsetsCompat.CONSUMED
         }
+        setBars("#1B2220", "#141917", false)
         val loader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
@@ -99,6 +119,19 @@ class MainActivity : ComponentActivity() {
         })
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
         else web.loadUrl("https://$HOST/assets/web/index.html")
+    }
+
+    /** Barvy pruhů pod systémovými lištami podle motivu aplikace (volá android.js). */
+    fun setBars(top: String, bottom: String, light: Boolean) {
+        runCatching {
+            topBar.setBackgroundColor(Color.parseColor(top))
+            bottomBar.setBackgroundColor(Color.parseColor(bottom))
+            (topBar.parent as View).setBackgroundColor(Color.parseColor(bottom))
+            WindowCompat.getInsetsController(window, web).apply {
+                isAppearanceLightStatusBars = light
+                isAppearanceLightNavigationBars = light
+            }
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

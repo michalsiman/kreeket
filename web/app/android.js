@@ -14,6 +14,19 @@
   // texty, které na webu mluví o prohlížeči a počítači
   WEB_STRINGS["web.privacy"] = WEB_STRINGS["web.app_privacy"];
   WEB_STRINGS["web.cable_info"] = WEB_STRINGS["web.app_cable"];
+  WEB_STRINGS["web.pick_port"] = WEB_STRINGS["web.app_pick_port"];
+  WEB_STRINGS["web.ble_hint"] = WEB_STRINGS["web.app_ble_hint"];
+  // systémové lišty v barvě motivu (pruh nahoře = hlavička, dole = spodní menu)
+  function syncBars() {
+    const cs = getComputedStyle(document.documentElement);
+    const top = cs.getPropertyValue("--header").trim() || "#1B2220";
+    const bottom = cs.getPropertyValue("--panel").trim() || "#141917";
+    const m = top.match(/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i);
+    const lum = m ? (0.299 * parseInt(m[1], 16) + 0.587 * parseInt(m[2], 16) + 0.114 * parseInt(m[3], 16)) : 0;
+    try { N.setBars(top, bottom, lum > 150); } catch (e) { /* starší APK */ }
+  }
+  new MutationObserver(syncBars).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  document.addEventListener("DOMContentLoaded", syncBars);
   const t0 = performance.now();
   window.addEventListener("load", () => console.info(`KREEKET: stránka načtena za ${Math.round(performance.now() - t0)} ms`));
 
@@ -101,6 +114,7 @@
   // texty nativních dialogů v jazyce aplikace
   const labels = () => JSON.stringify({
     title: T("conn.ble_title"), noname: T("conn.ble_noname"), cancel: T("edit.cancel"),
+    scanning: T("conn.ble_scanning"), none: T("conn.ble_none"),
     usbTitle: T("web.other_port"), noports: T("conn.no_ports"),
   });
 

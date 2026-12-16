@@ -104,6 +104,9 @@ def main() -> None:
         print("\n".join(logs[-15:]))
         raise SystemExit(1)
     check(ev("ANDROID && typeof loadPyodide === 'undefined'"), "nativní Python místo Pyodide")
+    # nová instalace: jazyk podle systému a ve výběru „Automaticky“
+    lang0 = ev("[localStorage.getItem('kreeket.lang'), document.querySelector('#lang').value]")
+    check(lang0[0] is None and lang0[1] == "auto", f"jazyk po instalaci: Automaticky {lang0}")
     ev("setLang('cs')")
     info = ev("JSON.parse(state.kw.init())")
     check(info["drivers"] > 250, f"ovladače načteny: {info['drivers']}")
@@ -122,6 +125,16 @@ def main() -> None:
         document.querySelector('#f-freq').value='145.5000'; document.querySelector('#f-save').click();})()""")
     ch = ev("state.info.channels.find(c=>c.number===5)")
     check(ch and ch["name"] == "ANDROID" and ch["freq"] == 145500000, f"úprava kanálu {ch and ch['name']}")
+    # podržení prstu na řádku → kontextové menu (dotykový telefon)
+    ev("document.querySelector('#hide-empty').checked=true; renderTable && renderTable()")
+    r = ev("(()=>{const b=document.querySelector('#mem-table tbody tr').getBoundingClientRect(); return [Math.min(b.x+60, innerWidth-10), b.y+b.height/2];})()")
+    send("Input.synthesizeTapGesture", x=r[0], y=r[1], duration=1200, tapCount=1, gestureSourceType="touch")
+    time.sleep(0.5)
+    menu = ev("!document.querySelector('#ctx-menu').hidden && document.querySelector('#ctx-menu').children.length")
+    hint = ev("T('web.hint_rows')")
+    check(bool(menu) and "podržení" in hint, f"podržení prstu otevře menu ({menu} položek), nápověda pro dotyk")
+    shot("a02b-ctx.png")
+    ev("closeCtx()")
     size = ev("state.kw.save_image().toJs().length")
     check(size and size > 4000, f"uložení obrazu vrací bajty ({size} B)")
 
@@ -159,6 +172,16 @@ def main() -> None:
     ev("showPage('about')")
     back2 = ev("androidBack()")
     check(back1 and not open_after and back2 and ev("state.page") == "mem", "Zpět: zavře dialog, pak Paměti")
+
+    # model vybraný hledáním → nabídne i Bluetooth (UV-K10 Pro)
+    ev("state.dirty=false; state.info=null; openRw('read'); showModelPicker(true)")
+    ev("(()=>{const i=document.querySelector('#rw-search'); i.value='uv-k10'; i.dispatchEvent(new Event('input'));})()")
+    time.sleep(0.2)
+    via = ev("[document.querySelector('#rw-model').value, !document.querySelector('#rw-via').hidden, !!KreeketNative.hasBle(), document.querySelector('#rw-hint').textContent.slice(0, 30)]")
+    check(via[0] == "Quansheng_UV-K10_Pro_F4WAT" and (via[1] or not via[2]) and "Prohlížeč" not in via[3],
+          f"čtení: hledání vybere model a nabídne Bluetooth {via}")
+    shot("a06-rw.png")
+    ev("document.querySelector('#rw-dlg').close()")
 
     # čtení přes kabel bez připojeného kabelu → srozumitelná chyba
     err = ev("""(async()=>{try{await androidChoosePort(false); return 'bez chyby';}

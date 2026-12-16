@@ -22,7 +22,11 @@ const grids = {
 };
 
 // ---------- texty ----------
+// dotykový displej (telefon): nápovědy o myši nahradit dotykovými
+const TOUCH = matchMedia("(pointer: coarse)").matches;
+const TOUCH_KEYS = { "web.hint_rows": "web.hint_rows_touch", "temp.intro": "web.temp_intro_touch" };
 function T(key, params) {
+  if (TOUCH && TOUCH_KEYS[key]) key = TOUCH_KEYS[key];
   let s = state.S[key];
   const w = WEB_STRINGS[key];
   if (w) s = w[state.lang] || w.en;
@@ -50,7 +54,9 @@ function setLang(code) {
   state.S = JSON.parse(state.kw.strings(code));
   const auto = $("#lang").querySelector('option[value="auto"]');
   if (auto) auto.textContent = T("settings.lang_auto");
-  $("#lang").value = localStorage.getItem("kreeket.lang") === "auto" ? "auto" : code;
+  // bez vlastní volby (nová instalace) = „Automaticky (podle systému)“
+  const pref = localStorage.getItem("kreeket.lang");
+  $("#lang").value = !pref || pref === "auto" ? "auto" : code;
   applyTexts();
   renderThemeBtn();
   renderTitle();
@@ -1356,6 +1362,8 @@ function fillRwModels() {
     .forEach((m) => sel.add(new Option(m.label, m.ident)));
   if (cur) sel.value = cur;
   if (!sel.value && sel.options.length === 1) sel.selectedIndex = 0;
+  // model vybraný hledáním (bez kliknutí) → nabídnout i Bluetooth, umí-li ho
+  if ($("#rw-dlg").open) syncVia();
 }
 function showModelPicker(show) {
   $("#rw-model-box").hidden = !show;

@@ -192,7 +192,7 @@ class NativeBridge(private val act: MainActivity) {
         }
         val stop = { runCatching { scanner.stopScan(cb) } }
         val dlg = AlertDialog.Builder(act)
-            .setTitle(labels.optString("title", "Bluetooth"))
+            .setTitle(labels.optString("scanning", labels.optString("title", "Bluetooth")))
             .setAdapter(adapter) { _, i ->
                 done = true; stop()
                 val list = found.entries.sortedWith(compareBy({ it.value.first == noname }, { -it.value.second }))
@@ -205,7 +205,13 @@ class NativeBridge(private val act: MainActivity) {
         dlg.setMessage(null)
         dlg.show()
         scanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), cb)
-        main.postDelayed({ stop() }, 20000)
+        // po 10 s konec hledání: titulek řekne výsledek
+        main.postDelayed({
+            stop()
+            if (!done && dlg.isShowing) {
+                dlg.setTitle(if (found.isEmpty()) labels.optString("none", "No device found") else labels.optString("title", "Bluetooth"))
+            }
+        }, 10000)
     }
 
     @JavascriptInterface
@@ -233,6 +239,9 @@ class NativeBridge(private val act: MainActivity) {
         }
         saveLauncher.launch(name)
     }
+
+    @JavascriptInterface
+    fun setBars(top: String, bottom: String, light: Boolean) = main.post { act.setBars(top, bottom, light) }
 
     @JavascriptInterface
     fun deviceInfo(): String {

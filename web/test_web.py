@@ -682,6 +682,15 @@ try:
     check(geo[0] > 760 and geo[1] < 80 and geo[2] <= 390 and geo[3] <= 390 and geo[4] == 5 and geo[5],
           f"mobil: menu dole, nic nepřetéká {geo}")
     shot("20-mobile-mem.png")
+    # úvodní obrazovka na mobilu: tři tlačítka pod sebou, stejně široká
+    ev("window.__mm=[document.querySelector('#mem-main').hidden, document.querySelector('#mem-empty').hidden];"
+       "document.querySelector('#mem-main').hidden=true; document.querySelector('#mem-empty').hidden=false")
+    eb = ev("""['#empty-open','#empty-new','#empty-read'].map(s=>{const r=document.querySelector(s).getBoundingClientRect();
+        return [Math.round(r.left), Math.round(r.width), Math.round(r.top)];})""")
+    shot("21-mobile-empty.png")
+    ev("document.querySelector('#mem-main').hidden=__mm[0]; document.querySelector('#mem-empty').hidden=__mm[1]")
+    check(len({x[0] for x in eb}) == 1 and len({x[1] for x in eb}) == 1 and eb[0][2] < eb[1][2] < eb[2][2],
+          f"mobil: úvodní tlačítka pod sebou {eb}")
     tb = ev("""(()=>{const f=document.querySelector('#mem-filter').getBoundingClientRect();
         const t=document.querySelector('#mem-main > .toolbar').getBoundingClientRect();
         const a=document.querySelector('#hide-empty').closest('label').getBoundingClientRect();

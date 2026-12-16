@@ -343,3 +343,9 @@ label.chk.off { opacity: .55; }
   #extra-why { flex: 1 1 100%; font-size: 12.5px; margin-top: -4px; }
   #extra-why:empty { display: none; }
 }
+
+/* mobil – úvodní obrazovka: tři tlačítka pod sebou, stejně široká */
+@media (max-width: 760px) {
+  #mem-empty > .row { flex-direction: column; align-items: stretch; width: min(100%, 320px); gap: 12px; }
+  #mem-empty > .row button, #empty-read { width: min(100%, 320px); justify-content: center; }
+}

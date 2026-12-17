@@ -4,7 +4,8 @@
 
 # KREEKET
 
-**A modern desktop tool for programming handheld radios.**
+**A modern tool for programming handheld radios — on the desktop, in the
+browser and on Android.**
 
 A native Qt (PySide6) GUI fork of [CHIRP](https://chirpmyradio.com) — 580+
 radios, Bluetooth&nbsp;LE for the Quansheng UV-K10 Pro and Baofeng UV-5R Mini, community channel
@@ -28,11 +29,25 @@ blocks from GitHub and an interface in **18 languages**.
 <img alt="Raspberry Pi" src="https://img.shields.io/badge/Raspberry%20Pi-3%20%7C%204%20%7C%205-A22846?logo=raspberrypi&logoColor=white">
 <img alt="Windows" src="https://img.shields.io/badge/Windows-0078D6?logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDBoMTEuNHYxMS40SDB6TTEyLjYgMEgyNHYxMS40SDEyLjZ6TTAgMTIuNmgxMS40VjI0SDB6TTEyLjYgMTIuNkgyNFYyNEgxMi42eiIvPjwvc3ZnPg%3D%3D">
 <img alt="macOS" src="https://img.shields.io/badge/macOS-6E6E73?logo=apple&logoColor=white">
+<a href="https://github.com/michalsiman/kreeket/releases?q=android&amp;expanded=true"><img alt="Android" src="https://img.shields.io/badge/Android-APK-3DDC84?logo=android&logoColor=white"></a>
 <img alt="Radios" src="https://img.shields.io/badge/radios-580%2B-orange">
 <img alt="Languages" src="https://img.shields.io/badge/languages-18-brightgreen">
 </p>
 
 </div>
+
+## Three ways to use KREEKET
+
+| | What it is | Get it |
+|---|---|---|
+| 🖥️ **Desktop app** | The full program for Windows, Linux, Raspberry Pi and macOS. USB cable and Bluetooth&nbsp;LE, online repeater blocks, signed automatic updates. | [Download](#download-ready-to-run) |
+| 🌐 **Web app** | Runs in the browser, nothing to install. Cable (Web Serial) and Bluetooth&nbsp;LE in Chrome and Edge; adapts to a phone screen. | [Open in browser](https://michalsiman.github.io/kreeket/) · [more](#try-it-in-your-browser-experimental) |
+| 📱 **Android app** | The web interface as a phone app, with its own USB (OTG cable) and Bluetooth&nbsp;LE connection to the radio. | [Download APK](https://github.com/michalsiman/kreeket/releases?q=android&expanded=true) · [more](#android-app-experimental) |
+
+All three use the same CHIRP drivers, open and save the same `.img` and
+`.csv` files, share the channel blocks from
+[kreeket-blocks](https://github.com/michalsiman/kreeket-blocks) and speak the
+same 18 languages.
 
 > ⚠️ **Very early development version.** KREEKET is a work in progress and
 > changes fast. Expect rough edges and keep a backup of your radio. Writing to
@@ -239,11 +254,33 @@ drivers as the desktop app — and, as an experimental feature, **over
 Bluetooth LE** (Web Bluetooth) for the UV-K10 Pro and UV-5R Mini. Online
 repeater blocks stay in the desktop app for now.
 
+## Android app (experimental)
+
+Download the newest `KREEKET-…-android.apk` from
+[**Releases**](https://github.com/michalsiman/kreeket/releases?q=android&expanded=true) (tags `android-v…`) and open it on the phone.
+Requires Android 8.0 or newer on a 64-bit (ARM64) phone.
+
+It is the same interface as the web version, laid out for a phone, and it
+adds:
+
+- **USB cable** through a USB-OTG adapter — the usual programming-cable chips
+  (CH340, CP210x, FTDI, PL2303, CDC) work without any drivers.
+- **Bluetooth&nbsp;LE** for the UV-K10 Pro and UV-5R Mini, with a device picker
+  that lists radios first.
+- The last radio models you used are offered first, together with the way you
+  connected (cable or Bluetooth).
+
+The APK does not come from Google Play: Android asks you to allow installing
+from this source, and Google Play Protect may warn about an unknown app
+(*More details → Install anyway*). A new version installs over the old one and
+keeps your data. The app does not update itself yet — check
+[Releases](https://github.com/michalsiman/kreeket/releases?q=android&expanded=true) for new builds.
+
 ## Download (ready-to-run)
 
-Prebuilt packages are attached to each
+Prebuilt desktop packages are attached to each
 [**Release**](https://github.com/michalsiman/kreeket/releases) — no Python
-needed:
+needed (the Android app is [above](#android-app-experimental)):
 
 | System | File | How to run |
 |---|---|---|

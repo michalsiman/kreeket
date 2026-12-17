@@ -4,7 +4,8 @@
 
 # KREEKET
 
-**Moderní program pro programování ručních radiostanic.**
+**Moderní program pro programování ručních radiostanic — na počítači, v
+prohlížeči i na Androidu.**
 
 Fork [CHIRPu](https://chirpmyradio.com) s nativním rozhraním Qt (PySide6) —
 přes 580 radiostanic, Bluetooth&nbsp;LE pro Quansheng UV-K10 Pro a Baofeng UV-5R Mini, komunitní
@@ -28,11 +29,25 @@ bloky kanálů z GitHubu a rozhraní v **18 jazycích**.
 <img alt="Raspberry Pi" src="https://img.shields.io/badge/Raspberry%20Pi-3%20%7C%204%20%7C%205-A22846?logo=raspberrypi&logoColor=white">
 <img alt="Windows" src="https://img.shields.io/badge/Windows-0078D6?logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDBoMTEuNHYxMS40SDB6TTEyLjYgMEgyNHYxMS40SDEyLjZ6TTAgMTIuNmgxMS40VjI0SDB6TTEyLjYgMTIuNkgyNFYyNEgxMi42eiIvPjwvc3ZnPg%3D%3D">
 <img alt="macOS" src="https://img.shields.io/badge/macOS-6E6E73?logo=apple&logoColor=white">
+<a href="https://github.com/michalsiman/kreeket/releases?q=android&amp;expanded=true"><img alt="Android" src="https://img.shields.io/badge/Android-APK-3DDC84?logo=android&logoColor=white"></a>
 <img alt="Radios" src="https://img.shields.io/badge/radiostanice-580%2B-orange">
 <img alt="Languages" src="https://img.shields.io/badge/jazyky-18-brightgreen">
 </p>
 
 </div>
+
+## Tři způsoby, jak KREEKET používat
+
+| | Co to je | Kde to získat |
+|---|---|---|
+| 🖥️ **Desktopová aplikace** | Plný program pro Windows, Linux, Raspberry Pi a macOS. USB kabel i Bluetooth&nbsp;LE, online bloky převaděčů, podepsané automatické aktualizace. | [Ke stažení](#ke-stažení-hned-ke-spuštění) |
+| 🌐 **Webová aplikace** | Běží v prohlížeči, nic se neinstaluje. Kabel (Web Serial) i Bluetooth&nbsp;LE v Chrome a Edge; přizpůsobí se i displeji telefonu. | [Otevřít v prohlížeči](https://michalsiman.github.io/kreeket/) · [více](#vyzkoušejte-v-prohlížeči-pokusná-verze) |
+| 📱 **Aplikace pro Android** | Webové rozhraní jako aplikace v telefonu, s vlastním připojením k rádiu přes USB (OTG kabel) i Bluetooth&nbsp;LE. | [Stáhnout APK](https://github.com/michalsiman/kreeket/releases?q=android&expanded=true) · [více](#aplikace-pro-android-pokusná-verze) |
+
+Všechny tři používají stejné ovladače CHIRPu, otevírají a ukládají stejné
+soubory `.img` a `.csv`, sdílejí bloky kanálů z
+[kreeket-blocks](https://github.com/michalsiman/kreeket-blocks) a mluví stejnými
+18 jazyky.
 
 > ⚠️ **Velmi raná vývojová verze.** KREEKET se rychle vyvíjí a ještě nemusí
 > být všechno doladěné. Mějte zálohu svého rádia — zápis do rádia může
@@ -239,11 +254,32 @@ stejnými ovladači CHIRPu jako desktopová aplikace – a pokusně i **přes
 Bluetooth LE** (Web Bluetooth) u UV-K10 Pro a UV-5R Mini. Online bloky
 převaděčů zatím zůstávají v desktopové aplikaci.
 
+## Aplikace pro Android (pokusná verze)
+
+Nejnovější `KREEKET-…-android.apk` stáhněte z
+[**vydání (Releases)**](https://github.com/michalsiman/kreeket/releases?q=android&expanded=true) (značky `android-v…`) a otevřete ho v
+telefonu. Potřebuje Android 8.0 nebo novější a 64bitový telefon (ARM64).
+
+Je to stejné rozhraní jako webová verze, uspořádané pro telefon, a navíc umí:
+
+- **USB kabel** přes OTG redukci — běžné čipy programovacích kabelů (CH340,
+  CP210x, FTDI, PL2303, CDC) fungují bez instalace ovladačů.
+- **Bluetooth&nbsp;LE** u UV-K10 Pro a UV-5R Mini, s výběrem zařízení, kde jsou
+  rádia nahoře.
+- Naposledy použité modely rádií nabízí přednostně, i se způsobem připojení
+  (kabel nebo Bluetooth).
+
+APK není z Google Play: Android se zeptá, jestli povolit instalaci z tohoto
+zdroje, a Google Play Protect může varovat před neznámou aplikací (*Další
+podrobnosti → Přesto nainstalovat*). Nová verze se nainstaluje přes starou a
+data zůstanou. Sama se zatím neaktualizuje — nové verze hledejte ve
+[vydáních](https://github.com/michalsiman/kreeket/releases?q=android&expanded=true).
+
 ## Ke stažení (hned ke spuštění)
 
-Hotové balíčky jsou u každého
+Hotové balíčky pro počítač jsou u každého
 [**vydání (Release)**](https://github.com/michalsiman/kreeket/releases) —
-Python není potřeba:
+Python není potřeba (aplikace pro Android je [výše](#aplikace-pro-android-pokusná-verze)):
 
 | Systém | Soubor | Spuštění |
 |---|---|---|

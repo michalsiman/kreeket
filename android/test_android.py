@@ -160,6 +160,19 @@ def main() -> None:
     shot("a04-blocks.png")
     ev("showPage('scr')")
     shot("a05-scr.png")
+    # spodní lišta: dlouhý popisek se zalomí (ne „Dočasný s…“)
+    nav = ev("""(()=>{const s=document.querySelector('button.nav[data-page=scr] > span:nth-child(2)');
+      const r=document.createRange(); r.selectNodeContents(s); const lines=r.getClientRects().length;
+      return [s.scrollHeight <= s.clientHeight + 1 && s.scrollWidth <= s.clientWidth + 1, lines];})()""")
+    check(nav[0] and nav[1] == 2, f"spodní lišta: popisek Dočasný seznam celý na dva řádky {nav}")
+
+    # O programu: štítek aplikace pro Android, verze s buildem, novinky jen odkazem na vydání pro Android
+    ev("showPage('about')")
+    ab = ev("""[document.querySelector('#page-about .badge').textContent, document.querySelector('#ver').textContent,
+      (document.querySelector('#whatsnew a')||{}).href || '', document.querySelectorAll('#whatsnew li').length]""")
+    check(ab[0] == "Aplikace pro Android" and "(" in ab[1] and "/releases/tag/android-v" in ab[2] and ab[3] == 0,
+          f"O programu: Android štítek, verze a novinky {ab}")
+    shot("a05b-about.png")
 
     # diagnostika obsahuje údaje o Androidu
     rep = ev("logReport()")

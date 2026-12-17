@@ -168,7 +168,12 @@ dialog h3 { margin: 0 0 12px; }
     border-left: none; border-top: 3px solid transparent; border-radius: 0; font-size: 10.5px;
     position: relative; text-align: center; line-height: 1.15;
   }
-  button.nav > span:nth-child(2) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* dlouhý popisek (Dočasný seznam) se zalomí na dva řádky místo useknutí */
+  button.nav { justify-content: flex-start; }
+  button.nav > span:nth-child(2) {
+    max-width: 100%; overflow: hidden; overflow-wrap: break-word; white-space: normal;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  }
   button.nav .ico { width: auto; font-size: 17px; }
   button.nav.active { border-top-color: var(--accent); }
   button.nav .nav-n { position: absolute; top: 3px; right: 50%; margin-right: -26px; font-size: 10px; }

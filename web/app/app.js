@@ -207,7 +207,7 @@ async function boot() {
 
   try {
     const v = await fetch(vurl("version.json")).then((r) => r.json());
-    $("#ver").textContent = v.version || "";
+    $("#ver").textContent = window.androidAppVer ? window.androidAppVer().text : (v.version || "");
     $("#build-info").textContent = `web build ${v.commit || ""} · ${v.built || ""} · ${init.drivers} drivers`;
     state.blocksDate = v.built || "";
   } catch (e) { /* lokální vývoj bez version.json */ }
@@ -1155,6 +1155,13 @@ function renderWhatsNew() {
   if (!state.kw) return;
   const w = call("whatsnew");
   const box = $("#whatsnew");
+  // Android: novinky desktopu (balíčky, „Aktualizovat a restartovat“) sem nepatří – odkaz na vydání pro Android
+  if (window.androidAppVer) {
+    const a = window.androidAppVer();
+    box.className = "";
+    box.innerHTML = `<p><a href="https://github.com/michalsiman/kreeket/releases/tag/${encodeURIComponent(a.tag)}" target="_blank" rel="noopener">${esc(T("about.whatsnew", { v: a.text }))}</a></p>`;
+    return;
+  }
   const head = `<h3>${esc(T("about.whatsnew", { v: w.version }))}</h3>`;
   // body changelogu jsou česky (jako na desktopu) – ostatním odkaz na poznámky k vydání
   if (state.lang === "cs" || state.lang === "sk") {

@@ -130,6 +130,14 @@ const WEB_STRINGS = {
     "Allt stannar i telefonen – dina filer skickas aldrig någonstans.",
     "Alt blir på telefonen – filene dine sendes aldri noe sted.",
     "सब कुछ आपके फ़ोन में ही रहता है – आपकी फ़ाइलें कहीं नहीं भेजी जातीं।"),
+  // štítek na stránce O programu v aplikaci pro Android (místo „Pokusná webová verze“)
+  "web.app_badge": row(
+    "Aplikace pro Android", "Aplikácia pre Android", "Android app",
+    "Android-App", "Aplikacja na Androida", "Application Android",
+    "Aplikacija za Android", "Aplikacija za Android", "Aplikacija za Android",
+    "Застосунок для Android", "App per Android", "Aplicación para Android",
+    "Aplicativo para Android", "Приложение для Android", "Android-app",
+    "Android-app", "Android-app", "Android ऐप"),
   "web.app_cable": row(
     "Rádio načteš a zapíšeš USB kabelem (přes OTG redukci), rádia s Bluetooth (UV-K10 Pro) i bezdrátově.",
     "Rádio načítaš a zapíšeš USB káblom (cez OTG redukciu), rádiá s Bluetooth (UV-K10 Pro) aj bezdrôtovo.",

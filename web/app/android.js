@@ -16,6 +16,7 @@
   WEB_STRINGS["web.cable_info"] = WEB_STRINGS["web.app_cable"];
   WEB_STRINGS["web.pick_port"] = WEB_STRINGS["web.app_pick_port"];
   WEB_STRINGS["web.ble_hint"] = WEB_STRINGS["web.app_ble_hint"];
+  WEB_STRINGS["web.experimental"] = WEB_STRINGS["web.app_badge"];
   // systémové lišty v barvě motivu (pruh nahoře = hlavička, dole = spodní menu)
   function syncBars() {
     const cs = getComputedStyle(document.documentElement);
@@ -219,6 +220,8 @@
       : last ? T("web.upd_last", { t: new Date(last).toLocaleString(state.lang) }) : "";
   }
   window.androidUpdRender = updRender;
+  // verze aplikace pro stránku O programu (název + build, tag vydání na GitHubu)
+  window.androidAppVer = () => { const v = appVer(); return { text: verText(v.name, v.code), tag: `android-v${v.name}.${v.code}` }; };
 
   async function updCheck(manual) {
     if (upd.busy || upd.dl) return;

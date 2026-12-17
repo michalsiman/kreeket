@@ -186,6 +186,13 @@ def main() -> None:
     back2 = ev("androidBack()")
     check(back1 and not open_after and back2 and ev("state.page") == "mem", "Zpět: zavře dialog, pak Paměti")
 
+    # Open-UV5R-Mini: vlastní model vedle původního, oba přes Bluetooth
+    om = ev("""(()=>{const o=state.models.find(m=>m.ident==='Baofeng_UV-5R_Mini_Open-UV5R-Mini');
+      const s=state.models.find(m=>m.ident==='Baofeng_UV-5R_Mini');
+      return [o&&o.label, s&&s.label, !!state.kw.ble_capable('Baofeng_UV-5R_Mini_Open-UV5R-Mini')];})()""")
+    check(om == ["Baofeng UV-5R Mini (Open-UV5R-Mini)", "Baofeng UV-5R Mini", True],
+          f"model Baofeng UV-5R Mini (Open-UV5R-Mini) vedle původního, s Bluetooth {om}")
+
     # model vybraný hledáním → nabídne i Bluetooth (UV-K10 Pro)
     ev("state.dirty=false; state.info=null; openRw('read'); showModelPicker(true)")
     ev("(()=>{const i=document.querySelector('#rw-search'); i.value='uv-k10'; i.dispatchEvent(new Event('input'));})()")

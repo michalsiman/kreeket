@@ -361,13 +361,22 @@ the **Baofeng UV-5R Mini** (read and write tested on real radios); the UV-5G
 Mini uses the same driver but has not been tested yet. All other radios connect
 with a cable.
 
+The **UV-5R Mini with the open [Open-UV5R-Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini)
+firmware** has its own model, *Baofeng UV-5R Mini (Open-UV5R-Mini)*: over
+Bluetooth it writes in 64-byte blocks, which this firmware requires (the stock
+model keeps the 128-byte blocks of the original firmware). The firmware only
+lets paired phones and PCs in: on the radio switch MENU → BLUETOOTH →
+BLUETOOTH off and on, start the transfer within 2 minutes and type the code the
+radio shows (CODE …) on the phone or PC. Experimental.
+
 ## Compatibility with CHIRP
 
 KREEKET's radio core is CHIRP itself, and it is merged with
 [upstream CHIRP](https://github.com/kk7ds/chirp) regularly. Image files are
 fully interchangeable: `.img` files saved by CHIRP open in KREEKET and vice
 versa. The only exception are radios served by KREEKET's own additional
-drivers (UV-K10 Pro with F4WAT firmware, UV-K1/UV-K5 V3 with F4HWN 7.x) — CHIRP
+drivers (UV-K10 Pro with F4WAT firmware, UV-K1/UV-K5 V3 with F4HWN 7.x,
+UV-5R Mini with Open-UV5R-Mini) — CHIRP
 can open those images after loading the same driver file via
 *Help → Developer → Load Module*.
 

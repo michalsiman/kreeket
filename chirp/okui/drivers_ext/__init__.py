@@ -22,4 +22,10 @@ Obsah:
   (c) Johan Denoyer (F4WAT). V registru „Quansheng UV-K10 Pro (F4WAT)". Umí
   číst i **zapisovat** (diff jen do oblasti kanálů, s ověřením). Protokol je
   reverzně odvozený, proto experimentální.
+
+* ``uv5rmini_open`` – vlastní ovladač KREEKETu pro Baofeng **UV-5R Mini**
+  s firmwarem **Open-UV5R-Mini**: podtřída ``UV5RMini`` z jádra, která přes
+  Bluetooth zapisuje po 64 B (firmware delší bloky s výplní odmítne).
+  V registru „Baofeng UV-5R Mini (Open-UV5R-Mini)“; původní ovladač zůstává
+  beze změny pro originální firmware.
 """

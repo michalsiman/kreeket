@@ -129,9 +129,12 @@ _ext_cache: dict[str, Optional[str]] = {}
 # Mají vlastní protokol i vlastní detekční sondu. Importují se, aby se model
 # objevil v seznamu modelů a šel ručně vybrat i detekovat.
 # Klíč -> (modul v chirp.okui.drivers_ext, MODEL registrované třídy).
+# Volitelně i VARIANT, když MODEL sdílí s ovladačem jádra.
 _EXT_MODEL_DRIVERS = {
     "uvk10pro": ("chirp.okui.drivers_ext.uvk10pro_f4wat",
                  "UV-K10 Pro (F4WAT)"),
+    "uv5rmini_open": ("chirp.okui.drivers_ext.uv5rmini_open",
+                      "UV-5R Mini", "Open-UV5R-Mini"),
 }
 _model_cache: dict[str, Optional[str]] = {}
 
@@ -144,10 +147,13 @@ def _load_model_driver(key: str) -> Optional[str]:
     ident = None
     try:
         import importlib
-        module_path, model = _EXT_MODEL_DRIVERS[key]
+        spec = _EXT_MODEL_DRIVERS[key]
+        module_path, model = spec[0], spec[1]
+        variant = spec[2] if len(spec) > 2 else ""
         importlib.import_module(module_path)   # @directory.register se spustí
         for cand, cls in directory.DRV_TO_RADIO.items():
-            if getattr(cls, "MODEL", None) == model:
+            if (getattr(cls, "MODEL", None) == model
+                    and (getattr(cls, "VARIANT", "") or "") == variant):
                 ident = cand
                 break
         if ident is None:
@@ -582,12 +588,39 @@ def upload_radio_ble(radio, address: str,
     try:
         if not hasattr(type(radio), "_link"):
             pipe.drain()                 # úvodní hláška BLE modulu (viz čtení)
-        radio.sync_out()
+        try:
+            radio.sync_out()
+        except Exception as exc:
+            better = _with_hint(radio, exc)
+            if better is None:
+                raise
+            raise better from exc
     finally:
         try:
             pipe.close()
         except Exception:
             pass
+
+
+def open_fw_hint(radio, exc) -> Optional[str]:
+    """Rada k zamítnutému zápisu: původní ovladač UV-5R Mini přes Bluetooth
+    na rádiu s firmwarem Open-UV5R-Mini skončí NAKem na bloku 0x8000/0x9000
+    (128B bloky s výplní) – správný je model „UV-5R Mini (Open-UV5R-Mini)“."""
+    import re
+    from chirp.okui.i18n import t
+    if (getattr(radio, "VENDOR", "") != "Baofeng"
+            or getattr(radio, "MODEL", "") != "UV-5R Mini"
+            or getattr(radio, "VARIANT", "")):
+        return None
+    m = re.search(r"Bad ack writing block (8000|9000)\b", str(exc))
+    return t("ble.open_fw", block=m.group(1)) if m else None
+
+
+def _with_hint(radio, exc):
+    """Výjimka zápisu doplněná o radu (open_fw_hint), jinak None."""
+    from chirp import errors
+    hint = open_fw_hint(radio, exc)
+    return errors.RadioError("%s (%s)" % (hint, exc)) if hint else None
 
 
 class ReadOnlyRadio(Exception):

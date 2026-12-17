@@ -62,6 +62,12 @@ ENTRIES: list[tuple[str, list[str]]] = [
         "a hindština. Program se spustí v jazyce systému.",
         "Dlouhé překlady nerozbijí lištu: pole filtru se přizpůsobí textu, "
         "nápověda se zkrátí „…“ (celá v bublině).",
+        "Nový model Baofeng UV-5R Mini (Open-UV5R-Mini) pro rádia "
+        "s otevřeným firmwarem Open-UV5R-Mini: přes Bluetooth zapisuje po "
+        "64 B, jak tento firmware vyžaduje, a umí se s rádiem spárovat "
+        "(MENU → BLUETOOTH → BLUETOOTH vypnout a zapnout, kód CODE … zadat "
+        "v počítači nebo telefonu). Původní model UV-5R Mini zůstává beze "
+        "změny pro originální firmware.",
     ]),
     ("0.1.0-dev", [
         "Nativní rozhraní Qt (PySide6) – rychlá tabulka pamětí i pro tisíce "

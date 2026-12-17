@@ -790,7 +790,9 @@ def write_radio(link, progress, ble=False) -> str:
         radio.sync_out()
     except Exception as exc:
         tr = pipe.trace_text() if ble else ""
-        return _j({"ok": False, "error": _errtext(exc) + (" [%s]" % tr if tr else "")})
+        hint = comm.open_fw_hint(radio, exc)
+        return _j({"ok": False, "error": (hint + " " if hint else "") + _errtext(exc)
+                   + (" [%s]" % tr if tr else "")})
     finally:
         pipe.close()
     used = sum(1 for c in backend.read_channels(radio)[0] if not c.empty)

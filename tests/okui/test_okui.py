@@ -1201,3 +1201,54 @@ def test_ble_nus_pairing_and_small_writes():
     p = pipe(Client(pair_ok=False))
     with pytest.raises(ble.BlePairingError, match="spárování"):
         asyncio.run(p._astart(rx, tx))
+
+
+def test_uv5r_mini_open_fw_driver(monkeypatch):
+    """Baofeng UV-5R Mini (Open-UV5R-Mini): vlastní model v seznamu vedle
+    původního, přes BLE zapisuje po 64 B (firmware delší bloky s výplní
+    odmítne); původní ovladač dál po 128 B. Původnímu ovladači se při NAKu
+    na bloku nastavení poradí správný model."""
+    from chirp import directory, errors, memmap
+    from chirp.drivers import baofeng_uv17Pro as bf
+    from chirp.drivers import baofeng_common as bfc
+    from chirp.okui import backend, comm, i18n
+
+    ident = comm._load_model_driver("uv5rmini_open")
+    assert ident == "Baofeng_UV-5R_Mini_Open-UV5R-Mini"
+    labels = {m.ident: m.label for m in backend.list_radio_models()}
+    assert labels[ident] == "Baofeng UV-5R Mini (Open-UV5R-Mini)"
+    assert labels["Baofeng_UV-5R_Mini"] == "Baofeng UV-5R Mini"
+    assert comm.ble_capable(ident)
+    cls = directory.get_radio(ident)
+    assert issubclass(cls, bf.UV5RMini) and cls.MODEL == "UV-5R Mini"
+    assert cls.match_model(b"\xff" * bf.UV5RMini.MEM_TOTAL + b"UV-5R Mini", "x.img") is False
+
+    class BlePipe:
+        kreeket_ble = True
+        def log(self, *a): pass
+
+    def sizes(klass):
+        frames = []
+        monkeypatch.setattr(bf, "_do_ident", lambda radio: None)
+        monkeypatch.setattr(bfc, "_rawsend", lambda radio, f: frames.append(bytes(f)))
+        monkeypatch.setattr(bfc, "_rawrecv", lambda radio, n: b"\x06")
+        r = klass.__new__(klass)
+        r.pipe = BlePipe()
+        r._mmap = memmap.MemoryMapBytes(b"\xff" * klass.MEM_TOTAL)
+        r.status_fn = lambda s: None
+        r._is_on_ble = True
+        r._upload()
+        return {(f[1] << 8 | f[2]): f[3] for f in frames}
+
+    old, new = sizes(bf.UV5RMini), sizes(cls)
+    assert old[0x8000] == 0x80 and old[0x9000] == 0x80
+    assert new[0x8000] == 0x40 and new[0x9000] == 0x40 and new[0x7FC0] == 0x40
+    assert max(new.values()) == 0x40
+
+    i18n._current["lang"] = "cs"
+    stock = bf.UV5RMini.__new__(bf.UV5RMini)
+    exc = errors.RadioError("Bad ack writing block 8000")
+    hint = comm.open_fw_hint(stock, exc)
+    assert hint and "Open-UV5R-Mini" in hint and "8000" in hint
+    assert comm.open_fw_hint(cls.__new__(cls), exc) is None
+    assert comm.open_fw_hint(stock, errors.RadioError("Bad ack writing block 0100")) is None

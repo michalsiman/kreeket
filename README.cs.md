@@ -361,13 +361,22 @@ Vše, co CHIRP ovládá přes programovací USB kabel, včetně celé řady Quan
 (čtení i zápis vyzkoušeny na skutečných rádiích); UV-5G Mini používá stejný
 ovladač, ale zatím vyzkoušený není. Ostatní rádia se připojují kabelem.
 
+**UV-5R Mini s otevřeným firmwarem [Open-UV5R-Mini](https://github.com/MegaTheLEGEND/Open-UV5R-Mini)**
+má vlastní model *Baofeng UV-5R Mini (Open-UV5R-Mini)*: přes Bluetooth
+zapisuje po 64bajtových blocích, jak tento firmware vyžaduje (původní model
+zůstává u 128bajtových bloků originálního firmwaru). Firmware pustí jen
+spárovaný telefon nebo počítač: na rádiu v MENU → BLUETOOTH vypněte a zapněte
+položku BLUETOOTH, do 2 minut spusťte přenos a kód, který rádio ukáže
+(CODE …), zadejte v telefonu nebo počítači. Pokusně.
+
 ## Kompatibilita s CHIRPem
 
 Rádiové jádro KREEKETu je přímo CHIRP a pravidelně se slučuje s
 [upstreamem](https://github.com/kk7ds/chirp). Soubory obrazů jsou plně
 zaměnitelné: `.img` uložený v CHIRPu otevřete v KREEKETu a naopak. Jedinou
 výjimkou jsou rádia obsluhovaná vlastními ovladači KREEKETu (UV-K10 Pro
-s firmwarem F4WAT, UV-K1/UV-K5 V3 s F4HWN 7.x) — tyto obrazy CHIRP otevře po
+s firmwarem F4WAT, UV-K1/UV-K5 V3 s F4HWN 7.x, UV-5R Mini s Open-UV5R-Mini)
+— tyto obrazy CHIRP otevře po
 načtení stejného souboru ovladače přes *Help → Developer → Load Module*.
 
 ## Autoři

@@ -175,6 +175,169 @@
     if (r !== "cancel") toast(T("save.error", { err: r }), true);
     return false;
   };
+  // ---------- aktualizace aplikace z GitHub Releases ----------
+  // Automaticky jednou denně (lze vypnout), beta verze volitelně; nalezená
+  // verze se nabídne dialogem, stáhne, ověří (SHA-256 + podpis) a předá
+  // instalátoru Androidu. Bez automatické kontroly jen na vyžádání.
+  const UPD_AUTO = "kreeket.upd_auto", UPD_BETA = "kreeket.upd_beta", UPD_LAST = "kreeket.upd_last";
+  const UPD_FROM = "kreeket.upd_from", DAY = 24 * 3600 * 1000;
+  const appVer = () => { try { return JSON.parse(N.appVersion()); } catch (e) { return { name: "?", code: 0 }; } };
+  const verText = (name, code) => `${name} (${code})`;
+  const updAuto = () => localStorage.getItem(UPD_AUTO) !== "0";
+  // výchozí stav: beta verze ano, pokud je nainstalovaná verze sama beta
+  const updBeta = () => {
+    const v = localStorage.getItem(UPD_BETA);
+    return v === null ? /-/.test(appVer().name || "") : v === "1";
+  };
+  const upd = { busy: false, found: null, dl: false };
+  const updErrText = (r) => {
+    const map = { signer: "web.upd_err_signer", not_allowed: "web.upd_err_allow" };
+    if (map[r.error]) return T(map[r.error]);
+    const k = "upd.err." + r.error;
+    const s = T(k, { err: r.detail || "" });
+    return s !== k ? s : T("upd.failed", { err: r.detail || r.error });
+  };
+
+  function updRender() {
+    const box = document.getElementById("set-upd");
+    if (!box) return;
+    const v = appVer();
+    // verze z Google Play se aktualizuje přes obchod – sekce se neukazuje
+    box.hidden = !v.updates;
+    if (!v.updates) return;
+    $("#set-upd-ver").textContent = verText(v.name, v.code);
+    $("#set-upd-auto").checked = updAuto();
+    $("#set-upd-beta").checked = updBeta();
+    $("#set-upd-check").disabled = upd.busy;
+    $("#set-upd-new").hidden = !upd.found;
+    if (upd.found) {
+      $("#set-upd-new-txt").textContent = T("upd.about_new", { v: verText(upd.found.version, upd.found.code) })
+        + (upd.found.beta ? "  (beta)" : "");
+    }
+    const last = +localStorage.getItem(UPD_LAST) || 0;
+    $("#set-upd-last").textContent = upd.busy ? T("upd.checking")
+      : last ? T("web.upd_last", { t: new Date(last).toLocaleString(state.lang) }) : "";
+  }
+  window.androidUpdRender = updRender;
+
+  async function updCheck(manual) {
+    if (upd.busy || upd.dl) return;
+    upd.busy = true;
+    if (state.page === "settings") updRender();
+    let r;
+    try {
+      r = JSON.parse(await nativeAsync("updCheck", updBeta(), localStorage.getItem("kreeket.updapi") || ""));
+    } catch (e) { r = { error: "failed", detail: String(e) }; }
+    upd.busy = false;
+    if (r.error) {
+      console.warn("KREEKET: kontrola aktualizací selhala", r.error, r.detail || "");
+      if (manual) toast(T("upd.check_err", { err: updErrText(r) }), true);
+    } else {
+      localStorage.setItem(UPD_LAST, String(Date.now()));
+      upd.found = r.found ? r.info : null;
+      if (upd.found) openUpdDialog();
+      else if (manual) toast(T("upd.latest"));
+    }
+    if (state.page === "settings") updRender();
+  }
+
+  function updProgress(text, frac) {
+    $("#upd-status").textContent = text;
+    $("#upd-bar-box").hidden = frac === null;
+    if (frac !== null) $("#upd-bar").style.width = Math.min(100, Math.max(0, frac * 100)) + "%";
+  }
+
+  function openUpdDialog() {
+    const f = upd.found;
+    if (!f) return;
+    const dlg = $("#upd-dlg");
+    const v = appVer();
+    $("#upd-versions").textContent = T("upd.versions", { cur: verText(v.name, v.code), new: verText(f.version, f.code) });
+    $("#upd-beta").hidden = !f.beta;
+    // poznámky k vydání: jen text (Markdown bez hvězdiček)
+    const notes = String(f.notes || "").replace(/\r/g, "").replace(/\*\*(.+?)\*\*/g, "$1").trim();
+    $("#upd-notes").textContent = notes || T("upd.no_notes");
+    $("#upd-err").textContent = "";
+    updProgress("", null);
+    $("#upd-go").disabled = false;
+    $("#upd-later").disabled = false;
+    if (!dlg.open) dlg.showModal();
+  }
+
+  window.__kreeketUpdProgress = (got, total) => {
+    const mb = (n) => (n / 1e6).toFixed(1);
+    updProgress(T("upd.progress", { done: mb(got), total: total ? mb(total) : "?" }), total ? got / total : 0);
+  };
+  // stav instalace od Androidu (potvrzovací dialog, chyba, zrušení)
+  window.__kreeketUpdStatus = (json) => {
+    const r = JSON.parse(json);
+    if (r.stage === "confirm") { updProgress(T("web.upd_confirm"), null); return; }
+    if (r.stage === "done") { updProgress(T("web.upd_installing"), null); return; }
+    upd.dl = false;
+    localStorage.removeItem(UPD_FROM);
+    $("#upd-err").textContent = updErrText(r);
+    updProgress("", null);
+    $("#upd-go").disabled = false;
+    $("#upd-later").disabled = false;
+  };
+
+  async function updInstall() {
+    const f = upd.found;
+    if (!f || upd.dl) return;
+    // instalace aplikaci ukončí – neuložené paměti nejdřív uložit
+    if (!(await confirmLeave())) return;
+    upd.dl = true;
+    $("#upd-go").disabled = true;
+    $("#upd-err").textContent = "";
+    window.__kreeketUpdProgress(0, f.size || 0);
+    let r = JSON.parse(await nativeAsync("updDownload", JSON.stringify(f)));
+    if (r.ok) {
+      $("#upd-later").disabled = true;
+      updProgress(T("web.upd_installing"), null);
+      localStorage.setItem(UPD_FROM, JSON.stringify(appVer()));
+      r = JSON.parse(await nativeAsync("updInstall"));
+    }
+    if (!r.ok) window.__kreeketUpdStatus(JSON.stringify(r));
+  }
+
+  window.androidUpdInit = () => {
+    // po aktualizaci: krátké oznámení, ze které verze
+    try {
+      const from = JSON.parse(localStorage.getItem(UPD_FROM) || "null");
+      const v = appVer();
+      if (from && from.code !== v.code) toast(T("upd.done_from", { old: verText(from.name, from.code), new: verText(v.name, v.code) }));
+    } catch (e) { /* nic */ }
+    localStorage.removeItem(UPD_FROM);
+    if (!appVer().updates) return;           // verze z Google Play
+    $("#set-upd-check").addEventListener("click", () => updCheck(true));
+    $("#set-upd-open").addEventListener("click", openUpdDialog);
+    $("#set-upd-auto").addEventListener("change", (e) => {
+      localStorage.setItem(UPD_AUTO, e.target.checked ? "1" : "0");
+      if (e.target.checked) autoCheck();
+    });
+    $("#set-upd-beta").addEventListener("change", (e) => {
+      localStorage.setItem(UPD_BETA, e.target.checked ? "1" : "0");
+      upd.found = null;
+      updCheck(true);              // jako desktop: hned zkontrolovat
+    });
+    $("#upd-go").addEventListener("click", updInstall);
+    $("#upd-later").addEventListener("click", () => {
+      if (upd.dl) { N.updAbort(); return; }
+      $("#upd-dlg").close();
+    });
+    $("#upd-dlg").addEventListener("cancel", (e) => { if (upd.dl) e.preventDefault(); });
+    $("#upd-page").addEventListener("click", () => { if (upd.found && upd.found.page) location.href = upd.found.page; });
+    // automatická kontrola: chvíli po startu a pak každou hodinu, zda už uplynul den
+    const autoCheck = () => {
+      if (!updAuto()) return;
+      const last = +localStorage.getItem(UPD_LAST) || 0;
+      if (Date.now() - last >= DAY) updCheck(false);
+    };
+    setTimeout(autoCheck, 4000);
+    setInterval(autoCheck, 3600 * 1000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) autoCheck(); });
+  };
+
   window.androidInfo = () => {
     try { return JSON.parse(N.deviceInfo()); } catch (e) { return [["Android", "?"]]; }
   };

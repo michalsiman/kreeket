@@ -362,7 +362,7 @@ def check(current: str = APP_VERSION, allow_beta: Optional[bool] = None,
     api = (api or API_BASE).rstrip("/")
     plat = plat or platform_key()
     s = session or _session()
-    raw = _get(s, f"{api}/repos/{REPO}/releases?per_page=30", 4 * 1024 * 1024,
+    raw = _get(s, f"{api}/repos/{REPO}/releases?per_page=100", 4 * 1024 * 1024,
                accept="application/vnd.github+json")
     try:
         releases = json.loads(raw.decode("utf-8"))
@@ -378,7 +378,11 @@ def check(current: str = APP_VERSION, allow_beta: Optional[bool] = None,
         pre = bool(rel.get("prerelease"))
         if pre and not allow_beta:
             continue
-        ver = str(rel.get("tag_name") or "").lstrip("vV")
+        tag = str(rel.get("tag_name") or "")
+        # vydání aplikace pro Android (android-v…) nejsou pro počítač
+        if not tag[:1] in ("v", "V"):
+            continue
+        ver = tag.lstrip("vV")
         if not ver or not is_newer(ver, current):
             continue
         cands.append((version_key(ver), ver, rel))

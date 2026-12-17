@@ -22,18 +22,35 @@ val signProps = Properties().apply {
 
 android {
     namespace = "cz.ok1sim.kreeket"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "cz.ok1sim.kreeket"
         minSdk = 26
-        targetSdk = 35
-        versionCode = commitCount
+        targetSdk = 36           // Google Play: nové aplikace od 31. 8. 2026 API 36
+        // -PversionCode=… jen pro test aktualizace (test_android.py)
+        versionCode = (project.findProperty("versionCode") as String?)?.toInt() ?: commitCount
         versionName = appVersion
         // telefony: arm64-v8a; x86_64 pro emulátor (-Pabis=arm64-v8a zmenší vydání)
         val abis = (project.findProperty("abis") as String? ?: "arm64-v8a,x86_64").split(",")
         ndk { abiFilters += abis }
     }
+
+    // github: APK z GitHub Releases, aktualizuje se sám (Nastavení → Aktualizace)
+    // play:   balíček AAB pro Google Play – bez vlastních aktualizací a bez
+    //         oprávnění instalovat aplikace (zásady Google Play)
+    flavorDimensions += "store"
+    productFlavors {
+        create("github") {
+            dimension = "store"
+            buildConfigField("boolean", "SELF_UPDATE", "true")
+        }
+        create("play") {
+            dimension = "store"
+            buildConfigField("boolean", "SELF_UPDATE", "false")
+        }
+    }
+    buildFeatures { buildConfig = true }
 
     signingConfigs {
         if (signProps.getProperty("storeFile") != null) {

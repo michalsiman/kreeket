@@ -13,10 +13,14 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.hardware.usb.UsbManager
 import android.os.Build
 import android.util.Log
+import androidx.core.content.ContextCompat
 import com.hoho.android.usbserial.driver.UsbSerialPort
 import com.hoho.android.usbserial.driver.UsbSerialProber
 import com.hoho.android.usbserial.util.SerialInputOutputManager
@@ -267,6 +271,9 @@ class BleSession private constructor(private val ctx: Context, private val addre
         currentIdx = i
         writesOk = 0
         rx.clear(); rx.closed = false
+        // Nordic UART (např. firmware Open-UV5R-Mini): jen po spárování –
+        // nešifrované spojení rádio odmítne a zápisy bez odpovědi tiše zahodí
+        if (p.service == NUS) ensureBonded(g.device)
         setNotify(g, p.tx, true)
         NativeLog.i("BLE: linka ${p.service} RX=${p.rx.uuid} TX=${p.tx.uuid}")
     }
@@ -281,6 +288,44 @@ class BleSession private constructor(private val ctx: Context, private val addre
                 else { @Suppress("DEPRECATION") run { d.value = v; g.writeDescriptor(d) } }
             }
         }.onFailure { if (on) throw it }
+        // 5 / 15 / 137: nedostatečné ověření / šifrování → rádio chce spárování
+        if (on && opStatus in AUTH_ERRORS) {
+            NativeLog.i("BLE: notifikace odmítnuty (status $opStatus) – nutné spárování")
+            throw IllegalStateException("BLE_PAIRING: notify status $opStatus")
+        }
+    }
+
+    /** Spáruje telefon s rádiem (kód z displeje rádia zadá uživatel v dialogu Androidu). */
+    private fun ensureBonded(dev: BluetoothDevice) {
+        if (dev.bondState == BluetoothDevice.BOND_BONDED) return
+        NativeLog.i("BLE: Nordic UART – párování s ${dev.address} (stav ${dev.bondState})")
+        val done = CountDownLatch(1)
+        val recv = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                @Suppress("DEPRECATION")
+                val d: BluetoothDevice? = if (Build.VERSION.SDK_INT >= 33)
+                    i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                    else i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE)
+                if (d?.address != dev.address) return
+                val st = i.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1)
+                if (st == BluetoothDevice.BOND_BONDED || st == BluetoothDevice.BOND_NONE) done.countDown()
+            }
+        }
+        ContextCompat.registerReceiver(ctx, recv, IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED)
+        try {
+            if (dev.bondState != BluetoothDevice.BOND_BONDING && !dev.createBond()) {
+                NativeLog.i("BLE: createBond odmítnuto"); return
+            }
+            // na zadání kódu má uživatel až 90 s (rádio drží párovací režim 60–120 s)
+            for (i in 0 until 180) {
+                if (aborted) throw IllegalStateException("BLE: cancelled")
+                if (done.await(500, TimeUnit.MILLISECONDS)) break
+            }
+        } finally {
+            runCatching { ctx.unregisterReceiver(recv) }
+        }
+        NativeLog.i("BLE: párování skončilo, stav ${dev.bondState}")
     }
 
     fun write(data: ByteArray) {
@@ -361,6 +406,7 @@ class BleSession private constructor(private val ctx: Context, private val addre
         private const val TAG = "Kreeket"
         private val NUS = UUID.fromString("6e400001-b5a3-f393-e0a9-e50e24dcca9e")
         private val CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
+        private val AUTH_ERRORS = setOf(5, 15, 137)
         private val SKIP_SVC = listOf("00001800", "00001801", "0000180a", "0000fe59", "00001530-1212-efde")
         private val sessions = HashMap<String, BleSession>()
 

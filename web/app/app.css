@@ -201,7 +201,11 @@ button.rw-write { border-color: var(--err); color: var(--err); }
 #rw-model { width: 100%; margin-top: 6px; }
 #rw-model-box input { width: 100%; }
 .bar.wide { width: 100%; margin-top: 10px; }
-#rw-bar { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+#rw-bar, #upd-bar { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+#upd-dlg { max-width: 560px; }
+#upd-dlg h4 { margin: 12px 0 6px; }
+.upd-notes { white-space: pre-wrap; max-height: 34vh; overflow: auto; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }
+#set-upd .accent { color: var(--accent); }
 button.small { padding: 3px 10px; font-size: 12.5px; }
 #rw-model-line { margin-bottom: 6px; }
 tbody tr.sel { background: var(--accent-bg); }

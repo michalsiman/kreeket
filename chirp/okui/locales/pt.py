@@ -99,6 +99,7 @@ STRINGS = {
     "edit.txfreq": "Frequência TX [MHz]",
     "dup.hint_tx": "TX = {f} MHz",
     "dup.hint_off": "desvio {o} MHz",
+    "ble.pair_needed": "O rádio exige pareamento Bluetooth. Ative o modo de pareamento no rádio (Open-UV5R-Mini: pressione 5 no app BT CPS), inicie a transferência novamente e digite o código mostrado pelo rádio (KEY …) na janela do sistema.",
     "dup.none": "Simplex (sem desvio)",
     "dup.plus": "+ desvio positivo",
     "dup.minus": "− desvio negativo",

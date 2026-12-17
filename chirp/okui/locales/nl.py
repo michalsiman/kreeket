@@ -99,6 +99,7 @@ STRINGS = {
     "edit.txfreq": "TX-frequentie [MHz]",
     "dup.hint_tx": "TX = {f} MHz",
     "dup.hint_off": "offset {o} MHz",
+    "ble.pair_needed": "De portofoon vereist Bluetooth-koppeling. Zet de portofoon in koppelmodus (Open-UV5R-Mini: druk op 5 in de app BT CPS), start de overdracht opnieuw en voer de code die de portofoon toont (KEY …) in het systeemvenster in.",
     "dup.none": "Simplex (geen offset)",
     "dup.plus": "+ positieve offset",
     "dup.minus": "− negatieve offset",

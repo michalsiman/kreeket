@@ -15,6 +15,11 @@
 
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+    <!-- Google Play: oprávnění Bluetooth/poloha jinak vyžadují tyto funkce a obchod by
+         aplikaci skryl zařízením bez nich (USB kabel funguje i bez Bluetooth) -->
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
     <application
         android:label="KREEKET"

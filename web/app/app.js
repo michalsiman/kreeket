@@ -213,6 +213,7 @@ async function boot() {
   } catch (e) { /* lokální vývoj bez version.json */ }
 
   wire();
+  if (ANDROID && window.androidUpdInit) androidUpdInit();
   renderWhatsNew();
   $("#loader").hidden = true;
   $("#app").hidden = false;
@@ -1377,6 +1378,7 @@ async function renderSettingsPage() {
     $("#set-ports").textContent = n ? String(n) : T("web.set_none");
   } else $("#set-ports").textContent = T("web.serial_need");
   $("#set-ports-forget").disabled = !n;
+  if (ANDROID && window.androidUpdRender) androidUpdRender();   // aktualizace aplikace
 }
 async function forgetPorts() {
   try {
@@ -1618,6 +1620,7 @@ async function runRw(forcePick) {
   if (!res.ok) {
     $("#rw-err").textContent = rw.aborted ? T("web.rw_aborted") : res.code === "csv" ? T("web.write_csv") : res.code === "live" ? T("web.live_unsupported")
       : res.code === "no_ble" ? T("web.ble_model")
+      : /BLE_PAIRING|Insufficient Auth|insufficient auth|NotPermitted|GATT_AUTH/i.test(res.error || "") ? T("ble.pair_needed")
       : !read && /read-only|jen pro čtení|nepodporovan|unsupported|upload is disabled/i.test(res.error || "") ? T("rw.write_readonly")
       : T(read ? "conn.read_err" : "rw.write_err", { err: res.error || "?" });
     return;

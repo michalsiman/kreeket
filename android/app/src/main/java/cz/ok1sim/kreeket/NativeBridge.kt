@@ -226,7 +226,129 @@ class NativeBridge(private val act: MainActivity) {
             .toString()
     }
 
-    fun shutdown() = BleSession.dropAll()
+    // ---------- aktualizace aplikace (Updater.kt) ----------
+    private val debuggable = act.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+    private val updCancel = java.util.concurrent.atomic.AtomicBoolean(false)
+    private var updFile: java.io.File? = null
+
+    private fun updErr(e: Throwable): String = JSONObject()
+        .put("error", (e as? Updater.UpdError)?.code ?: "failed")
+        .put("detail", e.message ?: e.toString()).toString()
+
+    @JavascriptInterface
+    fun appVersion(): String {
+        val pi = Updater.installed(act)
+        return JSONObject().put("name", pi.versionName).put("code", pi.longVersionCode).put("debug", debuggable)
+            .put("updates", BuildConfig.SELF_UPDATE).toString()
+    }
+
+    /** Kontrola na GitHubu; api = jiný server jen v ladicím APK (test_android.py). */
+    @JavascriptInterface
+    fun updCheck(id: Int, allowBeta: Boolean, api: String) {
+        if (!BuildConfig.SELF_UPDATE) { resolve(id, "{\"error\":\"failed\",\"detail\":\"updates via store\"}"); return }
+        thread(name = "kreeket-upd-check") {
+            val res = try {
+                val custom = debuggable && api.isNotBlank()
+                Updater.check(act, allowBeta, if (custom) api else Updater.API, custom).toString()
+            } catch (e: Throwable) {
+                NativeLog.i("aktualizace: kontrola selhala: $e")
+                updErr(e)
+            }
+            resolve(id, res)
+        }
+    }
+
+    /** Stáhnout a ověřit; průběh přes window.__kreeketUpdProgress(staženo, celkem). */
+    @JavascriptInterface
+    fun updDownload(id: Int, infoJson: String) {
+        if (!BuildConfig.SELF_UPDATE) { resolve(id, "{\"error\":\"failed\",\"detail\":\"updates via store\"}"); return }
+        updCancel.set(false)
+        thread(name = "kreeket-upd-get") {
+            val res = try {
+                val info = JSONObject(infoJson)
+                // adresy ze serveru (check); mimo ladicí APK jen https z GitHubu
+                if (!debuggable && !info.optString("apk").startsWith("https://github.com/")) throw Updater.UpdError("bad_archive", "url")
+                updFile = Updater.download(act, info, { got, total ->
+                    js("window.__kreeketUpdProgress && window.__kreeketUpdProgress($got, $total)")
+                }, updCancel)
+                NativeLog.i("aktualizace: ${info.optString("version")} (${info.optLong("code")}) stažena a ověřena")
+                "{\"ok\":true}"
+            } catch (e: Throwable) {
+                NativeLog.i("aktualizace: stažení selhalo: $e")
+                updErr(e)
+            }
+            resolve(id, res)
+        }
+    }
+
+    @JavascriptInterface
+    fun updAbort() = updCancel.set(true)
+
+    private var allowCont: (() -> Unit)? = null
+    private val allowLauncher = act.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        allowCont?.invoke(); allowCont = null
+    }
+
+    /** Instalace staženého APK; výsledek přes window.__kreeketUpdStatus({…}). */
+    @JavascriptInterface
+    fun updInstall(id: Int) = main.post {
+        if (!BuildConfig.SELF_UPDATE) { resolve(id, "{\"error\":\"failed\"}"); return@post }
+        val f = updFile
+        if (f == null || !f.exists()) { resolve(id, "{\"error\":\"failed\",\"detail\":\"no file\"}"); return@post }
+        val go = {
+            thread(name = "kreeket-upd-install") {
+                val res = try {
+                    Updater.install(act, f)
+                    "{\"ok\":true}"
+                } catch (e: Throwable) {
+                    NativeLog.i("aktualizace: instalace selhala: $e")
+                    updErr(e)
+                }
+                resolve(id, res)
+            }
+        }
+        if (Updater.canInstall(act)) go()
+        else {
+            // Android 8+: KREEKET musí mít povolené „Instalovat neznámé aplikace“
+            allowCont = { if (Updater.canInstall(act)) go() else resolve(id, "{\"error\":\"not_allowed\"}") }
+            runCatching {
+                allowLauncher.launch(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + act.packageName)))
+            }.onFailure { allowCont = null; resolve(id, "{\"error\":\"not_allowed\"}") }
+        }
+    }
+
+    private val updReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            val st = i.getIntExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, -999)
+            val msg = i.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""
+            NativeLog.i("aktualizace: stav instalace $st $msg")
+            val out = JSONObject().put("status", st)
+            when (st) {
+                android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                    @Suppress("DEPRECATION")
+                    val confirm = if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+                        else i.getParcelableExtra(Intent.EXTRA_INTENT)
+                    if (confirm != null) runCatching { act.startActivity(confirm) }
+                        .onFailure { out.put("error", "failed").put("detail", it.toString()) }
+                    out.put("stage", "confirm")
+                }
+                android.content.pm.PackageInstaller.STATUS_SUCCESS -> out.put("stage", "done")
+                android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED -> out.put("error", "cancelled")
+                else -> out.put("error", "install").put("detail", msg.ifBlank { "status $st" })
+            }
+            js("window.__kreeketUpdStatus && window.__kreeketUpdStatus(${JSONObject.quote(out.toString())})")
+        }
+    }
+
+    init {
+        ContextCompat.registerReceiver(act, updReceiver, IntentFilter(Updater.ACTION_STATUS), ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    fun shutdown() {
+        runCatching { act.unregisterReceiver(updReceiver) }
+        BleSession.dropAll()
+    }
 
     companion object { const val TAG = "Kreeket" }
 }

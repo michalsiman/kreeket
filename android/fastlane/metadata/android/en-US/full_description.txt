@@ -1,0 +1,18 @@
+KREEKET programs handheld radios – the same core as the popular CHIRP, with a modern interface made for your phone.
+
+• 580+ radios – every model CHIRP supports (Baofeng, Quansheng, Retevis, TYT, Yaesu, Icom, Kenwood, Alinco and more).
+• USB cable through an OTG adapter – the usual programming-cable chips (CH340, CP210x, FTDI, PL2303) work without drivers.
+• Bluetooth LE – Quansheng UV-K10 Pro and Baofeng UV-5R Mini without a cable.
+• Edit memories right in the table: multi-select, move, insert, delete, enter the TX frequency directly.
+• Radio settings and per-channel extra options for each model.
+• Community channel blocks: PMR446, CB, amateur simplex, marine VHF, shared channels, repeaters – pick and insert.
+• A scratch list to combine channels from several blocks and files.
+• .img and .csv files compatible with CHIRP and the KREEKET desktop app.
+• 18 languages, light, dark and colour themes.
+
+No ads, no accounts, no tracking – your data stays on your phone.
+
+KREEKET is free software (GNU GPL v3), source code: https://github.com/michalsiman/kreeket
+It is an independent project based on CHIRP (chirpmyradio.com) and is not affiliated with the CHIRP authors or any radio manufacturer.
+
+Note: writing to a radio overwrites its contents – keep a backup. Only transmit on frequencies you are licensed for.

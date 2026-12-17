@@ -170,6 +170,8 @@ class BleLink extends SerialLink {
     this.tx = p.tx;
     // jako desktop: „Write Command“ (bez odpovědi), když ho charakteristika umí
     this.noResp = !!p.rx.properties.writeWithoutResponse;
+    // Nordic UART (např. Open-UV5R-Mini): MTU 23 → zápisy po 20 B, dlouhý zápis rádio neumí
+    this.nus = p.service === BLE_NUS;
     this.resetInput();
     this.tx.addEventListener("characteristicvaluechanged", this._onNotify);
     await this.tx.startNotifications();
@@ -178,7 +180,7 @@ class BleLink extends SerialLink {
 
   async write(data) {
     if (!this.opened) throw new Error("BLE closed");
-    const size = 244;                    // celý rámec najednou (jako desktop)
+    const size = this.nus ? 20 : 244;    // jinak celý rámec najednou (jako desktop)
     for (let i = 0; i < data.length; i += size) {
       const part = data.slice(i, i + size);
       if (this.noResp) await this.rx.writeValueWithoutResponse(part);

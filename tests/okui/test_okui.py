@@ -1149,3 +1149,55 @@ def test_ble_pairs_prefer_dual_characteristic():
     assert pairs[0] == (u("ffe1"), u("ffe1"), u("ffe0"))
     assert pairs[1] == (u("ff31"), u("ffe1"), u("ffe0"))
     assert ble._pairs_from_services([ff12]) == [(u("fff2"), u("fff3"), u("ff12"))]
+
+
+def test_ble_nus_pairing_and_small_writes():
+    """Nordic UART (firmware Open-UV5R-Mini): MTU 23 → zápisy po 20 B;
+    odmítnuté notifikace (nespárováno) → spárovat a zkusit znovu, jinak
+    srozumitelná chyba o párování."""
+    import asyncio
+    import threading
+    from types import SimpleNamespace as NS
+    from chirp.okui import ble, i18n
+    i18n._current["lang"] = "cs"
+    rx = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
+    tx = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+
+    class Client:
+        mtu_size = 23
+
+        def __init__(self, pair_ok):
+            self.pair_ok, self.paired, self.writes = pair_ok, False, []
+            ch = NS(uuid=rx, properties=["write", "write-without-response"],
+                    service_uuid=ble.NUS_SERVICE)
+            self.services = NS(get_characteristic=lambda u: ch)
+
+        async def start_notify(self, uuid, cb):
+            if not self.paired:
+                raise RuntimeError("Insufficient Authentication")
+
+        async def pair(self):
+            if not self.pair_ok:
+                raise RuntimeError("pairing not supported")
+            self.paired = True
+
+        async def write_gatt_char(self, uuid, data, response):
+            self.writes.append((len(data), response))
+
+    def pipe(client):
+        p = object.__new__(ble.BlePipe)
+        p._client, p._lock, p._buf, p._force_no_resp = client, threading.Lock(), bytearray(), False
+        p._address = "AA:BB"
+        return p
+
+    c = Client(pair_ok=True)
+    p = pipe(c)
+    asyncio.run(p._astart(rx, tx))
+    assert c.paired and p._nus and p._write_no_resp
+    asyncio.run(p._awrite(b"W" + bytes(0x83)))          # rámec zápisu 0x80 B
+    assert [n for n, _ in c.writes] == [20] * 6 + [12]
+    assert not any(r for _, r in c.writes)
+
+    p = pipe(Client(pair_ok=False))
+    with pytest.raises(ble.BlePairingError, match="spárování"):
+        asyncio.run(p._astart(rx, tx))

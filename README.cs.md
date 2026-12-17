@@ -14,7 +14,7 @@ bloky kanálů z GitHubu a rozhraní v **18 jazycích**.
 [English](README.md) · **Čeština**
 
 <p>
-<a href="https://github.com/michalsiman/kreeket/releases"><img alt="Release" src="https://img.shields.io/github/v/release/michalsiman/kreeket?include_prereleases&label=vyd%C3%A1n%C3%AD&color=2ea44f"></a>
+<a href="https://github.com/michalsiman/kreeket/releases"><img alt="Release" src="https://img.shields.io/github/v/release/michalsiman/kreeket?include_prereleases&filter=v*&label=vyd%C3%A1n%C3%AD&color=2ea44f"></a>
 <a href="https://github.com/michalsiman/kreeket/actions/workflows/build.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/michalsiman/kreeket/build.yml?branch=main&label=sestaven%C3%AD"></a>
 <a href="COPYING"><img alt="License GPLv3" src="https://img.shields.io/badge/licence-GPLv3-blue"></a>
 <a href="SECURITY.md"><img alt="Signed updates" src="https://img.shields.io/badge/aktualizace-podepsan%C3%A9%20Ed25519-6E40C9?logo=letsencrypt&logoColor=white"></a>

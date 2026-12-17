@@ -99,6 +99,7 @@ STRINGS = {
     "edit.txfreq": "TX-frekvens [MHz]",
     "dup.hint_tx": "TX = {f} MHz",
     "dup.hint_off": "offset {o} MHz",
+    "ble.pair_needed": "Radioen krever Bluetooth-sammenkobling. Slå på sammenkoblingsmodus på radioen (Open-UV5R-Mini: trykk 5 i appen BT CPS), start overføringen på nytt og skriv inn koden radioen viser (KEY …) i systemdialogen.",
     "dup.none": "Simpleks (ingen offset)",
     "dup.plus": "+ positiv offset",
     "dup.minus": "− negativ offset",

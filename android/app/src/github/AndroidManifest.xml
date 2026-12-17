@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- jen varianta github: aktualizace aplikace z GitHub Releases (Nastavení → Aktualizace).
+     Varianta play je nemá – Google Play nedovoluje aplikaci aktualizovat se jinak než přes Play. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+</manifest>

@@ -205,6 +205,16 @@ def test_check_picks_newest_signed(keys, server):
     assert r.info is None                    # nic novějšího podepsaného
 
 
+def test_check_ignores_android_releases(keys, server):
+    # vydání aplikace pro Android (android-v…) desktop vůbec nebere v úvahu
+    good = keys[0]
+    server.signed_release(good, "v0.3.0", b"desktop")
+    server.add_release("android-v0.9.0.7000",
+                       {"KREEKET-0.9.0-android.apk": b"apk"}, prerelease=True)
+    r = updater.check("0.2.0", allow_beta=True, api=server.url)
+    assert r.info.version == "0.3.0" and r.rejected == []
+
+
 def test_check_other_platform_skipped(keys, server):
     good = keys[0]
     man = _manifest("0.3.0", {"plan9-mips": {"name": "x.zip", "size": 1,

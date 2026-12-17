@@ -99,6 +99,7 @@ STRINGS = {
     "edit.txfreq": "Frecuencia TX [MHz]",
     "dup.hint_tx": "TX = {f} MHz",
     "dup.hint_off": "desplazamiento {o} MHz",
+    "ble.pair_needed": "La radio requiere emparejamiento Bluetooth. Activa el modo de emparejamiento en la radio (Open-UV5R-Mini: pulsa 5 en la aplicación BT CPS), inicia de nuevo la transferencia e introduce el código que muestra la radio (KEY …) en el diálogo del sistema.",
     "dup.none": "Símplex (sin desplazamiento)",
     "dup.plus": "+ desplazamiento positivo",
     "dup.minus": "− desplazamiento negativo",

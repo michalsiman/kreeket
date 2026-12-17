@@ -576,7 +576,7 @@ try:
     # Nastavení (jako desktop)
     ev("showPage('settings')")
     time.sleep(0.3)
-    heads = ev("$$('#page-settings h3').map(h=>h.textContent)")
+    heads = ev("$$('#page-settings h3').filter(h=>h.offsetParent!==null).map(h=>h.textContent)")  # aktualizace jen v Androidu
     check(len(heads) == 5 and ev("document.querySelector('#lang').options[0].value") == "auto"
           and ev("!!document.querySelector('#page-settings #theme-sel')"), f"Nastavení: {heads}")
     shot("13-settings.png")

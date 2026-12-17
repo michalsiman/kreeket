@@ -193,10 +193,151 @@ def main() -> None:
         catch(e){return e.message;}})()""")
     check("port" in err.lower() or "nenalezen" in err.lower(), f"bez kabelu: {err}")
 
-    errs = [x for x in logs if x.startswith(("[error]", "[exception]"))]
+    test_updates(ev, check, shot)
+
+    errs = [x for x in logs if x.startswith(("[error]", "[exception]")) and "kontrola aktualizací" not in x]
     check(not errs, "žádné chyby v konzoli" + ("" if not errs else ": " + " | ".join(errs[:3])))
     print("VÝSLEDEK:", "OK" if not fails else f"{len(fails)} CHYB")
     raise SystemExit(1 if fails else 0)
+
+
+def _fake_github(files, releases):
+    """Lokální „GitHub“: /releases + soubory; telefon ho vidí přes adb reverse."""
+    import http.server
+    import threading
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_GET(self):
+            path = self.path.split("?")[0]
+            body = json.dumps(releases).encode() if path.endswith("/releases") else files.get(path)
+            if body is None:
+                self.send_response(404)
+                self.end_headers()
+                return
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+def test_updates(ev, check, shot):
+    """Aktualizace aplikace: Nastavení, kontrola, beta, chyby; s UPD_APK i instalace."""
+    import hashlib
+    ver = ev("JSON.parse(KreeketNative.appVersion())")
+    if not ver.get("updates"):
+        # varianta play: aktualizuje Google Play – sekce skrytá, žádná kontrola
+        ev("showPage('settings')")
+        time.sleep(0.3)
+        check(ev("document.querySelector('#set-upd').hidden"), "varianta play: bez vlastních aktualizací")
+        return
+    ev("localStorage.removeItem('kreeket.upd_beta'); localStorage.removeItem('kreeket.upd_auto'); showPage('settings')")
+    time.sleep(0.3)
+    st = ev("""[!document.querySelector('#set-upd').hidden, document.querySelector('#set-upd-ver').textContent,
+        document.querySelector('#set-upd-auto').checked, document.querySelector('#set-upd-beta').checked]""")
+    check(st[0] and str(ver["code"]) in st[1] and st[2] and st[3] == ("-" in ver["name"]),
+          f"Nastavení → Aktualizace aplikace: verze, auto zapnuto, beta podle verze {st}")
+    shot("a07-upd-settings.png")
+
+    new_apk = os.environ.get("UPD_APK")
+    new_code = int(os.environ.get("UPD_CODE", "999999"))
+    apk = open(new_apk, "rb").read() if new_apk else b"not an apk"
+    files = {"/dl/new.apk": apk, "/dl/new.apk.sha256": (hashlib.sha256(apk).hexdigest() + "  new.apk\n").encode()}
+    releases = [
+        {"tag_name": "v9.9.9", "prerelease": False, "draft": False, "assets": []},   # desktop – přeskočit
+        {"tag_name": f"android-v0.2.0-beta.1.{new_code}", "prerelease": True, "draft": False,
+         "body": "**Test** aktualizace", "html_url": "https://example.invalid/r",
+         "published_at": "2026-12-17T08:00:00Z", "assets": []},
+    ]
+    srv = _fake_github(files, releases)
+    port = srv.server_port
+    adb("reverse", f"tcp:{port}", f"tcp:{port}")
+    base = f"http://127.0.0.1:{port}"
+    releases[1]["assets"] = [
+        {"name": "KREEKET-0.2.0-beta.1-android.apk", "size": len(apk), "browser_download_url": base + "/dl/new.apk"},
+        {"name": "KREEKET-0.2.0-beta.1-android.apk.sha256", "size": 80, "browser_download_url": base + "/dl/new.apk.sha256"},
+    ]
+    try:
+        ev(f"localStorage.setItem('kreeket.updapi', '{base}/repos/x/releases')")
+        # beta vypnuto → beta vydání se nenabídne
+        ev("(()=>{const c=document.querySelector('#set-upd-beta'); c.checked=false; c.dispatchEvent(new Event('change'));})()")
+        time.sleep(2)
+        no = ev("[document.querySelector('#upd-dlg').open, document.querySelector('#toast').textContent]")
+        check(not no[0], f"bez beta verzí se beta vydání nenabízí {no}")
+        # beta zapnuto → dialog s novou verzí
+        ev("(()=>{const c=document.querySelector('#set-upd-beta'); c.checked=true; c.dispatchEvent(new Event('change'));})()")
+        for _ in range(40):
+            if ev("document.querySelector('#upd-dlg').open", False):
+                break
+            time.sleep(0.1)
+        d = ev("[document.querySelector('#upd-dlg').open, document.querySelector('#upd-versions').textContent, document.querySelector('#upd-notes').textContent]")
+        check(d[0] and str(new_code) in d[1] and d[2] == "Test aktualizace", f"nalezena nová verze, dialog {d[1]!r}")
+        shot("a08-upd-dlg.png")
+
+        def run_install(wait=60):
+            ev("state.dirty=false; document.querySelector('#upd-err').textContent=''; document.querySelector('#upd-go').click()")
+            for _ in range(wait * 10):
+                e = ev("document.querySelector('#upd-err').textContent", False)
+                s = ev("document.querySelector('#upd-status').textContent", False)
+                if e or "Android" in s:
+                    return e, s
+                time.sleep(0.1)
+            return "", ev("document.querySelector('#upd-status').textContent", False)
+
+        # podvržený otisk → zrušeno
+        good_sha = files["/dl/new.apk.sha256"]
+        files["/dl/new.apk.sha256"] = b"0" * 64 + b"\n"
+        e, _ = run_install()
+        check("nesouhlasí" in e, f"špatný SHA-256: {e!r}")
+        files["/dl/new.apk.sha256"] = good_sha
+        if not new_apk:
+            e, _ = run_install()
+            check("poškozený" in e or "podezřelý" in e, f"neplatný balíček: {e!r}")
+            return
+        # balíček podepsaný jiným klíčem (např. vydání z GitHubu proti ladicímu APK)
+        foreign = os.environ.get("FOREIGN_APK")
+        if foreign:
+            fa = open(foreign, "rb").read()
+            files["/dl/new.apk"], files["/dl/new.apk.sha256"] = fa, (hashlib.sha256(fa).hexdigest() + "\n").encode()
+            e, _ = run_install()
+            check("jiným klíčem" in e, f"cizí podpis: {e!r}")
+            files["/dl/new.apk"], files["/dl/new.apk.sha256"] = apk, good_sha
+        # skutečná instalace (KREEKET musí smět instalovat aplikace)
+        adb("shell", "appops", "set", PKG, "REQUEST_INSTALL_PACKAGES", "allow")
+        e, s = run_install(120)
+        check(not e, f"stažení a ověření bez chyby, stav {s!r} {e!r}")
+        shot("a09-upd-install.png")
+        # systémové potvrzení instalace (pokud ho Android chce) – tlačítko Aktualizovat/Update
+        import re
+        for _ in range(60):
+            out = adb("shell", f"dumpsys package {PKG} | grep versionCode", check=False)
+            if f"versionCode={new_code}" in out:
+                break
+            adb("shell", "uiautomator", "dump", "/sdcard/kreeket-ui.xml", check=False)
+            dump = adb("shell", "cat", "/sdcard/kreeket-ui.xml", check=False)
+            # Play Protect (neznámá aplikace): Více podrobností → Instalovat bez kontroly
+            m = re.search(r'text="[^"]*Install without scanning"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', dump)
+            if m:
+                adb("shell", "input", "tap", str((int(m.group(1)) + int(m.group(3))) // 2), str(int(m.group(4)) - 25), check=False)
+                time.sleep(1)
+                continue
+            m = re.search(r'text="(More details|Update|Aktualizovat|Install|Instalovat)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', dump)
+            if m:
+                x = (int(m.group(2)) + int(m.group(4))) // 2
+                y = (int(m.group(3)) + int(m.group(5))) // 2
+                adb("shell", "input", "tap", str(x), str(y), check=False)
+            time.sleep(1)
+        out = adb("shell", f"dumpsys package {PKG} | grep versionCode", check=False)
+        check(f"versionCode={new_code}" in out, f"nová verze nainstalována: {out.strip()}")
+    finally:
+        adb("reverse", "--remove", f"tcp:{port}", check=False)
+        srv.shutdown()
 
 
 if __name__ == "__main__":

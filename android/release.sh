@@ -4,10 +4,10 @@
 set -e
 cd "$(dirname "$0")"
 [ -f ~/.config/kreeket-release/android-signing.properties ] || { echo "chybí podpisový klíč"; exit 1; }
-BLOCKS="${BLOCKS:-$HOME/src/kreeket-blocks}" ./dev.sh assembleRelease -Pabis=arm64-v8a
+BLOCKS="${BLOCKS:-$HOME/src/kreeket-blocks}" ./dev.sh assembleGithubRelease -Pabis=arm64-v8a
 export JAVA_HOME="${JAVA_HOME:-$(ls -d ~/.local/share/kreeket-android/jdk-17* | head -1)}"
 export PATH="$JAVA_HOME/bin:$PATH"
-APK=app/build/outputs/apk/release/app-release.apk
+APK=app/build/outputs/apk/github/release/app-github-release.apk
 BT=$(ls -d "${ANDROID_HOME:-$HOME/Android/Sdk}"/build-tools/* | sort -V | tail -1)
 "$BT/apksigner" verify --print-certs "$APK" | head -2
 VER=$(sed -n 's/^APP_VERSION = "\(.*\)"/\1/p' ../chirp/okui/__init__.py)

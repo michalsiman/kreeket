@@ -204,6 +204,16 @@
         <label class="chk"><input id="set-warn-del" type="checkbox"> <span data-t="web.set_warn_delshift"></span></label>
         <h3 data-t="settings.repeaters"></h3>
         <p class="faint" data-t="web.repeaters_desktop"></p>
+        <div id="set-upd" hidden>
+          <h3 data-t="web.upd_section"></h3>
+          <div class="set-row"><span data-t="web.upd_installed"></span> <b id="set-upd-ver"></b>
+            <button id="set-upd-check" data-t="about.check_update"></button></div>
+          <div class="set-row" id="set-upd-new" hidden><b id="set-upd-new-txt" class="accent"></b>
+            <button id="set-upd-open" class="primary" data-t="upd.open"></button></div>
+          <label class="chk"><input id="set-upd-auto" type="checkbox"> <span data-t="web.upd_auto"></span></label>
+          <label class="chk"><input id="set-upd-beta" type="checkbox"> <span data-t="about.beta_opt"></span></label>
+          <p class="faint" id="set-upd-last"></p>
+        </div>
       </div>
     </section>
 
@@ -304,6 +314,25 @@
     <div class="grow"></div>
     <button type="button" id="rw-cancel" data-t="edit.cancel"></button>
     <button type="button" id="rw-go" class="primary"></button>
+  </div>
+</dialog>
+
+<dialog id="upd-dlg">
+  <h3 data-t="upd.title"></h3>
+  <p id="upd-versions"></p>
+  <p id="upd-beta" class="faint" data-t="upd.is_beta" hidden></p>
+  <h4 data-t="upd.notes"></h4>
+  <div id="upd-notes" class="upd-notes"></div>
+  <p class="faint">🔒 <span data-t="web.upd_secure"></span></p>
+  <p class="faint" data-t="web.upd_close_note"></p>
+  <div class="bar wide" hidden id="upd-bar-box"><div id="upd-bar"></div></div>
+  <div id="upd-status" class="faint"></div>
+  <div id="upd-err" class="err"></div>
+  <div class="dlg-btns">
+    <button type="button" id="upd-page" class="small" data-t="upd.page"></button>
+    <div class="grow"></div>
+    <button type="button" id="upd-later" data-t="upd.later"></button>
+    <button type="button" id="upd-go" class="primary" data-t="web.upd_install"></button>
   </div>
 </dialog>
 

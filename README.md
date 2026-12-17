@@ -14,7 +14,7 @@ blocks from GitHub and an interface in **18 languages**.
 **English** · [Čeština](README.cs.md)
 
 <p>
-<a href="https://github.com/michalsiman/kreeket/releases"><img alt="Release" src="https://img.shields.io/github/v/release/michalsiman/kreeket?include_prereleases&label=release&color=2ea44f"></a>
+<a href="https://github.com/michalsiman/kreeket/releases"><img alt="Release" src="https://img.shields.io/github/v/release/michalsiman/kreeket?include_prereleases&filter=v*&label=release&color=2ea44f"></a>
 <a href="https://github.com/michalsiman/kreeket/actions/workflows/build.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/michalsiman/kreeket/build.yml?branch=main&label=build"></a>
 <a href="COPYING"><img alt="License GPLv3" src="https://img.shields.io/badge/license-GPLv3-blue"></a>
 <a href="SECURITY.md"><img alt="Signed updates" src="https://img.shields.io/badge/updates-signed%20Ed25519-6E40C9?logo=letsencrypt&logoColor=white"></a>

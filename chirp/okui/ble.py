@@ -237,6 +237,10 @@ def serial_pairs(address: str):
     return pairs
 
 
+class BlePairingError(RuntimeError):
+    """Rádio vyžaduje spárování (šifrované spojení) a to se nepodařilo."""
+
+
 class BlePipe:
     """Synchronní „roura" nad BLE Nordic UART, s rozhraním jako serial.Serial.
 
@@ -260,6 +264,7 @@ class BlePipe:
         # která ho v properties nehlásí – experiment pro rychlejší čtení; ovladač
         # si ho zapíná/vypíná sám a při neúspěchu vrací zpět
         self._force_no_resp = False
+        self._nus = False
         self._pairs = []
         self.timeout = 0.2
         self.write_timeout = 5.0
@@ -318,15 +323,32 @@ class BlePipe:
         """Aktivuje danou linku: režim zápisu + notifikace z TX."""
         self._rx_uuid, self._tx_uuid = rx, tx
         self._write_no_resp = True
+        self._nus = False
         try:
             ch = self._client.services.get_characteristic(rx)
             if ch is not None:
                 self._write_no_resp = "write-without-response" in ch.properties
+                self._nus = str(getattr(ch, "service_uuid", "")).lower() == NUS_SERVICE
         except Exception:
             pass
         with self._lock:
             self._buf.clear()
-        await self._client.start_notify(tx, self._on_notify)
+        try:
+            await self._client.start_notify(tx, self._on_notify)
+        except Exception as exc:
+            if not self._nus:
+                raise
+            # Nordic UART jen po spárování (např. firmware Open-UV5R-Mini):
+            # nešifrované spojení rádio odmítne (Insufficient Authentication)
+            # a zápisy bez odpovědi tiše zahodí → spárovat (kód z displeje
+            # rádia zadá uživatel v dialogu systému) a zkusit znovu
+            LOG.info("BLE: notifikace odmítnuty (%s) – zkouším spárovat", exc)
+            try:
+                await self._client.pair()
+                await self._client.start_notify(tx, self._on_notify)
+            except Exception as pexc:
+                from chirp.okui.i18n import t
+                raise BlePairingError("%s (%s)" % (t("ble.pair_needed"), pexc)) from pexc
         LOG.info("BLE linka na %s: RX=%s TX=%s, MTU=%s, zápis bez odpovědi=%s",
                  self._address, rx, tx,
                  getattr(self._client, "mtu_size", "?"), self._write_no_resp)
@@ -402,9 +424,15 @@ class BlePipe:
         # vyjednal MTU 247 (i když bleak hlásí 23) a dlouhý zápis zvládne
         # sám; dělení na 20 B by rádio rozhodilo (CONN by nedostalo celý).
         try:
-            size = max(int(getattr(self._client, "mtu_size", 0)) - 3, 244)
+            mtu = int(getattr(self._client, "mtu_size", 0))
         except Exception:
-            size = 244
+            mtu = 0
+        if self._nus:
+            # Nordic UART: skutečné MTU (Open-UV5R-Mini drží 23 → 20 B na
+            # zápis a dlouhý zápis neumí); firmware si rámce skládá sám
+            size = max(mtu - 3, 20)
+        else:
+            size = max(mtu - 3, 244)
         resp = not self._write_no_resp
         if self._force_no_resp:          # experiment: vynuť Write Command
             resp = False

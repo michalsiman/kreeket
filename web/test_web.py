@@ -140,7 +140,7 @@ try:
     # uložit a znovu otevřít
     ln = ev("""(()=>{const p=state.kw.save_image(); const b=p.toJs(); p.destroy();
              window.__saved=b; return b.length;})()""")
-    check(ln == 6657, f"uloženo {ln} B")
+    check(ln == 6661, f"uloženo {ln} B")
     ev("""(async()=>{state.dirty=false; await openFile(new File([window.__saved],'re.img'));})()""")
     c0 = ev("state.info.channels[0]")
     check(c0["name"] == "WEBTEST" and c0["freq"] == 145600000, "uložený obraz po znovuotevření sedí")

@@ -53,8 +53,12 @@ ENTRIES: list[tuple[str, list[str]]] = [
         "roluje dál.",
         "Dialogy mají stejnou horní lištu jako hlavní okno; opraveny "
         "vodorovné posuvníky a šířka levého menu.",
-        "Jádro CHIRP sloučeno s upstreamem (15. 12. 2026) – obrazy .img "
-        "zůstávají plně kompatibilní v obou směrech.",
+        "Jádro CHIRP sloučeno s upstreamem (19. 12. 2026) – obrazy .img "
+        "zůstávají plně kompatibilní v obou směrech. Nové ovladače Rocky "
+        "Talkie RT5WV1, Retevis RB48 Plus, Retevis RT24 V2 a Wouxun "
+        "KG-989G; 38 dalších názvů rádií (dříve jen aliasy, např. klony "
+        "UV-5R, BTECH, H-777) je teď samostatně v seznamu modelů; popisy "
+        "nastavení UV-K5 a opravy VX-6 a CTCSS u Kenwoodu.",
         "Překlady do 18 jazyků: k češtině, slovenštině, angličtině, "
         "němčině, polštině, francouzštině, chorvatštině, srbštině, "
         "černohorštině a ukrajinštině přibyla italština, španělština, "

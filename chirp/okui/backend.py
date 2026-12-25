@@ -282,6 +282,90 @@ def blankable_idents() -> tuple[str, list[str]]:
     return sig, out
 
 
+def setting_heading(rs) -> Optional[str]:
+    """Některé ovladače (F4HWN) dělají nadpisy a oddělovače nastavení jako
+    neměnné textové položky z řady „=====“ („====== Radio state ====…“).
+    Pro takovou položku vrátí text nadpisu („Radio state“), pro čistý
+    oddělovač nebo prázdnou mezeru prázdný řetězec; pro běžnou položku None."""
+    from chirp.settings import RadioSetting, RadioSettingValueString
+    if not isinstance(rs, RadioSetting):
+        return None
+    vals = rs.value if isinstance(rs.value, list) else [rs.value]
+    if len(vals) != 1 or not isinstance(vals[0], RadioSettingValueString):
+        return None
+    v = vals[0]
+    try:
+        if v.get_mutable():
+            return None
+        value = str(v.get_value())
+    except Exception:
+        return None
+    label = str(rs.get_shortname() or "")
+    if "===" not in label and "===" not in value and (label.strip()
+                                                     or value.strip()):
+        return None
+    head = label.strip("= \t")
+    sub = value.strip("= \t")
+    if sub and sub != head:
+        return f"{head} – {sub}" if head else sub
+    return head
+
+
+def blankable_scan_to_file(path: str) -> int:
+    """Obsluha ``kreeket --blankable-scan=PATH``: projde ovladače v tomto
+    (samostatném) procesu s nízkou prioritou a výsledek zapíše jako JSON
+    ``{"sig": ..., "idents": [...]}``. Okno KREEKETu tak během dlouhého
+    průchodu (desítky sekund) nesoupeří o GIL a nesekne se."""
+    import json
+    try:
+        sig, idents = blankable_idents()
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"sig": sig, "idents": idents}, f)
+        os.replace(tmp, path)
+        return 0
+    except Exception:
+        return 1
+
+
+def blankable_idents_subprocess(timeout: float = 900.0
+                                ) -> Optional[tuple[str, list[str]]]:
+    """Totéž co :func:`blankable_idents`, ale v samostatném procesu (viz
+    :func:`blankable_scan_to_file`). Vrátí None, když se proces nepodaří
+    spustit nebo nedoběhne – volající pak může počítat sám."""
+    import json
+    import subprocess
+    import sys
+    import tempfile
+    fd, out = tempfile.mkstemp(prefix="kreeket-blank-", suffix=".json")
+    os.close(fd)
+    arg = "--blankable-scan=" + out
+    if getattr(sys, "frozen", False):
+        cmd = [sys.executable, arg]
+    else:
+        cmd = [sys.executable, "-c",
+               "from chirp.okui import run; run()", arg]
+    kw = {}
+    if os.name == "nt":
+        kw["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    try:
+        res = subprocess.run(cmd, stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, timeout=timeout, **kw)
+        if res.returncode != 0:
+            return None
+        with open(out, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return str(data["sig"]), [str(x) for x in data["idents"]]
+    except Exception:
+        return None
+    finally:
+        try:
+            os.unlink(out)
+        except OSError:
+            pass
+
+
 def _tmode_to_str(mem: chirp_common.Memory) -> str:
     return mem.tmode or ""
 

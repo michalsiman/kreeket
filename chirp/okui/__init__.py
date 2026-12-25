@@ -99,6 +99,20 @@ def run():
             if a.startswith("--selftest="):
                 out = a.split("=", 1)[1]
         sys.exit(selftest(out))
+    scan = [a for a in argv if a.startswith("--blankable-scan=")]
+    if scan:      # pomocný proces okna (viz backend.blankable_idents_subprocess)
+        import logging
+        import os
+        import warnings
+        try:
+            os.nice(10)                    # ať má okno přednost
+        except (AttributeError, OSError):
+            pass
+        logging.disable(logging.CRITICAL)  # tisíce řádků ladění z ovladačů
+        warnings.simplefilter("ignore")
+        from chirp.okui import compat, backend
+        compat.ensure()
+        sys.exit(backend.blankable_scan_to_file(scan[0].split("=", 1)[1]))
     # po aktualizaci: počkej, až stará verze skončí (uvolní zámek i soubory)
     wait_pid = _pop_arg(argv, "--wait-for-pid", has_value=True)
     if wait_pid and wait_pid.isdigit():

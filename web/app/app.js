@@ -260,6 +260,12 @@ function renderTitle() {
 // ---------- nastavení rádia ----------
 function settingInput(v) {
   let el;
+  if (v.kind === "str" && !v.mutable) {     // informace ovladače: jen text
+    el = document.createElement("span");
+    el.className = "rcfg-ro";
+    el.textContent = v.value;
+    return el;
+  }
   if (v.kind === "bool") {
     el = document.createElement("input");
     el.type = "checkbox";
@@ -364,6 +370,13 @@ function settingsGroup(g, sub) {
     grid.className = "rcfg-grid";
     for (const it of g.items) {
       if (it.kind === "rgb") { grid.appendChild(rgbItem(it)); continue; }
+      if (it.kind === "heading") {
+        const hd = document.createElement("h5");
+        hd.className = "rcfg-head";
+        hd.textContent = it.label;
+        grid.appendChild(hd);
+        continue;
+      }
       const row = document.createElement("label");
       row.className = "rcfg-item";
       const sp = document.createElement("span");

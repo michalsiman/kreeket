@@ -399,6 +399,11 @@ def _rs_group(group) -> dict:
             continue
         if id(el) in member:
             continue
+        head = backend.setting_heading(el)   # „===== Nadpis =====“ (F4HWN)
+        if head is not None:
+            if head:
+                out["items"].append({"kind": "heading", "label": head})
+            continue
         if isinstance(el, cs.RadioSetting):
             vals = el.value if isinstance(el.value, list) else [el.value]
             # jedno vadné pole (chyba v ovladači) nesmí shodit celou stránku

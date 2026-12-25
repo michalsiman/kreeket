@@ -67,6 +67,12 @@ ENTRIES: list[tuple[str, list[str]]] = [
         "a hindština. Program se spustí v jazyce systému.",
         "Dlouhé překlady nerozbijí lištu: pole filtru se přizpůsobí textu, "
         "nápověda se zkrátí „…“ (celá v bublině).",
+        "Nastavení rádia: oddělovače „===== … =====“ z ovladačů (F4HWN) "
+        "jsou přehledné nadpisy sekcí a informace ovladače (verze, nápověda) "
+        "obyčejný text místo šedých polí.",
+        "Okno se už nesekne po aktualizaci: seznam modelů, které jdou "
+        "otevřít bez rádia, se po změně ovladačů přepočítá v samostatném "
+        "procesu s nízkou prioritou.",
         "Nový model Quansheng UV-K10 Pro (F4HWN Fusion) pro rádia "
         "s firmwarem F4HWN 8.x – oficiální CHIRP ovladač autora firmwaru: "
         "kanály i nastavení (GPS, APRS, tlačítka, skenování), jen USB-C "

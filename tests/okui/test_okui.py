@@ -1301,3 +1301,95 @@ def test_uvk10pro_f4hwn_driver(monkeypatch):
     monkeypatch.setattr(uvk5, "_sayhello", lambda p: "k5_2.01.32")
     det = comm._probe_uvk5("/dev/null")
     assert det.ident == comm.UVK5_READ_IDENT and not called
+
+
+def test_blankable_scan_subprocess(monkeypatch, tmp_path):
+    """Seznam modelů s prázdným obrazem se počítá v samostatném procesu
+    (okno se nesekne); výsledek jde přes JSON, chyba procesu → None."""
+    import json
+    import subprocess
+    monkeypatch.setattr(backend, "blankable_idents",
+                        lambda: ("sig1", ["A_B", "C_D"]))
+    out = tmp_path / "scan.json"
+    assert backend.blankable_scan_to_file(str(out)) == 0
+    assert json.loads(out.read_text()) == {"sig": "sig1",
+                                           "idents": ["A_B", "C_D"]}
+
+    seen = {}
+
+    def fake_run(cmd, **kw):
+        seen["cmd"] = cmd
+        path = cmd[-1].split("=", 1)[1]
+        backend.blankable_scan_to_file(path)
+        return subprocess.CompletedProcess(cmd, 0)
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    assert backend.blankable_idents_subprocess() == ("sig1", ["A_B", "C_D"])
+    assert seen["cmd"][-1].startswith("--blankable-scan=")
+
+    monkeypatch.setattr(subprocess, "run",
+                        lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1))
+    assert backend.blankable_idents_subprocess() is None
+
+
+_K10_SETTINGS_SCRIPT = r'''
+import json, sys, tempfile, os
+sys.path.insert(0, "web/app")
+import kreeket_web as kw
+from chirp import directory, memmap
+from chirp.okui import comm
+ident = comm._load_model_driver("f4hwn_k10pro")
+cls = directory.get_radio(ident)
+mod = sys.modules[cls.__module__]
+r = cls(memmap.MemoryMapBytes(b"\xff" * mod.MEM_SIZE))
+fd, p = tempfile.mkstemp(suffix=".img"); os.close(fd)
+r.save_mmap(p)
+data = open(p, "rb").read(); os.unlink(p)
+print(json.dumps({"open": json.loads(kw.open_image("k10.img", data)).get("ok", True),
+                  "settings": json.loads(kw.settings("cs"))}))
+'''
+
+
+def test_settings_headings_f4hwn():
+    """Oddělovače „===== Nadpis ====“ z ovladače F4HWN jsou nadpisy (ne
+    textové pole s rovnítky) – na webu i v backendu."""
+    import json
+    import subprocess
+    import sys
+    from chirp.settings import (RadioSetting, RadioSettingValueString,
+                                RadioSettingValueBoolean)
+
+    def ro(label, descr):
+        v = RadioSettingValueString(len(descr), len(descr), descr)
+        v.set_mutable(False)
+        return RadioSetting("label0", label, v)
+    assert backend.setting_heading(
+        ro("=" * 6 + " Radio state " + "=" * 300, "=" * 300)) == "Radio state"
+    assert backend.setting_heading(ro("", "")) == ""
+    assert backend.setting_heading(ro("=" * 106, "=" * 106)) == ""
+    assert backend.setting_heading(
+        ro("====== Keys ===", "=== When pressing F ===")) == "Keys – When pressing F"
+    assert backend.setting_heading(ro("Firmware Version", "v8.0")) is None
+    assert backend.setting_heading(
+        RadioSetting("x", "=== X ===", RadioSettingValueBoolean(True))) is None
+
+    out = subprocess.run([sys.executable, "-c", _K10_SETTINGS_SCRIPT],
+                         capture_output=True, text=True, timeout=120,
+                         cwd=os.path.dirname(os.path.dirname(os.path.dirname(
+                             os.path.abspath(__file__)))))
+    assert out.returncode == 0, out.stderr[-2000:]
+    res = json.loads(out.stdout.strip().splitlines()[-1])
+    assert res["settings"]["ok"], res["settings"]
+
+    def items(g):
+        for it in g["items"]:
+            yield it
+        for sg in g["groups"]:
+            yield from items(sg)
+    all_items = [it for g in res["settings"]["groups"] for it in items(g)]
+    heads = [it["label"] for it in all_items if it.get("kind") == "heading"]
+    assert "Radio state" in heads and "Backlight settings" in heads
+    # žádná položka už nemá v popisku ani hodnotě řadu rovnítek
+    for it in all_items:
+        assert "===" not in it["label"], it["label"]
+        for v in it.get("values", []):
+            assert "===" not in str(v.get("value", "")), it

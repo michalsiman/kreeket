@@ -3752,7 +3752,13 @@ class KreeketWindow(QMainWindow):
                 raw = get_cfg(CFG_BLANK_IDENTS)
                 idents = {x for x in raw.split("\n") if x}
                 return idents
-            cur, lst = backend.blankable_idents()
+            # dlouhý průchod všemi ovladači ve vlastním procesu, aby se
+            # okno nesekalo; když to nejde, postaru v tomto vlákně
+            res = backend.blankable_idents_subprocess()
+            if res is not None and res[0] == cur:
+                cur, lst = res
+            else:
+                cur, lst = backend.blankable_idents()
             set_cfg(CFG_BLANK_SIG, cur)
             set_cfg(CFG_BLANK_IDENTS, "\n".join(lst))
             return set(lst)
@@ -4788,6 +4794,11 @@ class KreeketWindow(QMainWindow):
                 continue
             if id(el) in member:
                 continue
+            head = backend.setting_heading(el)   # „===== Nadpis ====“ (F4HWN)
+            if head is not None:
+                if head:
+                    pairs.append((None, head))
+                continue
             if isinstance(el, cs.RadioSetting):
                 # jedno vadné pole (chyba v ovladači) nesmí shodit celou
                 # obrazovku nastavení – takovou položku jen přeskočíme
@@ -4802,27 +4813,23 @@ class KreeketWindow(QMainWindow):
                     pairs.append((lbl, editor))
             elif isinstance(el, cs.RadioSettingGroup):
                 subgroups.append(el)
-        if pairs:
-            grid = QGridLayout()
-            grid.setContentsMargins(0, 0, 0, 0)
-            grid.setHorizontalSpacing(16)
-            grid.setVerticalSpacing(6)
-            grid.setColumnStretch(1, 1)
-            grid.setColumnStretch(3, 1)
-            grid.setColumnMinimumWidth(2, 12)   # mezera mezi sloupci
-            for i, (lbl, editor) in enumerate(pairs):
-                row, col = divmod(i, 2)
-                base = col * 2          # 0 nebo 2 (po vložené mezeře je editor na 1/3… ale mezera je sloupec 2)
-                # rozložení: [lbl0][ed0][mezera][lbl1][ed1] → sloupce 0,1,2,3,4
-                if col == 0:
-                    grid.addWidget(lbl, row, 0)
-                    grid.addWidget(editor, row, 1)
-                else:
-                    grid.addWidget(lbl, row, 3)
-                    grid.addWidget(editor, row, 4)
-            grid.setColumnStretch(1, 1)
-            grid.setColumnStretch(4, 1)
-            cl.addLayout(grid)
+        # úseky mřížky oddělené nadpisy ((None, text) v pairs)
+        segments: list = [[]]
+        for item in pairs:
+            if item[0] is None:
+                segments.append(item[1])
+                segments.append([])
+            else:
+                segments[-1].append(item)
+        for seg in segments:
+            if isinstance(seg, str):
+                hd = QLabel(seg)
+                hd.setObjectName("rcfgsub")
+                hd.setWordWrap(True)
+                cl.addWidget(hd)
+                continue
+            if seg:
+                self._settings_grid(cl, seg)
         for lbl, editor in wides:
             row = QHBoxLayout()
             row.setContentsMargins(0, 4, 0, 0)
@@ -4836,6 +4843,26 @@ class KreeketWindow(QMainWindow):
             sub_head.setObjectName("rcfgsub")
             cl.addWidget(sub_head)
             self._render_settings_items(cl, sub)
+
+    def _settings_grid(self, cl, pairs):
+        """Dvousloupcová mřížka popisek–editor:
+        [lbl0][ed0][mezera][lbl1][ed1] → sloupce 0,1,2,3,4."""
+        grid = QGridLayout()
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(16)
+        grid.setVerticalSpacing(6)
+        grid.setColumnMinimumWidth(2, 12)   # mezera mezi sloupci
+        for i, (lbl, editor) in enumerate(pairs):
+            row, col = divmod(i, 2)
+            if col == 0:
+                grid.addWidget(lbl, row, 0)
+                grid.addWidget(editor, row, 1)
+            else:
+                grid.addWidget(lbl, row, 3)
+                grid.addWidget(editor, row, 4)
+        grid.setColumnStretch(1, 1)
+        grid.setColumnStretch(4, 1)
+        cl.addLayout(grid)
 
     def _rgb_editor(self, trip):
         """Barva podsvícení: paleta vzorků + vlastní barva (QColorDialog)
@@ -4972,6 +4999,12 @@ class KreeketWindow(QMainWindow):
                 lambda val, vv=v: self._set_rs(vv, float(val)))
             ds.setEnabled(mutable)
             return ds
+        if isinstance(v, cs.RadioSettingValueString) and not mutable:
+            # informace ovladače (verze, nápověda) – jen text, ne šedé pole
+            lab = QLabel(str(v.get_value()).rstrip())
+            lab.setWordWrap(True)
+            lab.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            return lab
         if isinstance(v, cs.RadioSettingValueString):
             le = QLineEdit(str(v.get_value()).rstrip())
             try:

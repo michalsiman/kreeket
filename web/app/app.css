@@ -232,6 +232,9 @@ tbody tr.sel td.n { font-weight: 700; }
 .rcfg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 6px 24px; }
 .rcfg-item { display: grid; grid-template-columns: minmax(140px, 45%) 1fr; gap: 10px; align-items: center; }
 .rcfg-item > span { color: var(--dim); font-size: 13px; overflow-wrap: anywhere; }
+.rcfg-ro { font-size: 13px; overflow-wrap: anywhere; }
+.rcfg-head { grid-column: 1 / -1; margin: 10px 0 0; padding-bottom: 3px; font-size: 13px;
+  font-weight: 600; color: var(--accent, var(--dim)); border-bottom: 1px solid var(--line, rgba(127,127,127,.3)); }
 .rcfg-vals { display: flex; gap: 6px; flex-wrap: wrap; }
 .rcfg-vals select, .rcfg-vals input[type=text], .rcfg-vals input[type=number] { min-width: 0; width: 100%; max-width: 260px; }
 .rcfg-actions { margin-top: 14px; position: sticky; bottom: -14px; padding: 8px 0 14px; background: var(--bg); }

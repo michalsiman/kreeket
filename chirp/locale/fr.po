@@ -2945,7 +2945,7 @@ msgstr "Le mode %r n'est pas valide"
 #: ../chirp_common.py:1128
 #, python-format
 msgid "Mode %s not supported"
-msgstr ""
+msgstr "Mode %s non pris en charge"
 
 #: ../wxui/clone.py:433
 msgid "Model"
@@ -2999,7 +2999,7 @@ msgstr "Les déplacements sont désactivés lorsque la vue est triée"
 
 #: ../drivers/ft450d.py:1004
 msgid "Moves the part of the passband the contour filter acts on, from -2 at the low end through Center to +2 at the high end."
-msgstr ""
+msgstr "Déplace la partie de la bande passante sur laquelle agit le filtre de contour, de -2 en bas de la bande à +2 en haut, en passant par Center."
 
 #: ../wxui/memedit.py:1465
 msgid "Name"
@@ -3008,11 +3008,11 @@ msgstr "Nom"
 #: ../chirp_common.py:1237
 #, python-format
 msgid "Name character `%s' not supported"
-msgstr ""
+msgstr "Caractère « %s » non pris en charge dans le nom"
 
 #: ../sources/base.py:58
 msgid "Network source is immutable"
-msgstr ""
+msgstr "La source réseau n'est pas modifiable"
 
 #: ../wxui/main.py:803
 msgid "New Window"
@@ -3024,11 +3024,11 @@ msgstr "Nouvelle version disponible"
 
 #: ../wxui/memedit.py:2687
 msgid "No channels extracted from paste"
-msgstr ""
+msgstr "Aucun canal extrait du collage"
 
 #: ../drivers/generic_csv.py:264
 msgid "No channels found"
-msgstr ""
+msgstr "Aucun canal trouvé"
 
 #: ../wxui/memedit.py:2406
 msgid "No empty rows below!"
@@ -3064,19 +3064,19 @@ msgstr "Aucun résultat!"
 #: ../import_logic.py:46 ../import_logic.py:64
 #, python-format
 msgid "No room to add callsign %s"
-msgstr ""
+msgstr "Pas de place pour ajouter l'indicatif %s"
 
 #: ../wxui/main.py:2189
 msgid "No traces stored"
-msgstr ""
+msgstr "Aucune trace enregistrée"
 
 #: ../sources/amsats.py:277
 msgid "No valid SatNOGS frequencies found!"
-msgstr ""
+msgstr "Aucune fréquence SatNOGS valide trouvée !"
 
 #: ../sources/amsats.py:133
 msgid "No valid satellite frequencies found!"
-msgstr ""
+msgstr "Aucune fréquence de satellite valide trouvée !"
 
 #: ../wxui/query_sources.py:58 ../wxui/memedit.py:1423
 msgid "Number"
@@ -3084,15 +3084,15 @@ msgstr "Nombre"
 
 #: ../drivers/baofeng_uv17Pro.py:672
 msgid "Off is level 0."
-msgstr ""
+msgstr "Off correspond au niveau 0."
 
 #: ../drivers/baofeng_uv17Pro.py:867
 msgid "Off keeps the alarm silent on this radio's own speaker."
-msgstr ""
+msgstr "Off rend l'alarme muette sur le haut-parleur de cette radio."
 
 #: ../drivers/baofeng_uv17Pro.py:687
 msgid "Off places no limit on the length of a transmission."
-msgstr ""
+msgstr "Off ne limite pas la durée d'une émission."
 
 #: ../wxui/memedit.py:360
 msgid "Offset"
@@ -3100,7 +3100,7 @@ msgstr "Décalage"
 
 #: ../chirp_common.py:541
 msgid "Offset is not a valid number"
-msgstr ""
+msgstr "Le décalage n'est pas un nombre valide"
 
 #: ../wxui/memedit.py:358
 msgid ""
@@ -3170,7 +3170,7 @@ msgstr "Ouvrir dans une nouvelle fenêtre"
 
 #: ../wxui/main.py:1145
 msgid "Open last serial trace"
-msgstr ""
+msgstr "Ouvrir la dernière trace série"
 
 #: ../wxui/query_sources.py:428
 msgid "Open repeaters only"
@@ -3239,7 +3239,7 @@ msgstr "Analyse"
 
 #: ../sources/amsats.py:117
 msgid "Parsing data..."
-msgstr ""
+msgstr "Analyse des données..."
 
 #: ../wxui/bugreport.py:276 ../wxui/query_sources.py:1096
 msgid "Password"
@@ -3279,11 +3279,11 @@ msgstr "La mémoire collee va écraser la mémoire %s"
 
 #: ../drivers/baofeng_uv17Pro.py:697 ../drivers/uvk5.py:1895
 msgid "Periodically checks both the A and B displayed frequencies. When either receives a signal, the radio stays on it until that signal disappears."
-msgstr ""
+msgstr "Vérifie régulièrement les deux fréquences affichées A et B. Quand l'une reçoit un signal, la radio y reste jusqu'à ce que ce signal disparaisse."
 
 #: ../drivers/ft450d.py:1024
 msgid "Places the IF notch filter below the center of the passband, at the center or above it. The exact notch frequency is fine tuned on the radio with the DSP/SEL knob."
-msgstr ""
+msgstr "Place le filtre notch FI sous le centre de la bande passante, au centre ou au-dessus. La fréquence exacte du notch s'ajuste finement sur la radio avec le bouton DSP/SEL."
 
 #: ../drivers/uvk5.py:1427
 msgid "Plays the DTMF tones through the speaker while the radio sends them, so that you hear what is being sent."
@@ -3324,12 +3324,12 @@ msgstr "Puissance"
 #: ../chirp_common.py:1218
 #, python-format
 msgid "Power level %s is out of radio's range"
-msgstr ""
+msgstr "Le niveau de puissance %s est hors de la plage de la radio"
 
 #: ../chirp_common.py:1224
 #, python-format
 msgid "Power level %s not supported"
-msgstr ""
+msgstr "Niveau de puissance %s non pris en charge"
 
 #: ../wxui/query_sources.py:911
 msgid "Prefixes"
@@ -3341,11 +3341,11 @@ msgstr "Appuyez sur entrée pour inscrire ceci en mémoire"
 
 #: ../drivers/baofeng_uv17Pro.py:1568 ../drivers/uvk5.py:912
 msgid "Prevents transmitting on a channel that is already in use. Pressing PTT on a busy channel sounds an alert tone instead of keying the transmitter."
-msgstr ""
+msgstr "Empêche d'émettre sur un canal déjà occupé. Un appui sur PTT sur un canal occupé émet une tonalité d'alerte au lieu de déclencher l'émetteur."
 
 #: ../wxui/printing.py:65
 msgid "Print Columns"
-msgstr ""
+msgstr "Colonnes à imprimer"
 
 #: ../wxui/main.py:868 ../wxui/printing.py:245
 msgid "Print Preview"
@@ -3357,24 +3357,24 @@ msgstr "Impression"
 
 #: ../sources/amsats.py:247
 msgid "Processing data..."
-msgstr ""
+msgstr "Traitement des données..."
 
 #: ../drivers/baofeng_uv17Pro.py:572
 #, python-format
 msgid "Programs DTMF code %i. A channel or VFO can select this code as its PTT-ID and send it when PTT is pressed, released, or both."
-msgstr ""
+msgstr "Programme le code DTMF %i. Un canal ou un VFO peut choisir ce code comme PTT-ID et l'envoyer à l'appui sur PTT, au relâchement, ou les deux."
 
 #: ../drivers/baofeng_uv17Pro.py:2697
 msgid "Programs the DTMF code sent at the beginning of a transmission (BOT)."
-msgstr ""
+msgstr "Programme le code DTMF envoyé au début d'une émission (BOT)."
 
 #: ../drivers/baofeng_uv17Pro.py:2708
 msgid "Programs the DTMF code sent at the end of a transmission (EOT)."
-msgstr ""
+msgstr "Programme le code DTMF envoyé à la fin d'une émission (EOT)."
 
 #: ../drivers/baofeng_uv17Pro.py:602
 msgid "Programs the radio's numeric Automatic Number Identification code. ANI is a DTMF PTT-ID that can identify this radio to a dispatcher or other compatible equipment."
-msgstr ""
+msgstr "Programme le code numérique d'identification automatique (ANI) de la radio. L'ANI est un PTT-ID DTMF qui permet d'identifier cette radio auprès d'un dispatcheur ou d'un autre équipement compatible."
 
 #: ../wxui/clone.py:602
 msgid "Prolific USB device"
@@ -3394,7 +3394,7 @@ msgstr "Valeur du paramètre"
 
 #: ../wxui/query_sources.py:1127
 msgid "Province"
-msgstr ""
+msgstr "Province"
 
 #: ../wxui/query_sources.py:867
 msgid "QTH Locator"
@@ -3428,7 +3428,7 @@ msgstr "Interrogation"
 
 #: ../sources/radioreference.py:119
 msgid "Querying..."
-msgstr ""
+msgstr "Interrogation..."
 
 #: ../drivers/uvk5.py:2048
 msgid "ROGER sends a beep, MDC sends an MDC data burst, and Off sends nothing."
@@ -3444,23 +3444,23 @@ msgstr "Radio"
 
 #: ../wxui/radioinfo.py:83
 msgid "Radio Info: Driver"
-msgstr ""
+msgstr "Infos radio : pilote"
 
 #: ../wxui/radioinfo.py:64
 msgid "Radio Info: Features"
-msgstr ""
+msgstr "Infos radio : fonctionnalités"
 
 #: ../wxui/radioinfo.py:174
 msgid "Radio Info: Icom"
-msgstr ""
+msgstr "Infos radio : Icom"
 
 #: ../wxui/radioinfo.py:202
 msgid "Radio Info: Image Metadata"
-msgstr ""
+msgstr "Infos radio : métadonnées de l'image"
 
 #: ../wxui/radioinfo.py:110
 msgid "Radio Info: Memory Hashes"
-msgstr ""
+msgstr "Infos radio : empreintes des mémoires"
 
 #: ../drivers/ft60.py:89 ../drivers/ft60.py:91 ../drivers/ft450d.py:582
 #: ../drivers/ft817.py:410
@@ -3496,7 +3496,7 @@ msgstr ""
 
 #: ../drivers/uvk5.py:2175
 msgid "Read-only firmware identification stored in the radio."
-msgstr ""
+msgstr "Identification du micrologiciel enregistrée dans la radio, en lecture seule."
 
 #: ../wxui/memedit.py:156
 msgid "Receive DTCS code"
@@ -3524,7 +3524,7 @@ msgstr "Refaire"
 
 #: ../drivers/ft450d.py:969
 msgid "Reduces all incoming signals by 20 dB, for use when extremely strong nearby stations or high noise levels degrade reception. Between 30 kHz and 1.7 MHz the radio always attenuates, whatever this setting."
-msgstr ""
+msgstr "Réduit tous les signaux reçus de 20 dB, lorsque des stations proches très puissantes ou un bruit élevé dégradent la réception. Entre 30 kHz et 1,7 MHz, la radio atténue toujours, quel que soit ce réglage."
 
 #: ../wxui/common.py:736
 msgid "Refresh required"
@@ -3538,12 +3538,12 @@ msgstr "Mémoire %s rafraîchie"
 #: ../drivers/uvk5_cn.py:372
 #, python-format
 msgid "Refusing to read 0x%4.4x..0x%4.4x: this driver only reads below 0x%4.4x"
-msgstr ""
+msgstr "Lecture de 0x%4.4x..0x%4.4x refusée : ce pilote ne lit qu'en dessous de 0x%4.4x"
 
 #: ../drivers/uvk5_cn.py:399
 #, python-format
 msgid "Refusing to write 0x%4.4x..0x%4.4x: 0x%4.4x is the start of the multi-bootloader on this firmware and writing there can destroy the radio"
-msgstr ""
+msgstr "Écriture de 0x%4.4x..0x%4.4x refusée : 0x%4.4x est le début du multi-bootloader sur ce firmware et y écrire peut détruire la radio"
 
 #: ../wxui/main.py:1054
 msgid "Reload Driver"
@@ -3579,7 +3579,7 @@ msgstr ""
 
 #: ../sources/repeaterbook.py:221
 msgid "RepeaterBook returned invalid response"
-msgstr ""
+msgstr "RepeaterBook a renvoyé une réponse non valide"
 
 #: ../wxui/main.py:1136
 msgid "Report or update a bug..."
@@ -3632,6 +3632,10 @@ msgid ""
 "the SatNOGS API directly for the most granular and\n"
 "up-to-date transmitter data."
 msgstr ""
+"SatNOGS DB fournit une base de données en direct, maintenue par\n"
+"la communauté, des émetteurs des satellites. Cette source interroge\n"
+"directement l'API SatNOGS pour obtenir les données d'émetteurs\n"
+"les plus détaillées et les plus à jour."
 
 #: ../wxui/main.py:1186
 msgid "Save"
@@ -3684,7 +3688,7 @@ msgstr "Choisir modes"
 
 #: ../wxui/query_sources.py:1334
 msgid "Select Modes to Import"
-msgstr ""
+msgstr "Choisir les modes à importer"
 
 #: ../wxui/main.py:2200
 msgid "Select a bandplan"
@@ -3696,7 +3700,7 @@ msgstr "Sélectionner un onglet et une mémoire à comparer"
 
 #: ../wxui/printing.py:64
 msgid "Select columns to include in print output"
-msgstr ""
+msgstr "Choisir les colonnes à inclure à l'impression"
 
 #: ../wxui/query_sources.py:911
 msgid "Select prefixes"
@@ -3704,35 +3708,35 @@ msgstr "Sélectionner des préfixes"
 
 #: ../drivers/baofeng_uv17Pro.py:990
 msgid "Selects Frequency (VFO) mode for direct tuning or Channel (MR) mode for programmed memories on display A."
-msgstr ""
+msgstr "Choisit le mode Fréquence (VFO) pour l'accord direct ou le mode Canal (MR) pour les mémoires programmées sur l'affichage A."
 
 #: ../drivers/baofeng_uv17Pro.py:999
 msgid "Selects Frequency (VFO) mode for direct tuning or Channel (MR) mode for programmed memories on display B."
-msgstr ""
+msgstr "Choisit le mode Fréquence (VFO) pour l'accord direct ou le mode Canal (MR) pour les mémoires programmées sur l'affichage B."
 
 #: ../drivers/baofeng_uv17Pro.py:1211
 msgid "Selects VFO A's transmitter power. Use the lowest power that provides reliable communication."
-msgstr ""
+msgstr "Choisit la puissance d'émission du VFO A. Utilisez la puissance la plus faible qui assure une communication fiable."
 
 #: ../drivers/baofeng_uv17Pro.py:1222
 msgid "Selects VFO B's transmitter power. Use the lowest power that provides reliable communication."
-msgstr ""
+msgstr "Choisit la puissance d'émission du VFO B. Utilisez la puissance la plus faible qui assure une communication fiable."
 
 #: ../drivers/ft450d.py:1707
 msgid "Selects how quickly the automatic gain control lets the receiver recover after a strong signal. Fast suits CW and data, Slow suits SSB and AM, and Auto picks Slow for SSB and AM and Fast for the other modes. With AGC off the S-meter no longer moves and strong signals are likely to distort."
-msgstr ""
+msgstr "Choisit la vitesse à laquelle le contrôle automatique de gain laisse le récepteur récupérer après un signal fort. Fast convient à la CW et aux données, Slow à la BLU et à l'AM, et Auto choisit Slow en BLU et en AM et Fast pour les autres modes. Avec l'AGC désactivé, le S-mètre ne bouge plus et les signaux forts risquent d'être distordus."
 
 #: ../drivers/ft450d.py:1818
 msgid "Selects one of ten DSP equalizer curves for your transmitted voice. 0 is flat, 1 to 3 reduce the low, middle or high frequencies, and 4 to 6 boost the high, middle or low frequencies. 7 boosts the lows and reduces the highs, 8 reduces the lows and boosts the middle, and 9 reduces the lows and boosts the highs."
-msgstr ""
+msgstr "Choisit l'une des dix courbes d'égaliseur DSP pour la voix émise. 0 est plat, 1 à 3 réduisent les graves, les médiums ou les aigus, et 4 à 6 renforcent les aigus, les médiums ou les graves. 7 renforce les graves et réduit les aigus, 8 réduit les graves et renforce les médiums, et 9 réduit les graves et renforce les aigus."
 
 #: ../drivers/ft450d.py:1475
 msgid "Selects the characters the CW training feature sends: digits only, letters only, or both mixed. Training plays random five character Morse groups through the sidetone at the CW speed, without transmitting."
-msgstr ""
+msgstr "Choisit les caractères envoyés par l'entraînement CW : chiffres seulement, lettres seulement, ou les deux mélangés. L'entraînement joue des groupes Morse aléatoires de cinq caractères dans la tonalité locale, à la vitesse CW, sans émettre."
 
 #: ../drivers/ft450d.py:950
 msgid "Selects the data mode a DIG channel uses. RTTY is FSK radioteletype keyed by a terminal unit or RTTY software, while USER-L and USER-U carry audio based data modes such as packet on the lower or upper sideband. N/A is for channels that are not in DIG mode."
-msgstr ""
+msgstr "Choisit le mode de données utilisé par un canal DIG. RTTY est le radiotélétype FSK manipulé par un terminal ou un logiciel RTTY, tandis qu'USER-L et USER-U transportent des modes de données audio comme le packet sur la bande latérale inférieure ou supérieure. N/A est destiné aux canaux qui ne sont pas en mode DIG."
 
 #: ../drivers/uvk5.py:2007
 msgid "Selects the language for spoken radio-operation prompts, or disables those prompts."
@@ -3740,11 +3744,11 @@ msgstr ""
 
 #: ../drivers/baofeng_uv17Pro.py:722
 msgid "Selects the language of the menus and the spoken voice prompts."
-msgstr ""
+msgstr "Choisit la langue des menus et des annonces vocales."
 
 #: ../drivers/ft450d.py:1792
 msgid "Selects the mark tone for RTTY: 2125 Hz for high tone operation or 1275 Hz for low tone operation."
-msgstr ""
+msgstr "Choisit la tonalité mark pour le RTTY : 2125 Hz pour le fonctionnement en tonalités hautes ou 1275 Hz pour le fonctionnement en tonalités basses."
 
 #: ../drivers/uvk5.py:1757
 msgid "Selects the memory channel that F+9 jumps to, so that an important channel can be reached with one key press."
@@ -3752,54 +3756,54 @@ msgstr ""
 
 #: ../drivers/baofeng_uv17Pro.py:2686
 msgid "Selects the special DTMF digit interpreted as a group-call wildcard by the decoder. Off assigns no group-call digit."
-msgstr ""
+msgstr "Choisit le chiffre DTMF spécial que le décodeur interprète comme joker d'appel de groupe. Off n'attribue aucun chiffre d'appel de groupe."
 
 #: ../drivers/baofeng_uv17Pro.py:2678
 msgid "Selects the special DTMF digit interpreted as a separator by the decoder."
-msgstr ""
+msgstr "Choisit le chiffre DTMF spécial que le décodeur interprète comme séparateur."
 
 #: ../drivers/baofeng_uv17Pro.py:1008
 msgid "Selects the squelch-tail elimination setting used for communication through a compatible repeater. Use 0 ms when the repeater does not support this feature."
-msgstr ""
+msgstr "Choisit le réglage de suppression de la queue de squelch utilisé pour communiquer via un relais compatible. Utilisez 0 ms si le relais ne prend pas en charge cette fonction."
 
 #: ../drivers/baofeng_uv17Pro.py:822
 msgid "Selects the tone-burst frequency sent for repeater access."
-msgstr ""
+msgstr "Choisit la fréquence du tone-burst envoyé pour accéder au relais."
 
 #: ../drivers/ft450d.py:1606
 msgid "Selects what the LOCK button locks. Frequencies locks the controls that change the frequency, including the microphone UP, DWN and FAST keys. Panel locks all front panel keys and knobs, and All locks both the front panel and the microphone keys. POWER and LOCK always remain usable."
-msgstr ""
+msgstr "Choisit ce que verrouille le bouton LOCK. Frequencies verrouille les commandes qui changent la fréquence, y compris les touches UP, DWN et FAST du microphone. Panel verrouille toutes les touches et tous les boutons de la face avant, et All verrouille à la fois la face avant et les touches du microphone. POWER et LOCK restent toujours utilisables."
 
 #: ../drivers/ft450d.py:1373
 msgid "Selects what the TUNE button controls. ATAS is the optional ATAS-100/-120 active-tuning antenna, EXT ATU the optional FC-40 external tuner, and INT ATU the built-in tuner acting on the transmit signal only, while INTRATU puts the built-in tuner in the receive path as well. F-TRANS instead sends this radio's frequency to a second radio of the same model whenever TUNE is pressed, for single operator two radio (SO2R) operation."
-msgstr ""
+msgstr "Choisit ce que contrôle le bouton TUNE. ATAS est l'antenne à accord actif ATAS-100/-120 en option, EXT ATU la boîte d'accord externe FC-40 en option, et INT ATU la boîte d'accord intégrée agissant uniquement sur le signal émis, tandis qu'INTRATU place aussi la boîte d'accord intégrée dans le chemin de réception. F-TRANS envoie à la place la fréquence de cette radio à une seconde radio du même modèle à chaque appui sur TUNE, pour le trafic à un opérateur et deux radios (SO2R)."
 
 #: ../drivers/ft450d.py:1738
 msgid "Selects what the meter shows while transmitting: PO the average power output, ALC the relative ALC voltage, or SWR the standing wave ratio of the antenna. While receiving it always shows the signal strength."
-msgstr ""
+msgstr "Choisit ce qu'affiche le vumètre en émission : PO la puissance de sortie moyenne, ALC la tension ALC relative, ou SWR le rapport d'ondes stationnaires de l'antenne. En réception, il affiche toujours la force du signal."
 
 #: ../drivers/baofeng_uv17Pro.py:1611
 msgid "Selects whether the radio uses DTMF codes, together with CTCSS or DCS, to decide when to unmute the speaker on this channel. Off unmutes it on the correct CTCSS or DCS alone."
-msgstr ""
+msgstr "Choisit si la radio utilise des codes DTMF, en plus du CTCSS ou du DCS, pour décider quand activer le haut-parleur sur ce canal. Off l'active sur le seul CTCSS ou DCS correct."
 
 #: ../drivers/baofeng_uv17Pro.py:1257
 #, python-format
 msgid "Selects which of the %i programmed DTMF PTT-ID codes VFO A uses. Edit the code itself under DTMF Encode Settings."
-msgstr ""
+msgstr "Choisit lequel des %i codes DTMF PTT-ID programmés le VFO A utilise. Modifiez le code lui-même dans DTMF Encode Settings."
 
 #: ../drivers/baofeng_uv17Pro.py:1269
 #, python-format
 msgid "Selects which of the %i programmed DTMF PTT-ID codes VFO B uses. Edit the code itself under DTMF Encode Settings."
-msgstr ""
+msgstr "Choisit lequel des %i codes DTMF PTT-ID programmés le VFO B utilise. Modifiez le code lui-même dans DTMF Encode Settings."
 
 #: ../drivers/baofeng_uv17Pro.py:1585
 #, python-format
 msgid "Selects which of the %i programmed DTMF PTT-ID codes this channel transmits. Edit the code itself under DTMF Encode Settings."
-msgstr ""
+msgstr "Choisit lequel des %i codes DTMF PTT-ID programmés ce canal émet. Modifiez le code lui-même dans DTMF Encode Settings."
 
 #: ../drivers/ft450d.py:1056
 msgid "Selects which of the eleven noise reduction algorithms is used. Each one is designed for a different kind of noise, so try them in turn to find the one that best suppresses the noise currently heard. Off also turns DSP Noise Reduction off."
-msgstr ""
+msgstr "Choisit lequel des onze algorithmes de réduction de bruit est utilisé. Chacun est conçu pour un type de bruit différent : essayez-les tour à tour pour trouver celui qui supprime le mieux le bruit entendu. Off désactive aussi la réduction de bruit DSP."
 
 #: ../drivers/uvk5.py:958
 msgid "Selects which of the two scan lists include this channel. Channel scanning steps through the channels of the scan list chosen with Default scanlist."
@@ -3811,15 +3815,15 @@ msgstr ""
 
 #: ../drivers/baofeng_uv17Pro.py:1233
 msgid "Selects wide or narrow FM for VFO A. Use Narrow where required by the channel plan to reduce interference to adjacent channels."
-msgstr ""
+msgstr "Choisit la FM large ou étroite pour le VFO A. Utilisez Narrow lorsque le plan de canaux l'exige, pour réduire les interférences sur les canaux adjacents."
 
 #: ../drivers/baofeng_uv17Pro.py:1245
 msgid "Selects wide or narrow FM for VFO B. Use Narrow where required by the channel plan to reduce interference to adjacent channels."
-msgstr ""
+msgstr "Choisit la FM large ou étroite pour le VFO B. Utilisez Narrow lorsque le plan de canaux l'exige, pour réduire les interférences sur les canaux adjacents."
 
 #: ../wxui/bugreport.py:592
 msgid "Sending report..."
-msgstr ""
+msgstr "Envoi du rapport..."
 
 #: ../drivers/baofeng_uv17Pro.py:769 ../drivers/uvk5.py:2046
 msgid "Sends a short tone at the end of each transmission so other stations can hear that you released PTT."
@@ -4104,7 +4108,7 @@ msgstr "Les préférences sont en lecture seule à cause d'une version non suppo
 #: ../wxui/common.py:464
 #, python-format
 msgid "Settings: %s"
-msgstr ""
+msgstr "Préférences : %s"
 
 #: ../wxui/memedit.py:161
 msgid "Shift amount (or transmit frequency) controlled by duplex"
@@ -4148,7 +4152,7 @@ msgstr "Ignorer"
 
 #: ../chirp_common.py:604
 msgid "Skip value is not valid"
-msgstr ""
+msgstr "La valeur Ignorer n'est pas valide"
 
 #: ../wxui/memedit.py:2664
 msgid "Some memories are incompatible with this radio"
@@ -4266,12 +4270,12 @@ msgstr "Le réseau mondial DMR-MARC"
 #: ../drivers/uvk5_cn.py:568
 #, python-format
 msgid "The EEPROM size is set to 0x%(size)x bytes, but this driver only reads below 0x%(limit)x; 0x%(limit)x and above is the multi-bootloader on these firmwares. Correct the \"EEPROM size\" setting."
-msgstr ""
+msgstr "La taille de l'EEPROM est réglée sur 0x%(size)x octets, mais ce pilote ne lit qu'en dessous de 0x%(limit)x ; sur ces micrologiciels, le multi-bootloader se trouve à partir de 0x%(limit)x. Corrigez le paramètre « Taille de l'EEPROM »."
 
 #: ../drivers/uvk5_cn.py:577
 #, python-format
 msgid "The EEPROM size is set to 0x%(size)x bytes, but this driver only writes below 0x%(limit)x; 0x%(limit)x and above is the multi-bootloader on these firmwares. Correct the \"EEPROM size\" setting."
-msgstr ""
+msgstr "La taille de l'EEPROM est réglée sur 0x%(size)x octets, mais ce pilote n'écrit qu'en dessous de 0x%(limit)x ; sur ces micrologiciels, le multi-bootloader se trouve à partir de 0x%(limit)x. Corrigez le paramètre « Taille de l'EEPROM »."
 
 #: ../drivers/ft450d.py:422
 msgid ""
@@ -4325,7 +4329,7 @@ msgstr "Le journal de débogage n'est pas disponible lorsque CHIRP est exécuté
 
 #: ../drivers/uvk5.py:1527
 msgid "The first tone and the * and # tones have their own settings."
-msgstr ""
+msgstr "La première tonalité et les tonalités * et # ont leurs propres paramètres."
 
 #: ../wxui/bugreport.py:550
 msgid "The following information will be submitted:"
@@ -4333,7 +4337,7 @@ msgstr "Les informations suivantes seront soumises:"
 
 #: ../drivers/uvk5.py:1981
 msgid "The keypad locks about 15 seconds after the last key press."
-msgstr ""
+msgstr "Le clavier se verrouille environ 15 secondes après le dernier appui sur une touche."
 
 #: ../wxui/memedit.py:1407
 msgid "The memory editor requires a reload in order to change the workflow. That will happen now. Any other open tabs will be updated the next time they are loaded."
@@ -4342,7 +4346,7 @@ msgstr "L'éditeur de mémoire nécessite un rechargement pour modifier l'approc
 #: ../drivers/uvk5_cn.py:697
 #, python-format
 msgid "The name needs more than the %i bytes this name field holds"
-msgstr ""
+msgstr "Le nom nécessite plus que les %i octets que ce champ peut contenir"
 
 #: ../drivers/uvk5_cn.py:723
 #, python-format
@@ -4364,27 +4368,27 @@ msgstr "La procedure préconisée d'importation des mémoires consiste à ouvrir
 
 #: ../drivers/uvk5.py:1970
 msgid "The side keys still work while the keypad is locked."
-msgstr ""
+msgstr "Les touches latérales fonctionnent toujours lorsque le clavier est verrouillé."
 
 #: ../drivers/uvk5.py:2018
 msgid "The user manual does not describe this setting, and the radio does not appear to use it. The voice prompt language is set with the Voice prompt setting."
-msgstr ""
+msgstr "Le manuel d'utilisation ne décrit pas ce paramètre et la radio ne semble pas l'utiliser. La langue des annonces vocales se règle avec le paramètre Voice prompt."
 
 #: ../drivers/uvk5.py:1419
 msgid "The user manual does not describe this setting."
-msgstr ""
+msgstr "Le manuel d'utilisation ne décrit pas ce paramètre."
 
 #: ../drivers/uvk5.py:1552
 msgid "The user manual lists remote kill and revive among the radio's features but does not describe them."
-msgstr ""
+msgstr "Le manuel d'utilisation mentionne la désactivation et la réactivation à distance parmi les fonctions de la radio, mais ne les décrit pas."
 
 #: ../wxui/printing.py:244
 msgid "There was a problem preparing the preview."
-msgstr ""
+msgstr "Un problème est survenu lors de la préparation de l'aperçu."
 
 #: ../wxui/printing.py:227
 msgid "There was a problem printing."
-msgstr ""
+msgstr "Un problème est survenu lors de l'impression."
 
 #: ../wxui/memedit.py:2268
 msgid "This Memory"
@@ -4396,7 +4400,7 @@ msgstr "Ce pilote a été testé avec la v3 de l'ID-5100. Si votre radio n'est p
 
 #: ../drivers/tyt_uvl15w.py:574
 msgid "This driver is built from TYT's published protocol and memory layout and has not yet been tested widely. Save a copy of a fresh download from your radio before uploading. The radio restarts at the end of every download and upload."
-msgstr ""
+msgstr "Ce pilote est basé sur le protocole et l'organisation de la mémoire publiés par TYT et n'a pas encore été largement testé. Enregistrez une copie d'un téléchargement récent de votre radio avant d'y envoyer des données. La radio redémarre à la fin de chaque téléchargement et de chaque envoi."
 
 #: ../drivers/radtel_rt490.py:1356 ../drivers/radtel_rt490.py:1358
 #: ../drivers/radtel_rt490.py:1360
@@ -4409,7 +4413,7 @@ msgstr "Cette image ne contient pas d'information sur le firmware. Elle a peut-�
 
 #: ../drivers/uvk5.py:2434
 msgid "This image is read-only due to being from a radio with unsupported firmware"
-msgstr ""
+msgstr "Cette image est en lecture seule, car elle provient d'une radio dont le micrologiciel n'est pas pris en charge"
 
 #: ../wxui/main.py:1850
 msgid "This is a live-mode radio, which means changes are sent to the radio in real-time as you make them. Upload is not necessary!"
@@ -4496,7 +4500,7 @@ msgstr ""
 
 #: ../drivers/uvk5.py:952
 msgid "This radio offers 10 scrambling types, and the other radio has to use the same one."
-msgstr ""
+msgstr "Cette radio propose 10 types de brouillage et l'autre radio doit utiliser le même."
 
 #: ../drivers/uvk5_cn.py:739 ../drivers/uvk5.py:2192
 msgid "This should only be enabled if you are using modified firmware that supports wider frequency coverage. Enabling this will cause CHIRP not to enforce OEM restrictions and may lead to undefined or unregulated behavior. Use at your own risk!"
@@ -4508,6 +4512,9 @@ msgid ""
 "satellites, mirrored from the JE9PEL database via GitHub.\n"
 "It is a stable, simplified list of popular frequencies."
 msgstr ""
+"Cette source fournit une liste sélectionnée de satellites radioamateurs\n"
+"actifs, copiée de la base de données JE9PEL via GitHub.\n"
+"C'est une liste stable et simplifiée de fréquences populaires."
 
 #: ../wxui/bugreport.py:198
 msgid "This tool will upload details about your system to an existing issue on the CHIRP tracker. It requires your username and password for chirpmyradio.com in order to work. Information about your system, including your debug log, config file, and any open image files will be uploaded. An attempt will be made to redact any personal information before it leaves your system."
@@ -4515,7 +4522,7 @@ msgstr "Cet outil téléchargera des informations relatives à votre système ve
 
 #: ../settings.py:85
 msgid "This value is not mutable"
-msgstr ""
+msgstr "Cette valeur n'est pas modifiable"
 
 #: ../wxui/developer.py:798
 msgid "This will load a module from a website issue"
@@ -4528,7 +4535,7 @@ msgstr "Tonalité"
 #: ../chirp_common.py:1145 ../chirp_common.py:1148
 #, python-format
 msgid "Tone %.1f not supported"
-msgstr ""
+msgstr "Tonalité %.1f non prise en charge"
 
 #: ../wxui/memedit.py:1468
 msgid "Tone Mode"
@@ -4541,7 +4548,7 @@ msgstr "Silence tonalité"
 #: ../chirp_common.py:1133
 #, python-format
 msgid "Tone mode %s not supported"
-msgstr ""
+msgstr "Mode de tonalité %s non pris en charge"
 
 #: ../wxui/memedit.py:151
 msgid "Tone squelch mode"
@@ -4554,21 +4561,21 @@ msgstr "Puissance de transmission"
 #: ../drivers/tmd710.py:768
 #, python-format
 msgid "Transmit frequency %s cannot be reached with this radio's tuning steps"
-msgstr ""
+msgstr "La fréquence d'émission %s ne peut pas être atteinte avec les pas de réglage de cette radio"
 
 #: ../drivers/tmd710.py:757
 #, python-format
 msgid "Transmit frequency %s is outside the range of this radio"
-msgstr ""
+msgstr "La fréquence d'émission %s est hors de la plage de cette radio"
 
 #: ../drivers/tmd710.py:762
 #, python-format
 msgid "Transmit frequency %s is outside the transmit range of this radio"
-msgstr ""
+msgstr "La fréquence d'émission %s est hors de la plage d'émission de cette radio"
 
 #: ../drivers/tyt_uvl15w.py:966
 msgid "Transmit frequency is outside the radio's transmit bands and may be refused by the radio"
-msgstr ""
+msgstr "La fréquence d'émission est hors des bandes d'émission de la radio et peut être refusée par celle-ci"
 
 #: ../wxui/memedit.py:160
 msgid "Transmit shift, split mode, or transmit inhibit"
@@ -4605,11 +4612,11 @@ msgstr "Pas de réglage"
 #: ../chirp_common.py:1176
 #, python-format
 msgid "Tuning step %.2f not supported"
-msgstr ""
+msgstr "Pas de réglage %.2f non pris en charge"
 
 #: ../chirp_common.py:598
 msgid "Tuning step is invalid"
-msgstr ""
+msgstr "Le pas de réglage n'est pas valide"
 
 #: ../drivers/baofeng_uv17Pro.py:1083
 msgid "Turns on Bluetooth so that the radio can be programmed wirelessly from a phone app."
@@ -4659,7 +4666,7 @@ msgstr ""
 #: ../chirp_common.py:1209
 #, python-brace-format
 msgid "Tx freq {freq} is out of supported range"
-msgstr ""
+msgstr "La fréquence TX {freq} est hors de la plage prise en charge"
 
 #: ../wxui/memquery.py:188
 msgid "Type a simple search string or a formatted query and press enter"
@@ -4673,7 +4680,7 @@ msgstr "Rechercher port USB"
 #: ../chirp_common.py:1953
 #, python-format
 msgid "Unable to correct rounded frequency %s"
-msgstr ""
+msgstr "Impossible de corriger la fréquence arrondie %s"
 
 #: ../wxui/clone.py:578
 msgid "Unable to determine port for your cable. Check your drivers and connections."
@@ -4686,7 +4693,7 @@ msgstr "Impossible d'éditer une mémoire avant téléchargement de la radio"
 #: ../chirp_common.py:1849
 #, python-format
 msgid "Unable to find a supported tuning step for %s"
-msgstr ""
+msgstr "Impossible de trouver un pas de réglage pris en charge pour %s"
 
 #: ../wxui/main.py:1537
 #, python-format
@@ -4708,7 +4715,7 @@ msgstr "Impossible d'interroger"
 
 #: ../sources/dmrmarc.py:50
 msgid "Unable to query DMR-MARC"
-msgstr ""
+msgstr "Impossible d'interroger DMR-MARC"
 
 #: ../drivers/ft817.py:322
 msgid "Unable to read last block. This often happens when the selected model is US but the radio is a non-US one (or widebanded). Please choose the correct model and try again."
@@ -4738,15 +4745,15 @@ msgstr "États-Unis"
 
 #: ../sources/radioreference.py:173
 msgid "Unknown Category"
-msgstr ""
+msgstr "Catégorie inconnue"
 
 #: ../directory.py:256
 msgid "Unknown file format"
-msgstr ""
+msgstr "Format de fichier inconnu"
 
 #: ../drivers/tdm11.py:480
 msgid "Unknown file header"
-msgstr ""
+msgstr "En-tête de fichier inconnu"
 
 #: ../wxui/clone.py:561
 msgid "Unplug your cable (if needed) and then click OK"
@@ -4759,7 +4766,7 @@ msgstr "Modèle non supporté %r"
 
 #: ../drivers/ft70.py:1864 ../drivers/ft2d.py:167 ../drivers/ft2d.py:204
 msgid "Unsupported version found in ADMS file"
-msgstr ""
+msgstr "Version non prise en charge trouvée dans le fichier ADMS"
 
 #: ../wxui/bugreport.py:219
 msgid "Update an existing bug"
@@ -4772,7 +4779,7 @@ msgstr "Bogue %s en cours de mise à jour"
 
 #: ../wxui/main.py:1192
 msgid "Upload"
-msgstr ""
+msgstr "Envoyer"
 
 #: ../wxui/clone.py:974
 msgid "Upload instructions"
@@ -4801,11 +4808,11 @@ msgstr "Utilise l'approche Fréquence TX"
 
 #: ../drivers/baofeng_uv17Pro.py:576 ../drivers/baofeng_uv17Pro.py:607
 msgid "Use at most 3 digits."
-msgstr ""
+msgstr "Utilisez 3 chiffres au maximum."
 
 #: ../drivers/kguv980p.py:1727
 msgid "Use at your own risk - may cause hardware damage and/or violate your license parameters"
-msgstr ""
+msgstr "À utiliser à vos risques et périls - peut endommager le matériel et/ou enfreindre les conditions de votre licence"
 
 #: ../wxui/main.py:943
 msgid "Use fixed-width font"
@@ -4822,27 +4829,27 @@ msgstr "Nom d'utilisateur"
 #: ../sources/repeaterbook.py:182 ../sources/repeaterbook.py:185
 #: ../sources/repeaterbook.py:195
 msgid "Using cached data"
-msgstr ""
+msgstr "Utilisation des données en cache"
 
 #: ../settings.py:158
 #, python-format
 msgid "Value %i not in range %i-%i"
-msgstr ""
+msgstr "La valeur %i n'est pas dans la plage %i-%i"
 
 #: ../settings.py:357
 #, python-format
 msgid "Value %r contains invalid character `%s'"
-msgstr ""
+msgstr "La valeur %r contient le caractère non valide `%s'"
 
 #: ../settings.py:352
 #, python-format
 msgid "Value %r must be between %i and %i chars"
-msgstr ""
+msgstr "La valeur %r doit comporter entre %i et %i caractères"
 
 #: ../settings.py:203
 #, python-format
 msgid "Value %s not in range %s-%s"
-msgstr ""
+msgstr "La valeur %s n'est pas dans la plage %s-%s"
 
 #: ../wxui/developer.py:336
 #, python-format
@@ -4852,7 +4859,7 @@ msgstr "La valeur ne rentre pas dans %i bits"
 #: ../settings.py:290
 #, python-format
 msgid "Value for %s is out of range"
-msgstr ""
+msgstr "La valeur de %s est hors limites"
 
 #: ../wxui/common.py:778
 #, python-format
@@ -4917,7 +4924,7 @@ msgstr "Bienvenue"
 
 #: ../drivers/baofeng_uv17Pro.py:750
 msgid "When it is off, the keypad can still be locked by hand."
-msgstr ""
+msgstr "Lorsque ce paramètre est désactivé, le clavier peut toujours être verrouillé manuellement."
 
 #: ../drivers/ft450d.py:1839
 msgid "When on, holding the microphone UP or DWN key for about a second starts a scan that continues after the key is released. When off, the radio only scans while the key is held down."
@@ -4949,7 +4956,7 @@ msgstr "Votre câble apparaît sur le port:"
 
 #: ../wxui/query_sources.py:1152
 msgid "ZIP Code"
-msgstr ""
+msgstr "Code postal"
 
 #: ../wxui/developer.py:216
 msgid "bits"
@@ -4965,19 +4972,19 @@ msgstr "octets chacun"
 
 #: ../chirp_common.py:560
 msgid "cTone is not a valid number"
-msgstr ""
+msgstr "cTone n'est pas un nombre valide"
 
 #: ../chirp_common.py:562
 msgid "cTone is not valid"
-msgstr ""
+msgstr "cTone n'est pas valide"
 
 #: ../wxui/common.py:545
 msgid "checkbox"
-msgstr ""
+msgstr "case à cocher"
 
 #: ../wxui/common.py:521
 msgid "checked"
-msgstr ""
+msgstr "coché"
 
 #: ../wxui/main.py:2101
 msgid "disabled"
@@ -4985,7 +4992,7 @@ msgstr "desactivé"
 
 #: ../wxui/accessibility.py:176
 msgid "empty"
-msgstr ""
+msgstr "vide"
 
 #: ../wxui/main.py:2101
 msgid "enabled"
@@ -4993,56 +5000,56 @@ msgstr "activé"
 
 #: ../wxui/query_sources.py:405
 msgid "km"
-msgstr ""
+msgstr "km"
 
 #: ../wxui/common.py:547
 msgid "list"
-msgstr ""
+msgstr "liste"
 
 #: ../wxui/common.py:566
 msgid "locked"
-msgstr ""
+msgstr "verrouillé"
 
 #: ../settings.py:401
 #, python-format
 msgid "map_entries must be 2 el tuples instead of: %s"
-msgstr ""
+msgstr "map_entries doit contenir des tuples de 2 éléments et non : %s"
 
 #: ../wxui/query_sources.py:405
 msgid "miles"
-msgstr ""
+msgstr "miles"
 
 #: ../wxui/common.py:550
 msgid "number"
-msgstr ""
+msgstr "nombre"
 
 #: ../import_logic.py:239
 msgid "offset is abnormally large."
-msgstr ""
+msgstr "le décalage est anormalement grand."
 
 #: ../chirp_common.py:552
 msgid "rTone is not a valid number"
-msgstr ""
+msgstr "rTone n'est pas un nombre valide"
 
 #: ../chirp_common.py:554
 msgid "rTone is not valid"
-msgstr ""
+msgstr "rTone n'est pas valide"
 
 #: ../wxui/bugreport.py:421
 msgid "searched for duplicate issues"
-msgstr ""
+msgstr "recherché des signalements en double"
 
 #: ../wxui/common.py:552
 msgid "text"
-msgstr ""
+msgstr "texte"
 
 #: ../wxui/common.py:521
 msgid "unchecked"
-msgstr ""
+msgstr "non coché"
 
 #: ../wxui/common.py:564
 msgid "unspecified"
-msgstr ""
+msgstr "non spécifié"
 
 #: ../drivers/vx5.py:116
 #, python-brace-format

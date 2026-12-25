@@ -1394,6 +1394,9 @@ def test_settings_headings_f4hwn():
             yield from items(sg)
     all_items = [it for g in res["settings"]["groups"] for it in items(g)]
     heads = [it["label"] for it in all_items if it.get("kind") == "heading"]
+    links = [it["url"] for it in all_items if it.get("kind") == "link"]
+    assert links and all(u.startswith("https://github.com/armel/") for u in links)
+    assert not any("select this box" in it["label"].lower() for it in all_items)
     assert "Radio state" in heads and "Backlight settings" in heads
     # žádná položka už nemá v popisku ani hodnotě řadu rovnítek
     for it in all_items:
@@ -1433,4 +1436,42 @@ def test_nav_bottom_settings_and_focus():
     # klik na položku, která je „aktuální“, ale nevybraná → přepne
     w.nav.itemClicked.emit(w.nav.item(w.nav.currentRow()))
     assert w._nav == w.nav.currentRow()
+    w.close()
+
+
+def test_radio_settings_flushed_on_leave(monkeypatch):
+    """Změna v nastavení rádia se bez „Uložit nastavení do obrazu“ neztratí:
+    při odchodu ze stránky (i před zápisem / uložením) se propíše do obrazu."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+    from chirp.okui import qt_app
+    QApplication.instance() or QApplication([])
+    w = qt_app.KreeketWindow()
+    monkeypatch.setattr(w, "_autosave", lambda: setattr(w, "_dirty", True))
+    uv = comm._load_model_driver("uvk10pro")
+    w.radio = backend.new_radio(uv)
+    w._select_nav(qt_app.NAV_RADIO_CFG)
+    v = None
+    for g in w._radio_settings:
+        for el in g.walk():
+            from chirp.settings import RadioSettingValueInteger
+            if isinstance(el.value, RadioSettingValueInteger) and el.value.get_mutable():
+                v, name = el.value, el.get_name()
+                break
+        if v:
+            break
+    assert v is not None
+    new = v.get_max() if v.get_value() != v.get_max() else v.get_min()
+    w._set_rs(v, new)
+    assert w._rs_pending
+    w._select_nav(qt_app.NAV_KANALY)            # odchod ze stránky Rádio
+    assert not w._rs_pending and w._dirty
+    cur = {el.get_name(): el.value for g in w.radio.get_settings() for el in g.walk()}
+    assert int(cur[name].get_value()) == new
+    # rozpracovaný strom z jiného obrazu se do nového nepropíše
+    w._select_nav(qt_app.NAV_RADIO_CFG)
+    w._set_rs(v, v.get_min())
+    w.radio = backend.new_radio(uv)
+    assert w._flush_radio_settings() is True and not w._rs_pending
+    w._dirty = False
     w.close()

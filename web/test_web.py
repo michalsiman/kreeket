@@ -261,7 +261,13 @@ try:
     ev("""(()=>{const el=$$('#rcfg-groups input[type=number]')[0]; el.value='99';
            el.dispatchEvent(new Event('change',{bubbles:true}));})()""")
     check(ev("$$('#rcfg-groups input[type=number]')[0].value") != "99", "neplatná hodnota se odmítne a vrátí")
-    ev("window.confirm=()=>false; showPage('mem')")
+    # neuložená změna nastavení se při odchodu ze stránky propíše do obrazu
+    ev("""(()=>{const el=$$('#rcfg-groups input[type=number]')[0];
+           el.value='6'; el.dispatchEvent(new Event('change',{bubbles:true}));})()""")
+    ev("showPage('mem'); showPage('radio')")
+    check(ev("$$('#rcfg-groups input[type=number]')[0].value") == "6" and not ev("state.rcfgPending"),
+          "změna nastavení se při odchodu ze stránky uloží do obrazu i bez tlačítka")
+    ev("showPage('mem')")
     # rádio přes kabel: emulátor UV-5R místo skutečného portu
     with open(os.path.join(ROOT, "web", "test_fake_uv5r.js"), encoding="utf-8") as f:
         ev(f.read() + "; window.FakeUV5RPort = FakeUV5RPort; true")
@@ -345,6 +351,12 @@ try:
     check(ev("state.page") == "settings", "záložka zpět na Nastavení")
     tops = ev("$$('#top .actions > button').map(b=>b.id)")
     check(tops == ["new-btn", "open-btn", "save-btn", "read-btn", "write-btn"], f"horní lišta jako desktop: {tops}")
+    vis = {}
+    for pg in ("mem", "radio", "scr", "settings"):
+        ev(f"showPage('{pg}')")
+        vis[pg] = ev("!!document.querySelector('#write-btn').offsetParent")
+    check(vis == {"mem": True, "radio": True, "scr": False, "settings": False},
+          f"čtení/zápis rádia vidět v Pamětech i Rádiu, jinde ne: {vis}")
     ev("showPage('scr'); document.querySelector('#scr-lib').click()")
     act = ev("(document.querySelector('button.nav.active')||{}).dataset.page")
     check(ev("state.page") == "blocks" and act == "scr", f"knihovna bloků z Dočasného seznamu (aktivní: {act})")
@@ -544,8 +556,10 @@ try:
     check(ev("document.querySelector('#mem-nav-n').textContent") == "0", "menu Paměti: 0 obsazených")
     ev("window.__s = navigator.serial; if (!navigator.serial) Object.defineProperty(navigator, 'serial', {value: {}, configurable: true})")
     ev("document.querySelector('#write-btn').disabled=false; document.querySelector('#write-btn').click()")
-    msg = ev("document.querySelector('#toast').textContent")
-    check("prázdný" in msg and not ev("document.querySelector('#rw-dlg').open"), f"zápis prázdného seznamu se nespustí: {msg}")
+    txt = ev("document.querySelector('#rw-text').textContent")
+    check(ev("document.querySelector('#rw-dlg').open") and "jen nastavení" in txt,
+          f"zápis bez pamětí (jen nastavení) jde, s potvrzením: {txt[:60]}")
+    ev("document.querySelector('#rw-dlg').close()")
     ev("state.dirty=false; newImage('Alinco_DJ175')")
     time.sleep(0.3)
     nrow = ev("$$('#mem-table tbody tr').length")

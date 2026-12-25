@@ -1,4 +1,10 @@
-**KREEKET pro Android – zkušební verze 18**
+**KREEKET pro Android – zkušební verze 19**
+
+- **Načíst z rádia / Zapsat do rádia** jsou v horní liště i v sekci Rádio, ne jen v Pamětech; zapsat jde i jen nastavení (bez pamětí, s potvrzením).
+- **Změny nastavení rádia se neztratí:** při odchodu ze stránky nebo při zápisu do rádia se samy uloží do obrazu.
+- **F4HWN:** místo nefunkčního zaškrtávátka „select this box“ je odkaz na stránku firmwaru.
+
+Z verze 18:
 
 - **Převaděče ČR ze smoce:** online blok „Převaděče ČR“ (prevadece.smoce.net) jde v aplikaci přidat do Dočasného seznamu – seznam se stáhne živě, jako na počítači.
 - **Menu:** Nastavení je vpravo ve spodní liště, odděleně od nastavení rádia; „O programu“ je druhá záložka Nastavení.

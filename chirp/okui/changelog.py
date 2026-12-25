@@ -18,6 +18,14 @@ ENTRIES: list[tuple[str, list[str]]] = [
     ("0.2.0-beta.2", [
         "Menu: Nastavení programu je dole, odděleně od nastavení rádia; "
         "„O programu“ je jeho druhá záložka.",
+        "Načíst z rádia / Zapsat do rádia (i Nový, Otevřít a Uložit obraz) "
+        "jsou v horní liště v Pamětech i v Rádiu. Zapsat jde i bez pamětí – "
+        "jen nastavení rádia, s potvrzením.",
+        "Změny v nastavení rádia se už neztratí: do obrazu se uloží samy při "
+        "odchodu ze stránky, před zápisem do rádia, uložením obrazu "
+        "i zavřením okna.",
+        "Zaškrtávátka ovladačů F4HWN „… select this box“ (stránka firmwaru) "
+        "jsou klikací odkaz.",
         "Nový model Quansheng UV-K10 Pro (F4HWN Fusion) pro rádia "
         "s firmwarem F4HWN 8.x – oficiální CHIRP ovladač autora firmwaru: "
         "kanály i nastavení (GPS, APRS, tlačítka, skenování), jen USB-C "

@@ -219,6 +219,7 @@ STRINGS = {
     "rw.write_confirm": "Vuoi davvero sovrascrivere la radio con {n} memorie dalla lista? Il contenuto attuale della radio verrà sovrascritto e non potrà essere recuperato.",
     "rw.write_yes": "Sì, scrivi",
     "rw.write_empty": "La lista è vuota – niente da scrivere.",
+    "rw.write_confirm_empty": "La lista non contiene memorie. Scrivere nella radio solo le impostazioni? Le memorie della radio verranno svuotate e non si può annullare.",
     "rw.writing": "Scrittura sulla radio… ({dev})",
     "rw.write_progress": "Scrittura sulla radio… {cur}/{max} B",
     "rw.write_ok": "Scritte {n} memorie sulla radio.",

@@ -219,6 +219,7 @@ STRINGS = {
     "rw.write_confirm": "Vil du virkelig overskrive radioen med {n} minner fra listen? Det som er i radioen nå, blir overskrevet og kan ikke gjenopprettes.",
     "rw.write_yes": "Ja, skriv",
     "rw.write_empty": "Listen er tom – ingenting å skrive.",
+    "rw.write_confirm_empty": "Listen har ingen minner. Skrive bare innstillingene til radioen? Minnene i radioen blir tømt, og det kan ikke angres.",
     "rw.writing": "Skriver til radioen… ({dev})",
     "rw.write_progress": "Skriver til radioen… {cur}/{max} B",
     "rw.write_ok": "Skrev {n} minner til radioen.",

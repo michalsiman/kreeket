@@ -721,6 +721,14 @@ STRINGS: dict[str, dict[str, str]] = {
                          "en": "Really overwrite the radio with {n} memories "
                                "from the list? What is in the radio now will "
                                "be overwritten and cannot be undone."},
+    "rw.write_confirm_empty": {
+        "cs": "Seznam nemá žádné paměti. Zapsat do rádia jen nastavení? "
+              "Paměti v rádiu se tím vyprázdní a nelze to vrátit.",
+        "sk": "Zoznam nemá žiadne pamäte. Zapísať do rádia len nastavenia? "
+              "Pamäte v rádiu sa tým vyprázdnia a nedá sa to vrátiť.",
+        "en": "The list has no memories. Write only the radio settings? "
+              "The memories in the radio will be cleared and this cannot "
+              "be undone."},
     "rw.write_yes": {"cs": "Ano, zapsat", "sk": "Áno, zapísať",
                      "en": "Yes, write"},
     "rw.write_empty": {"cs": "Seznam je prázdný – není co zapsat.",

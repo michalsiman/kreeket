@@ -219,6 +219,7 @@ STRINGS = {
     "rw.write_confirm": "¿Seguro que quieres sobrescribir la radio con {n} memorias de la lista? Lo que hay ahora en la radio se sobrescribirá y no se puede deshacer.",
     "rw.write_yes": "Sí, escribir",
     "rw.write_empty": "La lista está vacía – nada que escribir.",
+    "rw.write_confirm_empty": "La lista no tiene memorias. ¿Escribir en la radio solo los ajustes? Las memorias de la radio se vaciarán y no se puede deshacer.",
     "rw.writing": "Escribiendo en la radio… ({dev})",
     "rw.write_progress": "Escribiendo en la radio… {cur}/{max} B",
     "rw.write_ok": "Escritas {n} memorias en la radio.",

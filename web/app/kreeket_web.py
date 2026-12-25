@@ -404,6 +404,10 @@ def _rs_group(group) -> dict:
             if head:
                 out["items"].append({"kind": "heading", "label": head})
             continue
+        url = backend.setting_link(el, STATE["radio"])   # „select this box“
+        if url:
+            out["items"].append({"kind": "link", "label": "Web", "url": url})
+            continue
         if isinstance(el, cs.RadioSetting):
             vals = el.value if isinstance(el.value, list) else [el.value]
             # jedno vadné pole (chyba v ovladači) nesmí shodit celou stránku

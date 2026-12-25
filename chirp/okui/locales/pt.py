@@ -219,6 +219,7 @@ STRINGS = {
     "rw.write_confirm": "Sobrescrever mesmo o rádio com {n} memórias da lista? O que está no rádio agora será sobrescrito e não poderá ser desfeito.",
     "rw.write_yes": "Sim, gravar",
     "rw.write_empty": "A lista está vazia – nada para gravar.",
+    "rw.write_confirm_empty": "A lista não tem memórias. Gravar no rádio apenas as configurações? As memórias do rádio serão apagadas e isso não pode ser desfeito.",
     "rw.writing": "Gravando no rádio… ({dev})",
     "rw.write_progress": "Gravando no rádio… {cur}/{max} B",
     "rw.write_ok": "{n} memórias gravadas no rádio.",

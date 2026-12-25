@@ -1990,10 +1990,33 @@ class KreeketWindow(QMainWindow):
         self.nav_toggle_btn.clicked.connect(self._toggle_nav)
         tlay.addWidget(self.nav_toggle_btn)
         tlay.addSpacing(8)
-        self.title = QLabel("")
-        self.title.setObjectName("title")
-        tlay.addWidget(self.title)
-        tlay.addStretch(1)
+        self.title = ElidedLabel("")          # dlouhý název rádia se zkrátí,
+        self.title.setObjectName("title")     # tlačítka vpravo ne
+        tlay.addWidget(self.title, 1)
+        # obraz + komunikace s rádiem nahoře: v Pamětech i v Rádiu (do rádia
+        # se zapisuje i jen změněné nastavení), v ostatních sekcích skryté
+        self.top_actions = QWidget()
+        rr = QHBoxLayout(self.top_actions)
+        rr.setContentsMargins(0, 0, 0, 0)
+        rr.setSpacing(6)
+        rr.addWidget(self._toolbtn(t("app.new"), self._new_list,
+                                   _doc_plus_icon(T.TEXT), name="topaction"))
+        rr.addWidget(self._toolbtn(t("app.open_image"), self._pick_file,
+                                   _folder_icon(T.TEXT), name="topaction"))
+        rr.addWidget(self._toolbtn(t("app.save_image"), self._save_image,
+                                   _save_icon(T.TEXT), name="topaction"))
+        rr.addSpacing(16)
+        read_btn = self._toolbtn(t("rw.read"), self._radio_read_flow,
+                                 _down_icon(T.TEXT), name="topaction")
+        read_btn.setProperty("tint", "read")
+        rr.addWidget(read_btn)
+        write_btn = self._toolbtn(t("rw.write"), self._radio_write_flow,
+                                  _up_icon(T.TEXT), name="topaction")
+        write_btn.setProperty("tint", "write")
+        rr.addWidget(write_btn)
+        self.top_actions.setSizePolicy(QSizePolicy.Policy.Fixed,
+                                       QSizePolicy.Policy.Preferred)
+        tlay.addWidget(self.top_actions)
         rlay.addWidget(titlebar)
 
         self.body = QWidget()
@@ -2309,6 +2332,7 @@ class KreeketWindow(QMainWindow):
         self._dirty = True
 
     def closeEvent(self, e):
+        self._flush_radio_settings()
         if getattr(self, "_dirty", False):
             box = QMessageBox(self)
             box.setIcon(QMessageBox.Warning)
@@ -2494,9 +2518,13 @@ class KreeketWindow(QMainWindow):
     def _select_nav(self, index):
         if index < 0:
             return
+        if self._nav == NAV_RADIO_CFG and index != NAV_RADIO_CFG:
+            self._flush_radio_settings()
         self._save_view_state()
         self._nav = index
         self._sync_nav_rows(index)
+        if getattr(self, "top_actions", None) is not None:
+            self.top_actions.setVisible(index in (NAV_KANALY, NAV_RADIO_CFG))
         if index == NAV_KANALY:
             self._show_channels()
         elif index == NAV_RADIO_CFG:
@@ -2573,26 +2601,6 @@ class KreeketWindow(QMainWindow):
         top.addWidget(hint)
         lay.addLayout(top)
 
-        # řádek souboru + komunikace s rádiem (jen v sekci Paměti)
-        rr = QHBoxLayout()
-        rr.setSpacing(6)
-        rr.addWidget(self._toolbtn(t("app.new"), self._new_list,
-                                   _doc_plus_icon(T.TEXT), name="topaction"))
-        rr.addWidget(self._toolbtn(t("app.open_image"), self._pick_file,
-                                   _folder_icon(T.TEXT), name="topaction"))
-        rr.addWidget(self._toolbtn(t("app.save_image"), self._save_image,
-                                   _save_icon(T.TEXT), name="topaction"))
-        rr.addSpacing(16)
-        read_btn = self._toolbtn(t("rw.read"), self._radio_read_flow,
-                                 _down_icon(T.TEXT), name="topaction")
-        read_btn.setProperty("tint", "read")
-        rr.addWidget(read_btn)
-        write_btn = self._toolbtn(t("rw.write"), self._radio_write_flow,
-                                  _up_icon(T.TEXT), name="topaction")
-        write_btn.setProperty("tint", "write")
-        rr.addWidget(write_btn)
-        rr.addStretch(1)
-        lay.addLayout(rr)
 
         tb = QHBoxLayout()
         tb.setSpacing(4)
@@ -3005,14 +3013,19 @@ class KreeketWindow(QMainWindow):
         self._start(worker, comm=True, direction=t("comm.dir_read"))
 
     def _radio_write_flow(self):
+        if not self._flush_radio_settings():
+            return
+        if not self._radio_loaded():
+            self.notify(t("save.nothing"))
+            return
         used = [c for c in self.channels if not c.empty] if self.channels \
             else []
-        if not used:
-            self.notify(t("rw.write_empty"))
-            return
-        if get_flag(CFG_CONFIRM_RW, True):
+        # bez kanálů lze zapsat třeba jen nastavení – ale vždy s dotazem,
+        # protože paměti v rádiu se tím vyprázdní
+        if not used or get_flag(CFG_CONFIRM_RW, True):
             if not self._confirm(t("rw.write_title"),
-                                 t("rw.write_confirm", n=len(used)),
+                                 t("rw.write_confirm", n=len(used)) if used
+                                 else t("rw.write_confirm_empty"),
                                  yes_label=t("rw.write_yes"), danger=True):
                 return
         # Když bylo rádio načtené přes Bluetooth, zapíšeme také bezdrátově.
@@ -4778,6 +4791,8 @@ class KreeketWindow(QMainWindow):
 
         try:
             self._radio_settings = self.radio.get_settings()
+            self._rs_radio = self.radio        # strom patří k tomuto obrazu
+            self._rs_pending = False
         except Exception as exc:
             traceback.print_exc()
             msg = QLabel(t("rcfg.read_err", err=exc))
@@ -4865,6 +4880,14 @@ class KreeketWindow(QMainWindow):
             if head is not None:
                 if head:
                     pairs.append((None, head))
+                continue
+            url = backend.setting_link(el, self.radio)   # „select this box“
+            if url:
+                link = QLabel(f'<a href="{url}" style="color:{T.ACCENT}; '
+                              f'text-decoration:none;">{url.split("://", 1)[1]}</a>')
+                link.setOpenExternalLinks(True)
+                link.setTextInteractionFlags(Qt.TextBrowserInteraction)
+                pairs.append((QLabel("Web:"), link))
                 continue
             if isinstance(el, cs.RadioSetting):
                 # jedno vadné pole (chyba v ovladači) nesmí shodit celou
@@ -4970,6 +4993,7 @@ class KreeketWindow(QMainWindow):
                 rgb = rgbcolor.from_hex(h, lo, hi)
                 for v, x in zip(vals, rgb):
                     v.set_value(int(x))
+                self._rs_pending = True
             except Exception as exc:
                 self.notify(t("rcfg.invalid", err=exc))
             show()
@@ -5091,12 +5115,14 @@ class KreeketWindow(QMainWindow):
     def _set_rs(self, v, newval):
         try:
             v.set_value(newval)
+            self._rs_pending = True
         except Exception as exc:
             self.notify(t("rcfg.invalid", err=exc))
 
     def _set_rs_str(self, v, widget):
         try:
             v.set_value(widget.text())
+            self._rs_pending = True
         except Exception as exc:
             self.notify(t("rcfg.invalid", err=exc))
             try:
@@ -5104,18 +5130,32 @@ class KreeketWindow(QMainWindow):
             except Exception:
                 pass
 
-    def _apply_radio_settings(self):
+    def _apply_radio_settings(self, quiet=False) -> bool:
         rs = getattr(self, "_radio_settings", None)
         if not rs or not self._radio_loaded():
-            return
+            return False
         try:
             self.radio.set_settings(rs)
         except Exception as exc:
             traceback.print_exc()
             self.notify(t("rcfg.save_err", err=exc))
-            return
+            return False
+        self._rs_pending = False
         self._autosave()
-        self.notify(t("rcfg.saved"))
+        if not quiet:
+            self.notify(t("rcfg.saved"))
+        return True
+
+    def _flush_radio_settings(self) -> bool:
+        """Neuložené změny v nastavení rádia propíše do obrazu (při odchodu ze
+        stránky, před zápisem do rádia, uložením obrazu a zavřením), aby se
+        tiše neztratily. False = uložení selhalo (chyba už je oznámená)."""
+        if not getattr(self, "_rs_pending", False):
+            return True
+        if getattr(self, "_rs_radio", None) is not self.radio:
+            self._rs_pending = False           # mezitím jiný obraz – zahodit
+            return True
+        return self._apply_radio_settings(quiet=True)
 
     # ================= obrazovka: Nastavení =================
     def _settings_tabs(self, active):
@@ -5504,6 +5544,8 @@ class KreeketWindow(QMainWindow):
     def _save_image(self):
         if self.radio is None:
             self.notify(t("save.nothing"))
+            return
+        if not self._flush_radio_settings():
             return
         # výchozí přípona podle typu radia (CSV vs binární obraz)
         is_csv = self.loaded_path and self.loaded_path.lower().endswith(".csv")

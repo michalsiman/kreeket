@@ -222,9 +222,8 @@ async function boot() {
 
 // ---------- navigace ----------
 function showPage(p) {
-  if (state.page === "radio" && p !== "radio" && state.rcfgPending) {
-    if (confirm(T("web.rcfg_pending"))) applySettings(); else state.rcfgPending = false;
-  }
+  // rozpracované nastavení rádia se při odchodu ze stránky uloží do obrazu
+  if (state.page === "radio" && p !== "radio") flushSettings();
   state.page = p;
   $$(".page").forEach((el) => { el.hidden = el.id !== "page-" + p; });
   // knihovna bloků se otevírá z Dočasného seznamu (jako na desktopu)
@@ -232,6 +231,9 @@ function showPage(p) {
   const navP = p === "blocks" ? "scr" : p === "models" ? "mem" : p === "about" ? "settings" : p;
   $$("button.nav").forEach((b) => b.classList.toggle("active", b.dataset.page === navP));
   $$(".set-tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === p));
+  // obraz + čtení/zápis rádia jen v Pamětech a Rádiu (do rádia se zapisuje
+  // i samotné nastavení); v Dočasném seznamu a Nastavení skryté
+  $("#top").classList.toggle("no-actions", !["mem", "models", "radio"].includes(p));
   if (p === "blocks") ensureBlocks();
   if (p === "models") ensureModels();
   if (p === "radio") renderSettings();
@@ -372,6 +374,19 @@ function settingsGroup(g, sub) {
     grid.className = "rcfg-grid";
     for (const it of g.items) {
       if (it.kind === "rgb") { grid.appendChild(rgbItem(it)); continue; }
+      if (it.kind === "link") {             // odkaz ovladače (stránka firmwaru)
+        const row = document.createElement("div");
+        row.className = "rcfg-item";
+        const sp = document.createElement("span");
+        sp.textContent = it.label;
+        const a = document.createElement("a");
+        a.href = it.url; a.target = "_blank"; a.rel = "noopener";
+        a.textContent = it.url.replace(/^https:\/\//, "");
+        a.className = "rcfg-ro";
+        row.append(sp, a);
+        grid.appendChild(row);
+        continue;
+      }
       if (it.kind === "heading") {
         const hd = document.createElement("h5");
         hd.className = "rcfg-head";
@@ -431,15 +446,21 @@ function onSettingChange(e) {
   state.rcfgPending = true;
   $("#rcfg-save").textContent = T("rcfg.save") + " •";
 }
-function applySettings() {
+function applySettings(quiet) {
   const res = call("apply_settings");
   if (!res.ok) { toast(T("rcfg.save_err", { err: res.error || "?" }), true); return false; }
   state.rcfgPending = false;
   $("#rcfg-save").textContent = T("rcfg.save");
   state.dirty = true;
   renderTitle();
-  toast(T("rcfg.saved"));
+  if (!quiet) toast(T("rcfg.saved"));
   return true;
+}
+// neuložené změny nastavení rádia → do obrazu (odchod ze stránky, zápis do
+// rádia, uložení obrazu), aby se tiše neztratily; false = uložení selhalo
+function flushSettings() {
+  if (!state.rcfgPending || !state.info) return true;
+  return applySettings(true);
 }
 
 // ---------- obraz ----------
@@ -472,6 +493,7 @@ async function openFile(file) {
 }
 function saveImage() {
   if (!state.info) { toast(T("save.nothing"), true); return; }
+  if (!flushSettings()) return;
   let bytes;
   try {
     const proxy = state.kw.save_image();
@@ -1567,6 +1589,7 @@ function openRw(mode, opts) {
   // přenos ještě běží (dialog zavřený třeba gestem Zpět) → jen ho znovu ukázat
   if (rw.busy) { if (!$("#rw-dlg").open) $("#rw-dlg").showModal(); return null; }
   opts = opts || {};
+  if (mode === "write" && !flushSettings()) return null;
   if (!serialSupported() && !bleSupported()) { toast(T("web.serial_need"), true); return null; }
   if (mode === "write" && !state.info) { toast(T("act.need_image"), true); return null; }
   if (!state.models) state.models = JSON.parse(state.kw.models());
@@ -1576,8 +1599,7 @@ function openRw(mode, opts) {
     toast(T(kind === "csv" ? "web.write_csv" : "web.live_unsupported"), true);
     return null;
   }
-  // jako desktop: prázdný seznam se nezapisuje
-  if (mode === "write" && !state.info.channels.some((c) => !c.empty)) { toast(T("rw.write_empty"), true); return null; }
+  // i bez kanálů (jen nastavení) – dialog vždy ukáže potvrzení přepsání
   rw.mode = mode;
   const read = mode === "read";
   rw.ident = read ? knownIdent() : currentIdent();
@@ -1590,7 +1612,7 @@ function openRw(mode, opts) {
   showModelPicker(read && !sure);
   const n = usedCount();
   const confirmRead = read && state.dirty && n > 0 && flagOn("kreeket.confirm_rw");
-  $("#rw-text").textContent = read ? (confirmRead ? T("rw.read_confirm", { n }) : "") : T("rw.write_confirm", { n });
+  $("#rw-text").textContent = read ? (confirmRead ? T("rw.read_confirm", { n }) : "") : (n ? T("rw.write_confirm", { n }) : T("rw.write_confirm_empty"));
   $("#rw-go").textContent = T(read ? "conn.read" : "rw.write_yes");
   $("#rw-go").className = read ? "primary" : "danger";
   rwReset();

@@ -311,6 +311,28 @@ def setting_heading(rs) -> Optional[str]:
     return head
 
 
+def setting_link(rs, radio) -> Optional[str]:
+    """Ovladače F4HWN mají zaškrtávátka „Go to the web page … select this
+    box“, která ve wxPythonu otevřou okno a prohlížeč. Bez wx nefungují –
+    UI místo nich ukáže odkaz. Vrátí URL, nebo None pro běžnou položku."""
+    import sys
+    from chirp.settings import RadioSetting, RadioSettingValueBoolean
+    if not isinstance(rs, RadioSetting) or not isinstance(
+            rs.value, RadioSettingValueBoolean):
+        return None
+    m = re.match(r"Update_(Firmware|Driver)", rs.get_name() or "")
+    if not m:
+        return None
+    mod = sys.modules.get(type(radio).__module__)
+    names = (("CHIRP_DRIVER_VERSION_UPDATE", "FIRMWARE_VERSION_UPDATE")
+             if m.group(1) == "Driver" else ("FIRMWARE_VERSION_UPDATE",))
+    for n in names:
+        url = getattr(mod, n, None)
+        if isinstance(url, str) and url.startswith("https://"):
+            return url
+    return None
+
+
 def blankable_scan_to_file(path: str) -> int:
     """Obsluha ``kreeket --blankable-scan=PATH``: projde ovladače v tomto
     (samostatném) procesu s nízkou prioritou a výsledek zapíše jako JSON

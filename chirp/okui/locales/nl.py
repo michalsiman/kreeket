@@ -219,6 +219,7 @@ STRINGS = {
     "rw.write_confirm": "Echt de radio overschrijven met {n} geheugens uit de lijst? Wat nu in de radio staat, wordt overschreven en kan niet ongedaan worden gemaakt.",
     "rw.write_yes": "Ja, schrijven",
     "rw.write_empty": "De lijst is leeg – niets om te schrijven.",
+    "rw.write_confirm_empty": "De lijst bevat geen geheugens. Alleen de instellingen naar de radio schrijven? De geheugens in de radio worden leeggemaakt en dat kan niet ongedaan worden gemaakt.",
     "rw.writing": "Naar radio schrijven… ({dev})",
     "rw.write_progress": "Naar radio schrijven… {cur}/{max} B",
     "rw.write_ok": "{n} geheugens naar de radio geschreven.",

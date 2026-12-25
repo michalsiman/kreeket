@@ -331,7 +331,18 @@ try:
     # bloky
     # menu jako na desktopu: Paměti, Rádio, Dočasný seznam…; knihovna bloků je v Dočasném seznamu
     navs = ev("$$('button.nav').map(b=>b.dataset.page)")
-    check(navs == ["mem", "radio", "scr", "settings", "about"], f"pořadí menu jako desktop: {navs}")
+    check(navs == ["mem", "radio", "scr", "settings"], f"pořadí menu jako desktop: {navs}")
+    # Nastavení programu dole v menu, O programu jako jeho záložka
+    low = ev("""(()=>{const s=document.querySelector('button.nav[data-page=settings]').getBoundingClientRect();
+      const r=document.querySelector('button.nav[data-page=scr]').getBoundingClientRect();
+      return s.top - r.bottom;})()""")
+    ev("showPage('settings'); document.querySelector('#page-settings .set-tab[data-tab=about]').click()")
+    act = ev("[state.page, (document.querySelector('button.nav.active')||{}).dataset.page, "
+             "(document.querySelector('#page-about .set-tab.active')||{}).dataset.tab]")
+    check(low > 200 and act == ["about", "settings", "about"],
+          f"Nastavení dole v menu (mezera {low} px), O programu je záložka Nastavení {act}")
+    ev("document.querySelector('#page-about .set-tab[data-tab=settings]').click()")
+    check(ev("state.page") == "settings", "záložka zpět na Nastavení")
     tops = ev("$$('#top .actions > button').map(b=>b.id)")
     check(tops == ["new-btn", "open-btn", "save-btn", "read-btn", "write-btn"], f"horní lišta jako desktop: {tops}")
     ev("showPage('scr'); document.querySelector('#scr-lib').click()")
@@ -346,6 +357,9 @@ try:
         time.sleep(0.1)
     nb = ev("document.querySelectorAll('#blk-list .item').length")
     check(nb > 5, f"knihovna bloků: {nb} bloků")
+    ev("showBlock('repeaters-cz-online')")
+    online = ev("[!!document.querySelector('#blk-online'), document.querySelector('#blk-detail .insert-row').textContent.length > 10]")
+    check(online == [False, True], f"online blok smoce: v prohlížeči jen odkaz na desktop/aplikaci {online}")
     ev("showBlock('pmr446')")
     shot("05-blocks.png")
     ev("document.querySelector('#blk-start').value='100'; document.querySelector('#blk-insert').click()")
@@ -709,8 +723,11 @@ try:
         return [Math.round(n.top), Math.round(n.height), document.documentElement.scrollWidth,
                 t.scrollWidth, $$('#side button.nav').filter(b=>b.offsetWidth>0).length,
                 document.querySelector('#new-btn').title];})()""")
-    check(geo[0] > 760 and geo[1] < 80 and geo[2] <= 390 and geo[3] <= 390 and geo[4] == 5 and geo[5],
+    check(geo[0] > 760 and geo[1] < 80 and geo[2] <= 390 and geo[3] <= 390 and geo[4] == 4 and geo[5],
           f"mobil: menu dole, nic nepřetéká {geo}")
+    nws = ev("$$('#side button.nav').map(b=>Math.round(b.getBoundingClientRect().width))")
+    check(len(nws) == 4 and max(nws) - min(nws) <= 2 and ev("$$('#side button.nav').pop().dataset.page") == "settings",
+          f"mobil: 4 stejně široká tlačítka, Nastavení poslední {nws}")
     shot("20-mobile-mem.png")
     # úvodní obrazovka na mobilu: tři tlačítka pod sebou, stejně široká
     ev("window.__mm=[document.querySelector('#mem-main').hidden, document.querySelector('#mem-empty').hidden];"

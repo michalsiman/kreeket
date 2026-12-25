@@ -596,6 +596,13 @@ def qss() -> str:
                                       color: {T.TEXT};
                                       border-left: 3px solid {T.ACCENT}; }}
 
+    QPushButton#settab {{ background: transparent; border: none;
+                          border-bottom: 2px solid transparent;
+                          border-radius: 0; padding: 6px 14px; color: {T.DIM}; }}
+    QPushButton#settab:hover {{ color: {T.TEXT}; }}
+    QPushButton#settab:checked {{ color: {T.TEXT};
+                                  border-bottom: 2px solid {T.ACCENT}; }}
+
     QTableView {{ background: {T.PANEL}; color: {T.TEXT};
                   gridline-color: {T.LINE_SOFT};
                   border: 1px solid {T.LINE}; border-radius: {T.RADIUS}px;
@@ -2108,16 +2115,68 @@ class KreeketWindow(QMainWindow):
         nav_icons = [_db_icon(T.DIM), _radio_icon(T.DIM),
                      _clock_icon(T.DIM), _gear_icon(T.DIM)] + [
             _glyph_icon(g, T.DIM) for g in NAV_GLYPHS[4:]]
-        for i, label in enumerate(self._nav_labels):
-            it = QListWidgetItem(nav_icons[i],
-                                 self._nav_text(i), self.nav)
+        # dole, odděleně od práce s rádiem: Nastavení programu (O programu je
+        # jeho záložka) – položky NAV_SETTINGS i NAV_ABOUT sdílí jeden řádek
+        self.nav_bottom = QListWidget()
+        self.nav_bottom.setObjectName("nav")
+        self.nav_bottom.setFrameShape(QFrame.NoFrame)
+        self.nav_bottom.setIconSize(QSize(18, 18))
+        self.nav_bottom.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.nav_bottom.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.nav_bottom.setTextElideMode(Qt.ElideRight)
+        for i, label in enumerate(self._nav_labels[:NAV_SETTINGS]):
+            it = QListWidgetItem(nav_icons[i], self._nav_text(i), self.nav)
             it.setToolTip(label)
             self._nav_items.append(it)
-        self.nav.setCurrentRow(self._nav)
+        it = QListWidgetItem(nav_icons[NAV_SETTINGS],
+                             self._nav_text(NAV_SETTINGS), self.nav_bottom)
+        it.setToolTip(t("nav.settings"))
+        self._nav_items += [it, it]          # NAV_SETTINGS, NAV_ABOUT
+        # obě části menu mají vždy platnou „aktuální“ položku (zvýraznění
+        # dělá jen výběr) – jinak by ji Qt při převzetí fokusu (např. když se
+        # během přenosu zablokuje druhá část) samo nastavilo a přepnulo stránku
         self.nav.currentRowChanged.connect(self._select_nav)
-        lay.addWidget(self.nav)
+        self.nav.itemClicked.connect(
+            lambda it: self._nav != self.nav.row(it)
+            and self._select_nav(self.nav.row(it)))
+        for sig in (self.nav_bottom.itemClicked, self.nav_bottom.itemActivated):
+            sig.connect(lambda _it: self._nav != NAV_SETTINGS
+                        and self._select_nav(NAV_SETTINGS))
+        self._sync_nav_rows(self._nav)
+        lay.addWidget(self.nav, 1)
+        sep = QFrame()
+        sep.setObjectName("hsep")
+        sep.setFixedHeight(1)
+        lay.addWidget(sep)
+        lay.addWidget(self.nav_bottom)
         self._apply_nav_collapsed()
         return frame
+
+    def _fit_nav_bottom(self):
+        """Výška spodního menu na jednu položku (padding 10 px z QSS)."""
+        try:
+            fm = self.nav_bottom.fontMetrics()
+            h = max(self.nav_bottom.sizeHintForRow(0),
+                    max(fm.height(), 18) + 20)
+        except RuntimeError:
+            return
+        self.nav_bottom.setFixedHeight(h + 2 * self.nav_bottom.frameWidth() + 4)
+
+    def _sync_nav_rows(self, index):
+        """Zvýrazní položku menu (nahoře, nebo Nastavení dole) bez signálů.
+        Aktuální řádek zůstává v obou seznamech platný, mění se jen výběr."""
+        bottom = index in (NAV_SETTINGS, NAV_ABOUT)
+        for lst, row, active in ((self.nav, index, not bottom),
+                                 (self.nav_bottom, 0, bottom)):
+            lst.blockSignals(True)
+            if active:
+                lst.setCurrentRow(row)
+                lst.item(row).setSelected(True)
+            else:
+                if lst.currentRow() < 0:
+                    lst.setCurrentRow(0)
+                lst.clearSelection()
+            lst.blockSignals(False)
 
     def _nav_text(self, i):
         """Popisek položky menu; u Pamětí a Dočasného seznamu s počtem
@@ -2129,8 +2188,10 @@ class KreeketWindow(QMainWindow):
         if i == NAV_TEMP:
             n = sum(1 for c in self.scratch if not c.empty)
             return f"{label} ({n})"
-        if i == NAV_ABOUT and getattr(self, "_update", None):
-            return f"{label}  ●"
+        if i in (NAV_SETTINGS, NAV_ABOUT):
+            label = self._nav_labels[NAV_SETTINGS]
+            if getattr(self, "_update", None):
+                return f"{label}  ●"
         return label
 
     def _update_nav_counts(self):
@@ -2152,7 +2213,9 @@ class KreeketWindow(QMainWindow):
             self.sidebar_frame.setFixedWidth(52)
             return
         try:
-            need = self.nav.sizeHintForColumn(0) + 2 * self.nav.frameWidth() + 6
+            need = max(self.nav.sizeHintForColumn(0),
+                       self.nav_bottom.sizeHintForColumn(0)) \
+                + 2 * self.nav.frameWidth() + 6
         except RuntimeError:
             return
         # strop roste s písmem (jiné systémové písmo, zvětšené písmo)
@@ -2165,6 +2228,7 @@ class KreeketWindow(QMainWindow):
         collapsed = self._nav_collapsed
         for i, it in enumerate(self._nav_items):
             it.setText("" if collapsed else self._nav_text(i))
+        self._fit_nav_bottom()
         self._fit_sidebar_width()
         if getattr(self, "nav_toggle_btn", None) is not None:
             self.nav_toggle_btn.setIcon(_menu_toggle_icon(collapsed, T.TEXT))
@@ -2306,7 +2370,9 @@ class KreeketWindow(QMainWindow):
         # během operace zakaž navigaci i celé tělo (tabulka, tlačítka, editace) –
         # ukazatel průběhu je ve status baru, ten zůstává aktivní; jediné, co
         # uživatel může, je čekat
-        for widget in (getattr(self, "nav", None), getattr(self, "body", None)):
+        for widget in (getattr(self, "nav", None),
+                       getattr(self, "nav_bottom", None),
+                       getattr(self, "body", None)):
             if widget is not None:
                 try:
                     widget.setEnabled(not on)
@@ -2430,8 +2496,7 @@ class KreeketWindow(QMainWindow):
             return
         self._save_view_state()
         self._nav = index
-        if self.nav.currentRow() != index:
-            self.nav.setCurrentRow(index)
+        self._sync_nav_rows(index)
         if index == NAV_KANALY:
             self._show_channels()
         elif index == NAV_RADIO_CFG:
@@ -3757,6 +3822,8 @@ class KreeketWindow(QMainWindow):
             res = backend.blankable_idents_subprocess()
             if res is not None and res[0] == cur:
                 cur, lst = res
+            elif backend.blankable_scan_stopped():
+                return set()                 # program se zavírá
             else:
                 cur, lst = backend.blankable_idents()
             set_cfg(CFG_BLANK_SIG, cur)
@@ -5051,12 +5118,30 @@ class KreeketWindow(QMainWindow):
         self.notify(t("rcfg.saved"))
 
     # ================= obrazovka: Nastavení =================
+    def _settings_tabs(self, active):
+        """Záložky stránky Nastavení: Nastavení programu | O programu."""
+        box = QWidget()
+        hl = QHBoxLayout(box)
+        hl.setContentsMargins(0, 0, 0, 10)
+        hl.setSpacing(4)
+        for nav, key in ((NAV_SETTINGS, "nav.settings"), (NAV_ABOUT, "nav.about")):
+            b = QPushButton(t(key))
+            b.setObjectName("settab")
+            b.setCheckable(True)
+            b.setChecked(nav == active)
+            b.setCursor(Qt.PointingHandCursor)
+            b.clicked.connect(lambda _c=False, n=nav: self._select_nav(n))
+            hl.addWidget(b)
+        hl.addStretch(1)
+        return box
+
     def _show_settings(self):
         self.title.setText(t("nav.settings"))
         w = QWidget()
         wrap = QVBoxLayout(w)
         wrap.setContentsMargins(0, 0, 0, 0)
         wrap.setSpacing(0)
+        wrap.addWidget(self._settings_tabs(NAV_SETTINGS))
         area = QScrollArea()
         area.setWidgetResizable(True)
         area.setFrameShape(QFrame.NoFrame)
@@ -5181,12 +5266,13 @@ class KreeketWindow(QMainWindow):
 
     # ================= obrazovka: O programu =================
     def _show_about(self):
-        self.title.setText(t("nav.about"))
+        self.title.setText(t("nav.settings"))
         from chirp.okui import changelog
         w = QWidget()
         outer = QVBoxLayout(w)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
+        outer.addWidget(self._settings_tabs(NAV_ABOUT))
 
         area = QScrollArea()
         area.setWidgetResizable(True)
@@ -5754,6 +5840,8 @@ def main(argv=None):
     app.setApplicationDisplayName(APP_NAME)
     # sváže okno se systémovým záznamem kreeket.desktop (ikona, název v liště)
     app.setDesktopFileName("kreeket")
+    # zavření okna nečeká na průchod ovladači v pomocném procesu
+    app.aboutToQuit.connect(backend.stop_blankable_scan)
     win = KreeketWindow()
     win.show()
     QTimer.singleShot(400, win._show_update_result_from_args)

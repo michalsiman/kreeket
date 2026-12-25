@@ -1317,17 +1317,24 @@ def test_blankable_scan_subprocess(monkeypatch, tmp_path):
 
     seen = {}
 
-    def fake_run(cmd, **kw):
-        seen["cmd"] = cmd
-        path = cmd[-1].split("=", 1)[1]
-        backend.blankable_scan_to_file(path)
-        return subprocess.CompletedProcess(cmd, 0)
-    monkeypatch.setattr(subprocess, "run", fake_run)
+    class FakePopen:
+        def __init__(self, cmd, rc=0, **kw):
+            seen["cmd"] = cmd
+            self.rc = rc
+            if rc == 0:
+                backend.blankable_scan_to_file(cmd[-1].split("=", 1)[1])
+
+        def wait(self, timeout=None):
+            return self.rc
+
+        def kill(self):
+            seen["killed"] = True
+    monkeypatch.setattr(subprocess, "Popen", FakePopen)
     assert backend.blankable_idents_subprocess() == ("sig1", ["A_B", "C_D"])
     assert seen["cmd"][-1].startswith("--blankable-scan=")
 
-    monkeypatch.setattr(subprocess, "run",
-                        lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1))
+    monkeypatch.setattr(subprocess, "Popen",
+                        lambda cmd, **kw: FakePopen(cmd, rc=1))
     assert backend.blankable_idents_subprocess() is None
 
 
@@ -1393,3 +1400,37 @@ def test_settings_headings_f4hwn():
         assert "===" not in it["label"], it["label"]
         for v in it.get("values", []):
             assert "===" not in str(v.get("value", "")), it
+
+
+def test_nav_bottom_settings_and_focus():
+    """Nastavení je dole v menu (O programu je jeho záložka). Když se během
+    přenosu zablokuje horní menu a fokus přejde dolů, stránka se nepřepne."""
+    from chirp.okui import qt_app
+    from PySide6.QtWidgets import QApplication
+    QApplication.instance() or QApplication([])
+    w = qt_app.KreeketWindow()
+    w.show()
+    assert w.nav.count() == 3 and w.nav_bottom.count() == 1
+    w._select_nav(qt_app.NAV_TEMP)
+    w._comm_busy(True, "test")
+    w.nav_bottom.setEnabled(True)            # i kdyby zůstal povolený
+    w.nav_bottom.setFocus()
+    QApplication.processEvents()
+    assert w._nav == qt_app.NAV_TEMP
+    w._comm_busy(False)
+    assert w._nav == qt_app.NAV_TEMP
+    assert [i.row() for i in w.nav.selectedIndexes()] == [qt_app.NAV_TEMP]
+    assert not w.nav_bottom.selectedIndexes()
+    # klik na Nastavení dole, pak záložka O programu
+    w.nav_bottom.itemClicked.emit(w.nav_bottom.item(0))
+    assert w._nav == qt_app.NAV_SETTINGS
+    assert not w.nav.selectedIndexes() and w.nav_bottom.selectedIndexes()
+    w._select_nav(qt_app.NAV_ABOUT)
+    assert w.nav_bottom.selectedIndexes()
+    w.nav.setFocus()
+    QApplication.processEvents()
+    assert w._nav == qt_app.NAV_ABOUT
+    # klik na položku, která je „aktuální“, ale nevybraná → přepne
+    w.nav.itemClicked.emit(w.nav.item(w.nav.currentRow()))
+    assert w._nav == w.nav.currentRow()
+    w.close()

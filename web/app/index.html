@@ -30,10 +30,12 @@
       <button data-page="mem" class="nav"><span class="ico">▤</span><span data-t="nav.channels"></span><span id="mem-nav-n" class="nav-n"></span></button>
       <button data-page="radio" class="nav"><span class="ico">◎</span><span data-t="nav.radio_cfg"></span></button>
       <button data-page="scr" class="nav"><span class="ico">☰</span><span data-t="nav.temp"></span><span id="scr-nav-n" class="nav-n"></span></button>
-      <button data-page="settings" class="nav"><span class="ico">⚙</span><span data-t="nav.settings"></span></button>
-      <button data-page="about" class="nav"><span class="ico">ⓘ</span><span data-t="nav.about"></span></button>
     </nav>
     <div class="grow"></div>
+    <!-- nastavení programu dole, odděleně od nastavení rádia; O programu je jeho záložka -->
+    <nav class="nav-bottom">
+      <button data-page="settings" class="nav"><span class="ico">⚙</span><span data-t="nav.settings"></span><span id="set-nav-dot" class="nav-dot" hidden>●</span></button>
+    </nav>
     <div class="side-foot">
       <span class="badge" data-t="web.experimental"></span>
     </div>
@@ -187,6 +189,7 @@
 
     <!-- O programu -->
     <section id="page-settings" class="page" hidden>
+      <div class="set-tabs"><button class="set-tab" data-tab="settings" data-t="nav.settings"></button><button class="set-tab" data-tab="about" data-t="nav.about"></button></div>
       <div class="settings">
         <h3 data-t="settings.connection"></h3>
         <div class="set-row"><span data-t="web.set_model"></span> <b id="set-model"></b>
@@ -218,6 +221,7 @@
     </section>
 
     <section id="page-about" class="page" hidden>
+      <div class="set-tabs"><button class="set-tab" data-tab="settings" data-t="nav.settings"></button><button class="set-tab" data-tab="about" data-t="nav.about"></button></div>
       <div class="about">
         <img src="icon.png" alt="" width="96" height="96">
         <h2>KREEKET <span id="ver"></span></h2>

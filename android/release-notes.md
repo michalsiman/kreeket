@@ -1,4 +1,9 @@
-**KREEKET pro Android – zkušební verze 17**
+**KREEKET pro Android – zkušební verze 18**
+
+- **Převaděče ČR ze smoce:** online blok „Převaděče ČR“ (prevadece.smoce.net) jde v aplikaci přidat do Dočasného seznamu – seznam se stáhne živě, jako na počítači.
+- **Menu:** Nastavení je vpravo ve spodní liště, odděleně od nastavení rádia; „O programu“ je druhá záložka Nastavení.
+
+Z verze 17:
 
 - **Nastavení rádia přehledněji:** oddělovače „===== … =====“ z ovladače F4HWN jsou nadpisy sekcí, informace ovladače (verze, nápověda) jsou obyčejný text místo šedých polí.
 
@@ -21,4 +26,4 @@ Z verze 13: štítek „Aplikace pro Android“ v O programu, zalamování popis
 
 ---
 
-**KREEKET for Android – test build 17.** Radio settings: the F4HWN driver's "=====" separators are now section headings and driver info is plain text. From build 16: New model "Quansheng UV-K10 Pro (F4HWN Fusion)" for the UV-K10 Pro with F4HWN 8.x firmware (official CHIRP driver by the firmware author; USB-C cable only). CHIRP core updated (24 Dec 2026): Retevis RA89R, longer channel names on the Radioddity GS-5B, US CB stock config. From build 15: CHIRP core updated (19 Dec 2026): new drivers Rocky Talkie RT5WV1, Retevis RB48 Plus, Retevis RT24 V2, Wouxun KG-989G; 38 former alias models now listed directly. From build 14: New model "Baofeng UV-5R Mini (Open-UV5R-Mini)" for radios with the Open-UV5R-Mini firmware: writes in 64-byte blocks over Bluetooth as that firmware requires; the stock model is unchanged. Pairing: on the radio switch MENU → BLUETOOTH → BLUETOOTH off and on, start the transfer within 2 minutes and enter the CODE shown on the radio.
+**KREEKET for Android – test build 18.** Czech repeaters from prevadece.smoce.net can be added to the scratch list (downloaded live); Settings is now last in the bottom bar with About as its second tab. From build 17: Radio settings: the F4HWN driver's "=====" separators are now section headings and driver info is plain text. From build 16: New model "Quansheng UV-K10 Pro (F4HWN Fusion)" for the UV-K10 Pro with F4HWN 8.x firmware (official CHIRP driver by the firmware author; USB-C cable only). CHIRP core updated (24 Dec 2026): Retevis RA89R, longer channel names on the Radioddity GS-5B, US CB stock config. From build 15: CHIRP core updated (19 Dec 2026): new drivers Rocky Talkie RT5WV1, Retevis RB48 Plus, Retevis RT24 V2, Wouxun KG-989G; 38 former alias models now listed directly. From build 14: New model "Baofeng UV-5R Mini (Open-UV5R-Mini)" for radios with the Open-UV5R-Mini firmware: writes in 64-byte blocks over Bluetooth as that firmware requires; the stock model is unchanged. Pairing: on the radio switch MENU → BLUETOOTH → BLUETOOTH off and on, start the transfer within 2 minutes and enter the CODE shown on the radio.

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KREEKET: šifrované spojení všude; výjimka jen pro veřejný seznam
+     převaděčů prevadece.smoce.net, jehož https občas spojení shodí
+     (repeaters.py pak zkusí http). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">prevadece.smoce.net</domain>
+    </domain-config>
+</network-security-config>

@@ -892,6 +892,7 @@ def block_detail(block_id: str, lang: str) -> str:
                "category": b.category, "countries": b.countries,
                "author": b.author_name, "updated": b.updated or b.created,
                "source": b.source, "online": bool(b.dynamic),
+               "provider": (b.dynamic or {}).get("provider", ""),
                "channels": chans})
 
 
@@ -1038,6 +1039,26 @@ def _scr_add(chans, where: str) -> str:
 
 def scratch_add_block(block_id: str, where: str, lang: str) -> str:
     return _scr_add(_block_channels(block_id, lang), where)
+
+
+def online_supported() -> bool:
+    """Online bloky (živé stažení převaděčů) jdou jen mimo prohlížeč – tedy
+    v aplikaci pro Android; v Pyodide by stažení zablokovalo CORS."""
+    return sys.platform != "emscripten"
+
+
+def scratch_add_online(block_id: str, where: str, lang: str) -> str:
+    """Online blok (zatím převaděče ze smoce): stáhne kanály od poskytovatele
+    a přidá je do dočasného seznamu – jako desktop."""
+    if not online_supported():
+        return _j({"ok": False, "code": "unsupported", "error": "browser"})
+    try:
+        chans = blocks.fetch_dynamic(_block(block_id), {})
+    except blocks.ProviderError as exc:
+        return _j({"ok": False, "code": exc.code, "error": str(exc)})
+    except Exception as exc:
+        return _j({"ok": False, "code": "failed", "error": str(exc)})
+    return _scr_add(chans, where)
 
 
 def scratch_add_memories(numbers_json: str, where: str) -> str:

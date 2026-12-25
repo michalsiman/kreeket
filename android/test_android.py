@@ -158,6 +158,22 @@ def main() -> None:
     nb = ev("$$('#blk-list > *').length")
     check(nb > 5, f"knihovna bloků: {nb} položek")
     shot("a04-blocks.png")
+    # převaděče ze smoce: v aplikaci se stahují živě (na webu brání CORS)
+    ev("showBlock('repeaters-cz-online')")
+    has = ev("!!document.querySelector('#blk-online')")
+    check(has, "online blok převaděčů ze smoce má tlačítko pro přidání")
+    if has:
+        ev("window.__scrBefore = state.scr.length; askWhere = async () => 'end';"
+           "document.querySelector('#blk-online').click()")
+        added = 0
+        for _ in range(450):
+            added = ev("state.scr.length - window.__scrBefore") or 0
+            if added:
+                break
+            time.sleep(0.1)
+        check(added > 100, f"převaděče ze smoce staženy do dočasného seznamu: {added}")
+        shot("a04b-smoce.png")
+        ev("setScratch(call('scratch_restore','[]').items)")
     ev("showPage('scr')")
     shot("a05-scr.png")
     # spodní lišta: dlouhý popisek se zalomí (ne „Dočasný s…“)

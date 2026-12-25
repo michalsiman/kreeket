@@ -228,8 +228,10 @@ function showPage(p) {
   state.page = p;
   $$(".page").forEach((el) => { el.hidden = el.id !== "page-" + p; });
   // knihovna bloků se otevírá z Dočasného seznamu (jako na desktopu)
-  const navP = p === "blocks" ? "scr" : p === "models" ? "mem" : p;
+  // O programu je záložka Nastavení (nastavení programu jsou v menu dole)
+  const navP = p === "blocks" ? "scr" : p === "models" ? "mem" : p === "about" ? "settings" : p;
   $$("button.nav").forEach((b) => b.classList.toggle("active", b.dataset.page === navP));
+  $$(".set-tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === p));
   if (p === "blocks") ensureBlocks();
   if (p === "models") ensureModels();
   if (p === "radio") renderSettings();
@@ -1290,7 +1292,9 @@ function showBlock(id) {
     + `<td>${esc(ch.tone)}</td><td>${esc(ch.power)}</td><td>${esc(ch.place)}</td>`
     + `<td class="note">${esc(ch.note)}</td></tr>`).join("");
   let insert;
-  if (b.online) insert = `<div class="insert-row faint">${esc(T("web.online_desktop"))}</div>`;
+  const liveOk = b.online && b.provider === "smoce-cz-repeaters" && call("online_supported");
+  if (liveOk) insert = `<div class="insert-row"><button id="blk-online" class="primary">☰ ${esc(T("blk.add"))}</button></div>`;
+  else if (b.online) insert = `<div class="insert-row faint">${esc(T("web.online_desktop"))}</div>`;
   else {
     insert = `<div class="insert-row"><button id="blk-to-scr" class="primary">☰ ${esc(T("blk.add"))}</button></div>`;
     if (!state.info) insert += `<div class="insert-row"><span class="faint">${esc(T("act.need_image"))}</span></div>`;
@@ -1320,6 +1324,26 @@ function showBlock(id) {
   });
   const add = $("#blk-to-scr");
   if (add) add.addEventListener("click", () => addToScratch("block", { id, name: b.name }));
+  const live = $("#blk-online");
+  if (live) live.addEventListener("click", async () => {
+    const where = await askWhere();
+    if (!where) return;
+    live.disabled = true;
+    toast(T("blk.online_fetching", { name: b.name }));
+    let res;
+    try {
+      res = JSON.parse(await state.kw.scratch_add_online.callPromising(id, where, state.lang));
+    } catch (e) { res = { ok: false, error: (e && e.message) || String(e) }; }
+    live.disabled = false;
+    if (!res.ok) {
+      jsLogAdd("WARNING", [`scratch_add_online: ${res.code || ""} ${res.error || ""}`]);
+      toast(T("blk.online_err", { name: b.name, err: res.error || "?" }), true);
+      return;
+    }
+    grids.scr.sel.clear();
+    setScratch(res.items);
+    toast(T("blk.added", { n: res.added, name: b.name }));
+  });
 }
 async function loadBlockFile(file) {
   if (!file) return;
@@ -1663,6 +1687,7 @@ async function runRw(forcePick) {
 // ---------- události ----------
 function wire() {
   $$("button.nav").forEach((b) => b.addEventListener("click", () => showPage(b.dataset.page)));
+  $$(".set-tab").forEach((b) => b.addEventListener("click", () => showPage(b.dataset.tab)));
   $("#lang").addEventListener("change", (e) => setLangPref(e.target.value));
   $("#theme-sel").addEventListener("change", (e) => {
     localStorage.setItem("kreeket.theme", e.target.value);

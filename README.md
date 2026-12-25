@@ -297,7 +297,7 @@ needed (the Android app is [above](#android-app-experimental)):
 
 ## Updates & security
 
-*About → Check for updates* looks for a newer version on GitHub Releases;
+*Settings → About → Check for updates* looks for a newer version on GitHub Releases;
 with *Offer beta versions* it also offers pre-releases. **Update and restart**
 downloads the package for your system, replaces the installed copy and starts
 the new version. Unsaved memories are offered for saving first.

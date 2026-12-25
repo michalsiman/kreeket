@@ -328,6 +328,25 @@ def blankable_scan_to_file(path: str) -> int:
         return 1
 
 
+_SCAN_PROCS: set = set()
+_SCAN_STOP = {"on": False}
+
+
+def blankable_scan_stopped() -> bool:
+    return _SCAN_STOP["on"]
+
+
+def stop_blankable_scan() -> None:
+    """Ukončí běžící pomocné procesy průchodu ovladači (při zavření okna),
+    aby program na konci nečekal, než doběhnou."""
+    _SCAN_STOP["on"] = True
+    for p in list(_SCAN_PROCS):
+        try:
+            p.kill()
+        except Exception:
+            pass
+
+
 def blankable_idents_subprocess(timeout: float = 900.0
                                 ) -> Optional[tuple[str, list[str]]]:
     """Totéž co :func:`blankable_idents`, ale v samostatném procesu (viz
@@ -349,10 +368,18 @@ def blankable_idents_subprocess(timeout: float = 900.0
     if os.name == "nt":
         kw["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     try:
-        res = subprocess.run(cmd, stdin=subprocess.DEVNULL,
-                             stdout=subprocess.DEVNULL,
-                             stderr=subprocess.DEVNULL, timeout=timeout, **kw)
-        if res.returncode != 0:
+        proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL,
+                                stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL, **kw)
+        _SCAN_PROCS.add(proc)
+        try:
+            rc = proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            return None
+        finally:
+            _SCAN_PROCS.discard(proc)
+        if rc != 0:
             return None
         with open(out, "r", encoding="utf-8") as f:
             data = json.load(f)

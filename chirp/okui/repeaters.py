@@ -22,8 +22,10 @@ from typing import Callable, Optional
 
 from chirp.okui.backend import Channel
 
-# Veřejný GPX export (176+ převaděčů ČR). Jen HTTP, ale jde o veřejná data.
-SMOCE_GPX_URL = "http://prevadece.smoce.net/seznam_prevadecu.gpx"
+# Veřejný GPX export (176+ převaděčů ČR), veřejná data.
+SMOCE_GPX_URL = "https://prevadece.smoce.net/seznam_prevadecu.gpx"
+# záloha bez TLS (starší systémy bez certifikátů); Android http nepovolí
+SMOCE_GPX_URL_HTTP = "http://prevadece.smoce.net/seznam_prevadecu.gpx"
 _TIMEOUT = 30
 
 
@@ -136,14 +138,21 @@ def fetch_czech_repeaters(
 
     if progress:
         progress("Stahuji seznam převaděčů…", 10)
-    req = urllib.request.Request(
-        SMOCE_GPX_URL, headers={"User-Agent": "KREEKET-hamradio"})
-    try:
-        with urllib.request.urlopen(req, timeout=_TIMEOUT) as resp:
-            data = resp.read()
-    except Exception as exc:
+    data = None
+    first_exc = None
+    # https server smoce občas spojení shodí → zkusit znovu, pak http
+    for url in (SMOCE_GPX_URL, SMOCE_GPX_URL, SMOCE_GPX_URL_HTTP):
+        req = urllib.request.Request(
+            url, headers={"User-Agent": "KREEKET-hamradio"})
+        try:
+            with urllib.request.urlopen(req, timeout=_TIMEOUT) as resp:
+                data = resp.read()
+            break
+        except Exception as exc:
+            first_exc = first_exc or exc
+    if data is None:
         return FetchResult(
-            [], f"Stažení selhalo ({exc}). Zkuste to prosím později.")
+            [], f"Stažení selhalo ({first_exc}). Zkuste to prosím později.")
 
     if progress:
         progress("Zpracovávám data…", 70)

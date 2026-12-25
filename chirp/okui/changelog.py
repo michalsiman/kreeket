@@ -15,6 +15,44 @@ from chirp.okui import APP_VERSION
 
 # (verze, [body změn])
 ENTRIES: list[tuple[str, list[str]]] = [
+    ("0.2.0-beta.2", [
+        "Menu: Nastavení programu je dole, odděleně od nastavení rádia; "
+        "„O programu“ je jeho druhá záložka.",
+        "Nový model Quansheng UV-K10 Pro (F4HWN Fusion) pro rádia "
+        "s firmwarem F4HWN 8.x – oficiální CHIRP ovladač autora firmwaru: "
+        "kanály i nastavení (GPS, APRS, tlačítka, skenování), jen USB-C "
+        "kabelem. Při čtení se rádio rozpozná samo (K10 Pro i UV-K1/K5 V3 "
+        "se stejným firmwarem).",
+        "Nový model Baofeng UV-5R Mini (Open-UV5R-Mini) pro rádia "
+        "s otevřeným firmwarem Open-UV5R-Mini: přes Bluetooth zapisuje po "
+        "64 B, jak tento firmware vyžaduje, a umí se s rádiem spárovat "
+        "(MENU → BLUETOOTH → BLUETOOTH vypnout a zapnout, kód CODE … zadat "
+        "v počítači nebo telefonu). Původní model UV-5R Mini zůstává beze "
+        "změny pro originální firmware.",
+        "Bluetooth LE i pro Baofeng UV-5R Mini a UV-5G Mini (čtení i zápis "
+        "vyzkoušeny na UV-5R Mini).",
+        "Nastavení rádia: oddělovače „===== … =====“ z ovladačů (F4HWN) "
+        "jsou přehledné nadpisy sekcí a informace ovladače (verze, nápověda) "
+        "obyčejný text místo šedých polí.",
+        "Barva podsvícení (UV-K10 Pro) jako paleta barev místo tří čísel "
+        "jasu červená/zelená/modrá.",
+        "Úprava kanálu: TX frekvenci lze zadat přímo (uloží se jako posun "
+        "nebo split); duplex má srozumitelné popisky (Simplex, + posun, "
+        "− posun, TX vypnuto).",
+        "Naposledy použité modely (3) se nabízejí nahoře, i se způsobem "
+        "připojení (kabel / Bluetooth).",
+        "Prázdný obraz (bez čtení z rádia) jde vytvořit pro další modely.",
+        "Okno se už nesekne po aktualizaci: seznam modelů, které jdou "
+        "otevřít bez rádia, se po změně ovladačů přepočítá v samostatném "
+        "procesu s nízkou prioritou.",
+        "Jádro CHIRP sloučeno s upstreamem (24. 12. 2026) – obrazy .img "
+        "zůstávají plně kompatibilní v obou směrech. Nové ovladače Rocky "
+        "Talkie RT5WV1, Retevis RB48 Plus, Retevis RT24 V2 a Wouxun "
+        "KG-989G; 38 dalších názvů rádií (dříve jen aliasy, např. klony "
+        "UV-5R, BTECH, H-777) je teď samostatně v seznamu modelů; popisy "
+        "nastavení UV-K5 a opravy VX-6 a CTCSS u Kenwoodu. Dále nově Retevis "
+        "RA89R, delší názvy kanálů u Radioddity GS-5B a seznam kanálů US CB.",
+    ]),
     ("0.2.0-beta.1", [
         "Bezpečné aktualizace z GitHubu: „Zkontrolovat aktualizace“ najde "
         "novou verzi (volitelně i beta) a tlačítkem „Aktualizovat a "
@@ -53,13 +91,8 @@ ENTRIES: list[tuple[str, list[str]]] = [
         "roluje dál.",
         "Dialogy mají stejnou horní lištu jako hlavní okno; opraveny "
         "vodorovné posuvníky a šířka levého menu.",
-        "Jádro CHIRP sloučeno s upstreamem (24. 12. 2026) – obrazy .img "
-        "zůstávají plně kompatibilní v obou směrech. Nové ovladače Rocky "
-        "Talkie RT5WV1, Retevis RB48 Plus, Retevis RT24 V2 a Wouxun "
-        "KG-989G; 38 dalších názvů rádií (dříve jen aliasy, např. klony "
-        "UV-5R, BTECH, H-777) je teď samostatně v seznamu modelů; popisy "
-        "nastavení UV-K5 a opravy VX-6 a CTCSS u Kenwoodu. Dále nově Retevis "
-        "RA89R, delší názvy kanálů u Radioddity GS-5B a seznam kanálů US CB.",
+        "Jádro CHIRP sloučeno s upstreamem (15. 12. 2026) – obrazy .img "
+        "zůstávají plně kompatibilní v obou směrech.",
         "Překlady do 18 jazyků: k češtině, slovenštině, angličtině, "
         "němčině, polštině, francouzštině, chorvatštině, srbštině, "
         "černohorštině a ukrajinštině přibyla italština, španělština, "
@@ -67,23 +100,6 @@ ENTRIES: list[tuple[str, list[str]]] = [
         "a hindština. Program se spustí v jazyce systému.",
         "Dlouhé překlady nerozbijí lištu: pole filtru se přizpůsobí textu, "
         "nápověda se zkrátí „…“ (celá v bublině).",
-        "Nastavení rádia: oddělovače „===== … =====“ z ovladačů (F4HWN) "
-        "jsou přehledné nadpisy sekcí a informace ovladače (verze, nápověda) "
-        "obyčejný text místo šedých polí.",
-        "Okno se už nesekne po aktualizaci: seznam modelů, které jdou "
-        "otevřít bez rádia, se po změně ovladačů přepočítá v samostatném "
-        "procesu s nízkou prioritou.",
-        "Nový model Quansheng UV-K10 Pro (F4HWN Fusion) pro rádia "
-        "s firmwarem F4HWN 8.x – oficiální CHIRP ovladač autora firmwaru: "
-        "kanály i nastavení (GPS, APRS, tlačítka, skenování), jen USB-C "
-        "kabelem. Při čtení se rádio rozpozná samo (K10 Pro i UV-K1/K5 V3 "
-        "se stejným firmwarem).",
-        "Nový model Baofeng UV-5R Mini (Open-UV5R-Mini) pro rádia "
-        "s otevřeným firmwarem Open-UV5R-Mini: přes Bluetooth zapisuje po "
-        "64 B, jak tento firmware vyžaduje, a umí se s rádiem spárovat "
-        "(MENU → BLUETOOTH → BLUETOOTH vypnout a zapnout, kód CODE … zadat "
-        "v počítači nebo telefonu). Původní model UV-5R Mini zůstává beze "
-        "změny pro originální firmware.",
     ]),
     ("0.1.0-dev", [
         "Nativní rozhraní Qt (PySide6) – rychlá tabulka pamětí i pro tisíce "

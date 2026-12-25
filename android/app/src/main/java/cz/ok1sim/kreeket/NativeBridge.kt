@@ -51,6 +51,20 @@ class NativeBridge(private val act: MainActivity) {
     @JavascriptInterface
     fun call(name: String, args: String): String = py.callAttr("call", name, args).toString()
 
+    /** Totéž co [call], ale ve vlákně na pozadí (síť, dlouhé výpočty);
+     *  výsledek přijde přes window.__kreeketResolve. */
+    @JavascriptInterface
+    fun callAsync(id: Int, name: String, args: String) {
+        thread(name = "kreeket-call") {
+            val res = try {
+                py.callAttr("call", name, args).toString()
+            } catch (e: Throwable) {
+                JSONObject().put("e", e.message ?: e.toString()).toString()
+            }
+            resolve(id, res)
+        }
+    }
+
     @JavascriptInterface
     fun startRw(id: Int, mode: String, ident: String, linkJson: String, ble: Boolean) {
         thread(name = "kreeket-rw") {

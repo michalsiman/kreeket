@@ -297,7 +297,7 @@ Python není potřeba (aplikace pro Android je [výše](#aplikace-pro-android-po
 
 ## Aktualizace a bezpečnost
 
-*O programu → Zkontrolovat aktualizace* hledá novou verzi v GitHub Releases;
+*Nastavení → O programu → Zkontrolovat aktualizace* hledá novou verzi v GitHub Releases;
 se zaškrtnutým *Nabízet i beta verze* nabízí i předběžné verze. Tlačítko
 **Aktualizovat a restartovat** stáhne balíček pro váš systém, vymění
 nainstalovanou kopii a spustí novou verzi. Neuložené paměti nabídne nejdřív

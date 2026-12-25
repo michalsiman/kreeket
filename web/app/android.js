@@ -107,7 +107,14 @@
           f.callPromising = (...a) => rwCall(name, a);
           return f;
         }
-        return (...args) => pyCall(name, args);
+        const f = (...args) => pyCall(name, args);
+        // dlouhé volání (síť) mimo vlákno stránky – UI se mezitím nezasekne
+        f.callPromising = async (...args) => {
+          const out = JSON.parse(await nativeAsync("callAsync", name, JSON.stringify(args.map(enc))));
+          if (out.e) throw new Error(out.e);
+          return out.r;
+        };
+        return f;
       },
     });
   };
@@ -238,6 +245,8 @@
     } else {
       localStorage.setItem(UPD_LAST, String(Date.now()));
       upd.found = r.found ? r.info : null;
+      const dot = document.querySelector("#set-nav-dot");
+      if (dot) dot.hidden = !upd.found;            // tečka u Nastavení v menu
       if (upd.found) openUpdDialog();
       else if (manual) toast(T("upd.latest"));
     }

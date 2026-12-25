@@ -22,7 +22,8 @@ import types
 
 # --- prostředí prohlížeče ---------------------------------------------------
 builtins._ = getattr(builtins, "_", lambda s, *a, **k: s)
-sys.modules.setdefault("wx", types.ModuleType("wx"))
+from chirp.okui import compat as _compat  # noqa: E402  (bez závislostí)
+_compat.ensure_wx_stub()   # wx s MessageBox → „Zrušit“ (ovladače F4HWN)
 
 
 class _NoSerialPort(Exception):

@@ -1,4 +1,9 @@
-**KREEKET pro Android – zkušební verze 15**
+**KREEKET pro Android – zkušební verze 16**
+
+- **Nový model „Quansheng UV-K10 Pro (F4HWN Fusion)“** pro UV-K10 Pro s firmwarem F4HWN 8.x – oficiální CHIRP ovladač autora firmwaru: kanály i nastavení firmwaru (GPS, APRS, tlačítka, skenování…). Jen USB-C kabelem (přes OTG), tento firmware přes Bluetooth neprogramuje.
+- **Jádro CHIRP aktualizováno (24. 12. 2026):** nové rádio Retevis RA89R, delší názvy kanálů u Radioddity GS-5B, seznam kanálů US CB a drobné opravy ovladačů.
+
+Z verze 15:
 
 - **Jádro CHIRP aktualizováno (19. 12. 2026):** nové ovladače Rocky Talkie RT5WV1, Retevis RB48 Plus, Retevis RT24 V2 a Wouxun KG-989G; 38 dalších názvů rádií (dříve jen aliasy, např. klony UV-5R, BTECH, H-777) je teď přímo v seznamu modelů; popisy nastavení UV-K5, opravy VX-6 a CTCSS u Kenwoodu.
 
@@ -12,4 +17,4 @@ Z verze 13: štítek „Aplikace pro Android“ v O programu, zalamování popis
 
 ---
 
-**KREEKET for Android – test build 15.** CHIRP core updated (19 Dec 2026): new drivers Rocky Talkie RT5WV1, Retevis RB48 Plus, Retevis RT24 V2, Wouxun KG-989G; 38 former alias models now listed directly. From build 14: New model "Baofeng UV-5R Mini (Open-UV5R-Mini)" for radios with the Open-UV5R-Mini firmware: writes in 64-byte blocks over Bluetooth as that firmware requires; the stock model is unchanged. Pairing: on the radio switch MENU → BLUETOOTH → BLUETOOTH off and on, start the transfer within 2 minutes and enter the CODE shown on the radio.
+**KREEKET for Android – test build 16.** New model "Quansheng UV-K10 Pro (F4HWN Fusion)" for the UV-K10 Pro with F4HWN 8.x firmware (official CHIRP driver by the firmware author; USB-C cable only). CHIRP core updated (24 Dec 2026): Retevis RA89R, longer channel names on the Radioddity GS-5B, US CB stock config. From build 15: CHIRP core updated (19 Dec 2026): new drivers Rocky Talkie RT5WV1, Retevis RB48 Plus, Retevis RT24 V2, Wouxun KG-989G; 38 former alias models now listed directly. From build 14: New model "Baofeng UV-5R Mini (Open-UV5R-Mini)" for radios with the Open-UV5R-Mini firmware: writes in 64-byte blocks over Bluetooth as that firmware requires; the stock model is unchanged. Pairing: on the radio switch MENU → BLUETOOTH → BLUETOOTH off and on, start the transfer within 2 minutes and enter the CODE shown on the radio.

@@ -135,6 +135,10 @@ _EXT_MODEL_DRIVERS = {
                  "UV-K10 Pro (F4WAT)"),
     "uv5rmini_open": ("chirp.okui.drivers_ext.uv5rmini_open",
                       "UV-5R Mini", "Open-UV5R-Mini"),
+    # UV-K10 Pro s firmwarem F4HWN Fusion: mluví protokolem UV-K5 (ne
+    # protokolem originálního FW), pozná se v _probe_uvk5 podle bajtu modelu.
+    "f4hwn_k10pro": ("chirp.okui.drivers_ext.f4hwn_k10pro_v8_0_0",
+                     "UV-K10 Pro (F4HWN Fusion)"),
 }
 _model_cache: dict[str, Optional[str]] = {}
 
@@ -147,6 +151,8 @@ def _load_model_driver(key: str) -> Optional[str]:
     ident = None
     try:
         import importlib
+        from chirp.okui import compat
+        compat.ensure_wx_stub()                # některé ovladače dělají `import wx`
         spec = _EXT_MODEL_DRIVERS[key]
         module_path, model = spec[0], spec[1]
         variant = spec[2] if len(spec) > 2 else ""
@@ -210,9 +216,12 @@ def _probe_uvk5(device: str) -> Optional[Detection]:
         return None
     cls = directory.get_radio(UVK5_READ_IDENT)
     pipe = None
+    k10_ident = None
     try:
         pipe = _open_pipe(cls, device, 38400)
         fw = _sayhello(pipe)
+        if fw and "f4hwn" in fw.lower():
+            k10_ident = _probe_f4hwn_k10(pipe)
     except Exception as e:
         LOG.debug("UV-K5 handshake na %s selhal: %s", device, e)
         fw = None
@@ -224,6 +233,10 @@ def _probe_uvk5(device: str) -> Optional[Detection]:
                 pass
     if not fw:
         return None
+    if k10_ident:
+        return Detection(device=device, ident=k10_ident,
+                         label=f"Quansheng UV-K10 Pro ({fw})",
+                         firmware=fw, baud=38400)
     # Pro známé alternativní firmwary použij plnohodnotný (zapisovatelný)
     # ovladač; jinak zůstává read-only náhrada.
     ident = UVK5_READ_IDENT
@@ -239,6 +252,24 @@ def _probe_uvk5(device: str) -> Optional[Detection]:
         label += " – jen čtení"
     return Detection(device=device, ident=ident, label=label,
                      firmware=fw, baud=38400)
+
+
+def _probe_f4hwn_k10(pipe) -> Optional[str]:
+    """F4HWN běží na UV-K1/K5 V3 i na UV-K10 Pro se stejným protokolem;
+    K10 Pro se pozná podle bajtu modelu v odpovědi na pozdrav. Ovladač F4HWN
+    pro K10 Pro pozdrav odmítne (RadioError), když na druhé straně K10 není.
+    Vrátí ident ovladače K10 Pro (F4HWN), nebo None."""
+    ident = _load_model_driver("f4hwn_k10pro")
+    if not ident:
+        return None
+    try:
+        import sys
+        mod = sys.modules[_get_radio(ident).__module__]
+        mod._sayhello(pipe)
+    except Exception as e:
+        LOG.debug("není UV-K10 Pro s F4HWN: %s", e)
+        return None
+    return ident
 
 
 def _probe_uvk10(device: str) -> Optional[Detection]:

@@ -192,10 +192,16 @@ def main() -> None:
       return [o&&o.label, s&&s.label, !!state.kw.ble_capable('Baofeng_UV-5R_Mini_Open-UV5R-Mini')];})()""")
     check(om == ["Baofeng UV-5R Mini (Open-UV5R-Mini)", "Baofeng UV-5R Mini", True],
           f"model Baofeng UV-5R Mini (Open-UV5R-Mini) vedle původního, s Bluetooth {om}")
+    # UV-K10 Pro s F4HWN Fusion: vlastní model, jen kabel, nastavení se sestaví
+    km = ev("""(()=>{const id='Quansheng_UV-K10_Pro_F4HWN_Fusion';
+      const o=state.models.find(m=>m.ident===id);
+      return [o&&o.label, !!state.kw.ble_capable(id)];})()""")
+    check(km == ["Quansheng UV-K10 Pro (F4HWN Fusion)", False],
+          f"model Quansheng UV-K10 Pro (F4HWN Fusion), jen kabel {km}")
 
     # model vybraný hledáním → nabídne i Bluetooth (UV-K10 Pro)
     ev("state.dirty=false; state.info=null; openRw('read'); showModelPicker(true)")
-    ev("(()=>{const i=document.querySelector('#rw-search'); i.value='uv-k10'; i.dispatchEvent(new Event('input'));})()")
+    ev("(()=>{const i=document.querySelector('#rw-search'); i.value='k10 pro (f4wat'; i.dispatchEvent(new Event('input'));})()")
     time.sleep(0.2)
     via = ev("[document.querySelector('#rw-model').value, !document.querySelector('#rw-via').hidden, !!KreeketNative.hasBle(), document.querySelector('#rw-hint').textContent.slice(0, 30)]")
     check(via[0] == "Quansheng_UV-K10_Pro_F4WAT" and (via[1] or not via[2]) and "Prohlížeč" not in via[3],

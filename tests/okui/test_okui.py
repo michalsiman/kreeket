@@ -1252,3 +1252,52 @@ def test_uv5r_mini_open_fw_driver(monkeypatch):
     assert hint and "Open-UV5R-Mini" in hint and "8000" in hint
     assert comm.open_fw_hint(cls.__new__(cls), exc) is None
     assert comm.open_fw_hint(stock, errors.RadioError("Bad ack writing block 0100")) is None
+
+
+def test_uvk10pro_f4hwn_driver(monkeypatch):
+    """UV-K10 Pro s F4HWN Fusion v8: ovladač je v registru, jen kabel (bez
+    BLE), pozdrav F4HWN se rozliší K10 Pro vs. UV-K1/K5 V3 a varovná okna
+    ovladače (wx.MessageBox) bez wx odpoví „Zrušit“."""
+    import sys
+    from chirp import memmap
+    ident = comm._load_model_driver("f4hwn_k10pro")
+    assert ident == "Quansheng_UV-K10_Pro_F4HWN_Fusion"
+    cls = directory.get_radio(ident)
+    assert not getattr(cls, "HAS_BLE", False)
+    mod = sys.modules[cls.__module__]
+    r = cls(memmap.MemoryMapBytes(b"\xff" * mod.MEM_SIZE))
+    assert r.get_features().memory_bounds == (1, 1024)
+    groups = [g.get_name() for g in r.get_settings()]
+    assert "basic" in groups and "gps" in groups
+
+    # bez skutečného wx ovladač pokročilé nahrávání nepovolí, ale nespadne
+    import wx
+    if getattr(wx, "__kreeket_stub__", False):
+        adv = [s for g in r.get_settings() for s in g.walk()
+               if s.get_name() == "upload_advanced"][0]
+        adv.value.set_value(True)
+        assert r.upload_advanced is False
+
+    # detekce: pozdrav F4HWN + bajt modelu K10 → ovladač K10 Pro
+    class Pipe:
+        def close(self):
+            pass
+    import chirp.drivers.uvk5 as uvk5
+    monkeypatch.setattr(comm, "_open_pipe", lambda *a, **k: Pipe())
+    monkeypatch.setattr(uvk5, "_sayhello", lambda p: "F4HWN v8.0.0")
+    monkeypatch.setattr(mod, "_sayhello", lambda p: "F4HWN v8.0.0")
+    det = comm._probe_uvk5("/dev/null")
+    assert det.ident == ident and "UV-K10 Pro" in det.label
+
+    def not_k10(p):
+        raise comm.errors.RadioError("not K10")
+    monkeypatch.setattr(mod, "_sayhello", not_k10)
+    det = comm._probe_uvk5("/dev/null")
+    assert det.ident == "Quansheng_UV-K1_&_UV-K5_V3_F4HWN"
+
+    # cizí firmware se na K10 vůbec neptá
+    called = []
+    monkeypatch.setattr(mod, "_sayhello", lambda p: called.append(1))
+    monkeypatch.setattr(uvk5, "_sayhello", lambda p: "k5_2.01.32")
+    det = comm._probe_uvk5("/dev/null")
+    assert det.ident == comm.UVK5_READ_IDENT and not called

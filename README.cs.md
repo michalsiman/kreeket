@@ -369,13 +369,20 @@ spárovaný telefon nebo počítač: na rádiu v MENU → BLUETOOTH vypněte a z
 položku BLUETOOTH, do 2 minut spusťte přenos a kód, který rádio ukáže
 (CODE …), zadejte v telefonu nebo počítači. Pokusně.
 
+**UV-K10 Pro s firmwarem [F4HWN Fusion](https://github.com/armel/uv-k10pro-firmware-custom)
+8.x** má vlastní model *Quansheng UV-K10 Pro (F4HWN Fusion)* s oficiálním
+CHIRP ovladačem od autora firmwaru: kanály i nastavení firmwaru (GPS, APRS,
+tlačítka, skenování…). Jen USB-C kabelem – tento firmware přes Bluetooth
+neprogramuje. Při čtení ho KREEKET rozpozná sám. Pokusně.
+
 ## Kompatibilita s CHIRPem
 
 Rádiové jádro KREEKETu je přímo CHIRP a pravidelně se slučuje s
 [upstreamem](https://github.com/kk7ds/chirp). Soubory obrazů jsou plně
 zaměnitelné: `.img` uložený v CHIRPu otevřete v KREEKETu a naopak. Jedinou
 výjimkou jsou rádia obsluhovaná vlastními ovladači KREEKETu (UV-K10 Pro
-s firmwarem F4WAT, UV-K1/UV-K5 V3 s F4HWN 7.x, UV-5R Mini s Open-UV5R-Mini)
+s originálním firmwarem, UV-K10 Pro s F4HWN 8.x, UV-K1/UV-K5 V3 s F4HWN 7.x,
+UV-5R Mini s Open-UV5R-Mini)
 — tyto obrazy CHIRP otevře po
 načtení stejného souboru ovladače přes *Help → Developer → Load Module*.
 

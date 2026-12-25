@@ -16,6 +16,15 @@ Obsah:
   (SQ5BPF), EGZUMER, JOC2, F4HWN. Soubor je ponechán beze změny. Umí číst
   i **zapisovat** do stanice s tímto firmwarem.
 
+* ``f4hwn_k10pro_v8_0_0`` – oficiální CHIRP ovladač firmwaru **F4HWN Fusion
+  v8.0.0** pro Quansheng **UV-K10 Pro**. Stažen z vydání projektu
+  https://github.com/armel/uv-k10pro-firmware-custom (asset
+  ``f4hwn.chirp.k10-pro.v8.0.0.py``, release v8.0.0). GPLv2+ (c) Jacek
+  Lipkowski (SQ5BPF), EGZUMER, JOC2, F4HWN. Soubor je ponechán beze změny.
+  V registru „Quansheng UV-K10 Pro (F4HWN Fusion)“. Firmware mluví
+  protokolem UV-K5, K10 Pro se pozná podle bajtu modelu v pozdravu
+  (``comm._probe_f4hwn_k10``). Jen kabel (bez BLE).
+
 * ``uvk10pro_f4wat`` – komunitní CHIRP ovladač pro Quansheng **UV-K10 Pro**
   s **originálním** firmwarem. Stažen beze změny z
   https://github.com/jdenoy/chirp-uvk10pro (``uvk10pro.py`` v0.2.1), GPLv3+

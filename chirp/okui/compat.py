@@ -45,5 +45,12 @@ def ensure_wx_stub() -> None:
         pass
     stub = types.ModuleType("wx")
     stub.GetTranslation = lambda s, *a, **k: s  # type: ignore[attr-defined]
+    # Komunitní ovladače (F4HWN) se před rizikovou volbou (nahrát kalibraci,
+    # pokročilé nastavení) ptají přes wx.MessageBox. Bez wx odpověď „Zrušit“:
+    # riziková volba zůstane vypnutá a nastavení nespadne na AttributeError.
+    for name, val in (("OK", 0x4), ("CANCEL", 0x10), ("CANCEL_DEFAULT", 0x80000000),
+                      ("ICON_WARNING", 0x100)):
+        setattr(stub, name, val)
+    stub.MessageBox = lambda *a, **k: stub.CANCEL  # type: ignore[attr-defined]
     stub.__kreeket_stub__ = True  # type: ignore[attr-defined]
     sys.modules["wx"] = stub

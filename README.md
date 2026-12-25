@@ -369,14 +369,21 @@ lets paired phones and PCs in: on the radio switch MENU → BLUETOOTH →
 BLUETOOTH off and on, start the transfer within 2 minutes and type the code the
 radio shows (CODE …) on the phone or PC. Experimental.
 
+The **UV-K10 Pro with [F4HWN Fusion](https://github.com/armel/uv-k10pro-firmware-custom)
+firmware 8.x** has its own model, *Quansheng UV-K10 Pro (F4HWN Fusion)*, using
+the official CHIRP driver from the firmware author: channels and the
+firmware's settings (GPS, APRS, keys, scanning…). USB-C cable only — this
+firmware does not program over Bluetooth. KREEKET recognises the radio by
+itself when reading. Experimental.
+
 ## Compatibility with CHIRP
 
 KREEKET's radio core is CHIRP itself, and it is merged with
 [upstream CHIRP](https://github.com/kk7ds/chirp) regularly. Image files are
 fully interchangeable: `.img` files saved by CHIRP open in KREEKET and vice
 versa. The only exception are radios served by KREEKET's own additional
-drivers (UV-K10 Pro with F4WAT firmware, UV-K1/UV-K5 V3 with F4HWN 7.x,
-UV-5R Mini with Open-UV5R-Mini) — CHIRP
+drivers (UV-K10 Pro with the original firmware, UV-K10 Pro with F4HWN 8.x,
+UV-K1/UV-K5 V3 with F4HWN 7.x, UV-5R Mini with Open-UV5R-Mini) — CHIRP
 can open those images after loading the same driver file via
 *Help → Developer → Load Module*.
 

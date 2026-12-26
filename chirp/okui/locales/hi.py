@@ -145,6 +145,8 @@ STRINGS = {
     "ch.col.tone": "टोन",
     "ch.col.ctcss": "CTCSS",
     "ch.col.note": "टिप्पणी",
+    "ch.skip": "स्कैन में छोड़ें",
+    "ch.skip_short": "छोड़ें",
     "ch.show_empty": "खाली मेमोरी दिखाएँ",
     "ch.new_title": "नई सूची ({n} मेमोरी)",
     "ch.more": "… और {n} अधिक (पहली {shown} दिखाई जा रही हैं)",

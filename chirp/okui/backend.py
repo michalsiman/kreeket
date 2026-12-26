@@ -453,11 +453,42 @@ def _extract_extra(mem) -> list[dict]:
     return out
 
 
-def _mem_to_channel(mem, number: int | None = None) -> Channel:
+# Přeskočení kanálu při skenování (mem.skip == "S") – standardní pole paměti
+# CHIRPu; GUI ho ukazuje jako první „extra" volbu kanálu, takže je vidět ve
+# sloupcích tabulky i v editoru na desktopu, webu i Androidu.
+SKIP_NAME = "__skip"
+SKIP_LABEL = "Scan skip"
+
+
+def _skip_supported(rf) -> bool:
+    return "S" in (getattr(rf, "valid_skips", None) or [])
+
+
+def _skip_item(mem) -> dict:
+    return {"name": SKIP_NAME, "label": SKIP_LABEL, "kind": "bool",
+            "value": (getattr(mem, "skip", "") or "") == "S"}
+
+
+def _apply_skip(mem, spec, rf=None) -> None:
+    """Zapíše „Scan skip" z extra položek předlohy do ``mem.skip``."""
+    if rf is not None and not _skip_supported(rf):
+        return
+    for it in (getattr(spec, "extra", None) or []):
+        if it.get("name") == SKIP_NAME:
+            mem.skip = "S" if it.get("value") else ""
+            return
+
+
+def _mem_to_channel(mem, number: int | None = None, rf=None) -> Channel:
     """Převede ``chirp_common.Memory`` na zploštělý :class:`Channel`."""
     num = mem.number if number is None else number
     if getattr(mem, "empty", False):
         return Channel(number=num, empty=True)
+    extra = _extract_extra(mem)
+    # ovladač se scan-listy (UV-K10 Pro) řeší přeskočení vlastní volbou
+    if (rf is not None and _skip_supported(rf)
+            and not any(e.get("name") == "scanlist" for e in extra)):
+        extra.insert(0, _skip_item(mem))
     return Channel(
         number=mem.number,
         name=(mem.name or "").strip(),
@@ -471,7 +502,7 @@ def _mem_to_channel(mem, number: int | None = None) -> Channel:
         mode=mem.mode or "",
         power=str(mem.power) if mem.power else "",
         comment=(getattr(mem, "comment", "") or "").strip(),
-        extra=_extract_extra(mem),
+        extra=extra,
     )
 
 
@@ -488,7 +519,7 @@ def read_channels(radio) -> tuple[list[Channel], object]:
             mem = radio.get_memory(i)
         except Exception:
             continue
-        channels.append(_mem_to_channel(mem, number=i))
+        channels.append(_mem_to_channel(mem, number=i, rf=rf))
     return channels, rf
 
 
@@ -498,7 +529,11 @@ def read_one(radio, number: int) -> Channel:
         mem = radio.get_memory(number)
     except Exception:
         return Channel(number=number, empty=True)
-    return _mem_to_channel(mem, number=number)
+    try:
+        rf = radio.get_features()
+    except Exception:
+        rf = None
+    return _mem_to_channel(mem, number=number, rf=rf)
 
 
 # ---- zápis kanálů do radia a uložení ---------------------------------
@@ -581,6 +616,7 @@ def _write_spec(radio, rf, slot: int, spec) -> tuple[bool, str | None]:
         lvl = pick_power(rf, getattr(spec, "power", ""))
         if lvl is not None:
             mem.power = lvl
+        _apply_skip(mem, spec, rf)
         msgs = radio.validate_memory(mem)
         hard = [str(m) for m in msgs
                 if isinstance(m, chirp_common.ValidationError)
@@ -729,7 +765,7 @@ def _apply_extra_to_mem(mem, spec) -> None:
         return
     for it in items:
         name = it.get("name")
-        if not name:
+        if not name or name == SKIP_NAME:
             continue
         try:
             val = group[name].value
@@ -785,6 +821,7 @@ def set_channel(radio, number: int, spec) -> tuple[bool, str | None]:
         if tmode:
             mem.rtone = getattr(spec, "rtone", 88.5) or 88.5
             mem.ctone = getattr(spec, "ctone", 88.5) or 88.5
+        _apply_skip(mem, spec, rf)
         _apply_extra_to_mem(mem, spec)
         msgs = radio.validate_memory(mem)
         hard = [str(m) for m in msgs

@@ -145,6 +145,8 @@ STRINGS = {
     "ch.col.tone": "Тон",
     "ch.col.ctcss": "CTCSS",
     "ch.col.note": "Комментарий",
+    "ch.skip": "Пропускать при сканировании",
+    "ch.skip_short": "Пропуск",
     "ch.show_empty": "Показать пустые каналы",
     "ch.new_title": "Новый список (каналов памяти: {n})",
     "ch.more": "… и ещё {n} (показаны первые {shown})",

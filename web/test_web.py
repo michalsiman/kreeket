@@ -209,7 +209,7 @@ try:
     check(ev("document.querySelector('#show-extra').checked"), "rozšířené sloupce jsou ve výchozím stavu zapnuté")
     ev("document.querySelector('#show-extra').checked=true; document.querySelector('#show-extra').dispatchEvent(new Event('change'))")
     xs = ev("$$('#mem-table thead th.x').map(t=>t.textContent)")
-    check(len(xs) == 3, f"rozšířené sloupce: {xs}")
+    check(len(xs) == 4 and xs[0] == "Přeskočit", f"rozšířené sloupce (první Scan skip): {xs}")
     ev("openEditor(25)")
     nx = ev("$$('#f-extra [data-i]').length")
     ev("""(()=>{const s=$$('#f-extra select').find(x=>[...x.options].some(o=>o.value==='Both'));
@@ -217,7 +217,7 @@ try:
     pt = ev("state.info.channels.find(c=>c.number===25).extra.find(e=>e.name==='pttid').value")
     cell = ev("""(()=>{const tr=document.querySelector('#mem-table tbody tr[data-n="25"]');
                return [...tr.querySelectorAll('td.x')].map(t=>t.textContent).join('|');})()""")
-    check(nx == 3 and pt == "Both" and "Both" in cell, f"rozšířená volba v editoru: PTT ID = {pt}, buňky {cell}")
+    check(nx == 4 and pt == "Both" and "Both" in cell, f"rozšířená volba v editoru: PTT ID = {pt}, buňky {cell}")
     shot("03c-extra-cols.png")
     # lišta tlačítek v Pamětech (jako desktop)
     ev("grids.mem.sel=new Set([26]); renderSel(grids.mem)")
@@ -504,8 +504,9 @@ try:
     nm = ev("state.info.name")
     head = ev("(()=>{const p=state.kw.save_image(); const b=p.toJs(); p.destroy(); return new TextDecoder().decode(b.slice(0,8));})()")
     check(nm.endswith(".csv") and head.startswith("Location"), f"univerzální seznam: {nm}, uloží se jako CSV ({head})")
-    why = ev("document.querySelector('#extra-why').textContent")
-    check("CSV" in why and ev("document.querySelector('#show-extra').disabled"), f"CSV seznam: vysvětlí, proč nejsou rozšířené sloupce ({why})")
+    xs = ev("$$('#mem-table thead th.x').map(t=>t.textContent)")
+    check(xs == ["Přeskočit"] and not ev("document.querySelector('#show-extra').disabled"),
+          f"CSV seznam: rozšířený sloupec jen Scan skip ({xs})")
     check(not ev("document.querySelector('#hide-empty').checked") and ev("$$('#mem-table tbody tr').length") > 100,
           "nový CSV seznam ukazuje prázdné řádky k úpravě")
     ev("openRw('write')")

@@ -460,6 +460,8 @@ STRINGS: dict[str, dict[str, str]] = {
     "ch.col.tone": {"cs": "Tón", "sk": "Tón", "en": "Tone"},
     "ch.col.ctcss": {"cs": "CTCSS", "sk": "CTCSS", "en": "CTCSS"},
     "ch.col.note": {"cs": "Poznámka", "sk": "Poznámka", "en": "Comment"},
+    "ch.skip": {"cs": "Přeskočit při skenování", "sk": "Preskočiť pri skenovaní", "en": "Skip when scanning"},
+    "ch.skip_short": {"cs": "Přeskočit", "sk": "Preskočiť", "en": "Skip"},
     "ch.show_empty": {"cs": "Zobrazit prázdné paměti",
                       "sk": "Zobraziť prázdne pamäte",
                       "en": "Show empty memories"},

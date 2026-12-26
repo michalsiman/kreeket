@@ -193,7 +193,11 @@ def _extra_cols(chans) -> list:
             out = []
             for e in c.extra:
                 m = {k: v for k, v in e.items() if k != "value"}
-                m["label"] = rcfg_tr(m.get("label") or m["name"])
+                if m["name"] == backend.SKIP_NAME:
+                    m["label"] = i18n.t("ch.skip")
+                    m["short"] = i18n.t("ch.skip_short")
+                else:
+                    m["label"] = rcfg_tr(m.get("label") or m["name"])
                 out.append(m)
             return out
     return []

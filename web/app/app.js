@@ -584,7 +584,7 @@ function renderTable() {
   for (const x of xcols) {
     const th = document.createElement("th");
     th.className = "x";
-    th.textContent = x.label;
+    th.textContent = x.short || x.label;
     th.title = x.label;
     head.appendChild(th);
   }

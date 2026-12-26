@@ -145,6 +145,8 @@ STRINGS = {
     "ch.col.tone": "Tom",
     "ch.col.ctcss": "CTCSS",
     "ch.col.note": "Comentário",
+    "ch.skip": "Ignorar na varredura",
+    "ch.skip_short": "Ignorar",
     "ch.show_empty": "Mostrar memórias vazias",
     "ch.new_title": "Nova lista ({n} memórias)",
     "ch.more": "… e mais {n} (exibindo as primeiras {shown})",

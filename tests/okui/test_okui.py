@@ -158,6 +158,32 @@ def test_read_and_extra_roundtrip():
     assert ok, f"round-trip selhal: {warn}"
 
 
+def test_scan_skip_roundtrip_uv5r_mini():
+    """„Scan skip" (mem.skip) je vidět jako první extra volba a dá se změnit."""
+    img = os.path.join(os.path.dirname(__file__), "..", "images",
+                       "Baofeng_UV-5R_Mini.img")
+    if not os.path.exists(img):
+        pytest.skip("chybí obraz UV-5R Mini")
+    radio = backend.open_image(img)
+    chans, _rf = backend.read_channels(radio)
+    c0 = next(c for c in chans if not c.empty)
+    skip = c0.extra[0]
+    assert skip["name"] == backend.SKIP_NAME and skip["kind"] == "bool"
+    want = not skip["value"]
+    extra = [dict(e) for e in c0.extra]
+    extra[0]["value"] = want
+    spec = type("S", (), dict(
+        freq=c0.freq, name=c0.name, mode=c0.mode or "FM", duplex=c0.duplex,
+        offset=c0.offset, tmode=c0.tmode, rtone=c0.rtone, ctone=c0.ctone,
+        dtcs=c0.dtcs, power=c0.power, comment=c0.comment, extra=extra))()
+    ok, warn = backend.set_channel(radio, c0.number, spec)
+    assert ok, warn
+    assert (radio.get_memory(c0.number).skip == "S") is want
+    assert backend.read_one(radio, c0.number).extra[0]["value"] is want
+    # ostatní extra volby (S-CODE…) zůstanou beze změny
+    assert backend.read_one(radio, c0.number).extra[1:] == c0.extra[1:]
+
+
 @pytest.mark.skipif(_first_image() is None, reason="chybí testovací obraz")
 def test_insert_rx_only_preset():
     """RX-only předvolba (duplex off) jde vložit i do rádia bez 'off'."""

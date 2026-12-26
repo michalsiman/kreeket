@@ -145,6 +145,8 @@ STRINGS = {
     "ch.col.tone": "Tone",
     "ch.col.ctcss": "CTCSS",
     "ch.col.note": "Kommentar",
+    "ch.skip": "Hopp over ved skanning",
+    "ch.skip_short": "Hopp over",
     "ch.show_empty": "Vis tomme minner",
     "ch.new_title": "Ny liste ({n} minner)",
     "ch.more": "… og {n} til (viser de første {shown})",

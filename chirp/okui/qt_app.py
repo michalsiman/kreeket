@@ -71,6 +71,9 @@ EXTRA_TR = {
 
 
 def extra_label(en: str) -> str:
+    # „Scan skip" je standardní pole paměti – přeložené ve všech jazycích
+    if en == backend.SKIP_LABEL:
+        return t("ch.skip")
     # EXTRA_TR jsou české popisky ovladačových (anglických) názvů – používej je
     # jen v češtině; v jiných jazycích ponech anglický originál z ovladače
     if i18n.get_lang() == "cs":
@@ -97,6 +100,8 @@ EXTRA_COL_SHORT_EN = {
 
 
 def extra_col_short(name: str) -> str:
+    if name == backend.SKIP_NAME:
+        return t("ch.skip_short")
     table = EXTRA_COL_SHORT if i18n.get_lang() == "cs" else EXTRA_COL_SHORT_EN
     return table.get(name, name)
 

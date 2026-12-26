@@ -145,6 +145,8 @@ STRINGS = {
     "ch.col.tone": "Ton",
     "ch.col.ctcss": "CTCSS",
     "ch.col.note": "Kommentar",
+    "ch.skip": "Hoppa över vid skanning",
+    "ch.skip_short": "Hoppa över",
     "ch.show_empty": "Visa tomma minnen",
     "ch.new_title": "Ny lista ({n} minnen)",
     "ch.more": "… och {n} till (visar de första {shown})",

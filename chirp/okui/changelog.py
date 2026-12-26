@@ -15,6 +15,16 @@ from chirp.okui import APP_VERSION
 
 # (verze, [body změn])
 ENTRIES: list[tuple[str, list[str]]] = [
+    ("0.2.0-beta.3", [
+        "Přeskočení kanálu při skenování (Scan skip): nový sloupec "
+        "„Přeskočit“ mezi dalšími sloupci a zaškrtávátko v úpravě kanálu – "
+        "pro všechna rádia, jejichž ovladač to umí (např. UV-5R Mini), "
+        "i v CSV seznamu. Dřív šel příznak z rádia jen zachovat, ne změnit.",
+        "Bluetooth LE: rádio, které je už připojené k systému (třeba po "
+        "spárování), je vidět v hledání („připojeno k systému“) a KREEKET "
+        "se k němu připojí přes existující spojení – dřív ho nenašel, "
+        "protože připojené rádio nevysílá.",
+    ]),
     ("0.2.0-beta.2", [
         "Menu: Nastavení programu je dole, odděleně od nastavení rádia; "
         "„O programu“ je jeho druhá záložka.",

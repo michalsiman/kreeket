@@ -145,6 +145,8 @@ STRINGS = {
     "ch.col.tone": "Toon",
     "ch.col.ctcss": "CTCSS",
     "ch.col.note": "Opmerking",
+    "ch.skip": "Overslaan bij scannen",
+    "ch.skip_short": "Overslaan",
     "ch.show_empty": "Lege geheugens tonen",
     "ch.new_title": "Nieuwe lijst ({n} geheugens)",
     "ch.more": "… en nog {n} (eerste {shown} getoond)",

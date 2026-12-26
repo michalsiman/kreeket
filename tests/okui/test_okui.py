@@ -2073,3 +2073,47 @@ def test_open_mini_rejects_mixed_replies(monkeypatch):
     pipe.write = always
     with pytest.raises(errors.RadioError, match="another program"):
         r.sync_in()
+
+
+def test_open_mini_channel_options(monkeypatch):
+    """Squelch, krok a modulace kanálu: bajty podle firmwaru, zachování při
+    úpravě a přesunu (CHIRP je maže), „—“ = podle rádia."""
+    r = _zone_radio(monkeypatch)
+
+    def raw(n):
+        return bytes(r.get_mmap()[(n - 1) * 32 + 16:(n - 1) * 32 + 20])
+
+    def opts(n):
+        return {e["name"]: e["value"] for e in backend.read_one(r, n).extra
+                if e["name"].startswith("ow_")}
+    before = r.get_mmap().get_packed()
+    assert opts(1) == {"ow_squelch": "—", "ow_step": "—", "ow_mod": "AUTO"}
+    # hodnoty uložené rádiem: režim 7, varianta 1, AM, krok 12.5, squelch 3
+    r.get_mmap()[16] = bytes([7, 2 | 1 << 2 | 4 << 4, 3,
+                              0x5A ^ (7 + 0x46 + 3)])
+    saved = raw(1)
+    assert opts(1) == {"ow_squelch": "3", "ow_step": "12.5", "ow_mod": "AM"}
+    ch = backend.read_one(r, 1)
+    ch.name = "X"
+    assert backend.set_channel(r, 1, ch)[0]
+    assert raw(1) == saved                      # úprava názvu je nesmaže
+    assert backend.bulk_edit(r, [1], {"power": "Low"})[0] == 1
+    assert raw(1) == saved
+    backend.move_block(r, {1}, 1)
+    assert raw(2) == saved and opts(1)["ow_squelch"] == "—"
+    backend.move_block(r, {2}, -1)
+    # jen squelch: krok zůstane podle rádia (15), bez režimu
+    assert backend.bulk_edit(r, [2, 3], {"extra": {"ow_squelch": "0"}})[0] == 2
+    assert raw(2) == bytes([0, 0xF0, 0, 0x5A ^ 0xF0]) == raw(3)
+    assert opts(2) == {"ow_squelch": "0", "ow_step": "—", "ow_mod": "AUTO"}
+    assert backend.bulk_edit(r, [2], {"extra": {"ow_squelch": "—"}})[0] == 1
+    assert raw(2) == b"\xff" * 4
+    # přepsaný a smazaný kanál nic nezdědí
+    backend.place_channels_at(r, [backend.Channel(number=0, freq=145500000, mode="FM")], 1)
+    assert raw(1) == b"\xff" * 4
+    # zbytek obrazu se nezměnil
+    now = r.get_mmap().get_packed()
+    assert now[3 * 32:] == before[3 * 32:]
+    from chirp.okui.rcfg_names import RCFG_TR
+    from chirp.okui import qt_app
+    assert "Channel squelch" in RCFG_TR and "ow_squelch" in qt_app.EXTRA_COL_SHORT

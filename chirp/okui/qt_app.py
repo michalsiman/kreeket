@@ -56,6 +56,9 @@ CTCSS_OPTS = [""] + [f"{tn:g}" for tn in chirp_common.TONES]
 # v comboboxech zůstávají anglicky (ovladač je páruje podle textu, stejně
 # jako u nastavení rádia). Neznámý popisek se nechá v originále.
 EXTRA_TR = {
+    "Channel squelch": "Squelch kanálu",
+    "Channel step (kHz)": "Krok kanálu (kHz)",
+    "Channel modulation": "Modulace kanálu",
     "Busy channel lockout": "Blokace obsazeného kanálu",
     "Reverse": "Reverz (prohozené RX/TX)",
     "PTT-ID": "PTT-ID (vyslat ID při PTT)",
@@ -95,9 +98,11 @@ EXTRA_COL_SHORT = {
     "signal": "Signal.", "step": "Krok", "sq": "SQ",
     "aprs_ptt": "APRS PTT", "aprs_tx_channel": "APRS TX",
     "aprs_rx_switch": "APRS RX", "scanlist": "Scan-list",
+    "ow_squelch": "SQ", "ow_step": "Krok", "ow_mod": "Modulace",
 }
 # anglické zkratky pro ostatní jazyky (plný popisek je v tooltipu)
 EXTRA_COL_SHORT_EN = {
+    "ow_squelch": "SQ", "ow_step": "Step", "ow_mod": "Modulation",
     "busy": "Busy", "reverse": "Rev", "pttid": "PTT-ID",
     "encrypt": "Scramb", "dtmf_decode_flag": "Dec.sig",
     "signal": "Signal", "step": "Step", "sq": "SQ",

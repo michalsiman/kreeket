@@ -19,6 +19,11 @@ XOR) a má stejné rozložení paměti, takže ovladač je podtřídou CHIRPové
   na 0xC000 celou starou tabulku smaže, proto se po zápisu čte zpět.
   Starší firmware při čtení vrací samé 0xFF a zápis odmítne.
 
+* **Volby kanálu navíc:** bajty 16–19 záznamu kanálu (16 režim aplikace,
+  17 modulace/režim/krok, 18 squelch, 19 kontrolní 0x5A ^ součet). Krok 15
+  a squelch 15 znamenají „podle rádia“. CHIRP tyto bajty při každém zápisu
+  kanálu maže, tady se zachovají a jdou upravit.
+
 * Bluetooth LE: služba Nordic UART (6E400001-…), MTU 23 a jen spárovaný
   telefon/počítač (párování řeší ``chirp.okui.ble`` a aplikace pro Android).
 
@@ -34,10 +39,40 @@ from chirp import chirp_common, directory, errors
 from chirp.drivers import baofeng_common as bfc
 from chirp.drivers import baofeng_uv17Pro as bf
 from chirp.okui import zones
+from chirp.settings import RadioSetting, RadioSettingGroup, \
+    RadioSettingValueList
 from chirp.okui.i18n import t
 
 LOG = logging.getLogger(__name__)
 ZONES_ADDR = 0xC000
+
+# Volby kanálu navíc: název → (popisek, možnosti); „—“ = podle rádia
+_DEF = "—"
+_STEPS = ["2.5", "5", "6.25", "10", "12.5", "20", "25", "50", "100"]
+_CH_EXT = {
+    "ow_squelch": ("Channel squelch", [_DEF] + [str(i) for i in range(10)]),
+    "ow_step": ("Channel step (kHz)", [_DEF] + _STEPS),
+    "ow_mod": ("Channel modulation", ["AUTO", "FM", "AM", "USB"]),
+}
+
+
+def _ext_decode(raw):
+    """4 bajty → (režim, jeho varianta, indexy voleb podle _CH_EXT)."""
+    if raw[3] != 0x5A ^ (sum(raw[:3]) & 0xFF):
+        return 0, 0, {"ow_squelch": 0, "ow_step": 0, "ow_mod": 0}
+    sq, step = raw[2] & 15, raw[1] >> 4
+    return raw[0], raw[1] >> 2 & 3, {
+        "ow_squelch": sq + 1 if sq <= 9 else 0,
+        "ow_step": step + 1 if step < len(_STEPS) else 0,
+        "ow_mod": raw[1] & 3}
+
+
+def _ext_encode(mode, variant, idx):
+    if not (mode or variant or any(idx.values())):
+        return b"\xff" * 4               # nic navíc, jako po zápisu z CHIRPu
+    b17 = idx["ow_mod"] | variant << 2 | ((idx["ow_step"] - 1) & 15) << 4
+    b18 = (idx["ow_squelch"] - 1) & 15
+    return bytes([mode, b17, b18, 0x5A ^ ((mode + b17 + b18) & 0xFF)])
 
 
 @directory.register
@@ -49,6 +84,38 @@ class UV5RMiniOpen(bf.UV5RMini):
     BLE_UP_BLOCK_SIZE = bf.UV5RMini.BLOCK_SIZE
 
     HAS_ZONES = True
+
+    def get_memory(self, number):
+        mem = super().get_memory(number)
+        if mem.empty:
+            return mem
+        at = (number - 1) * 32 + 16
+        mode, variant, idx = _ext_decode(bytes(self._mmap[at:at + 4]))
+        for name, (label, options) in _CH_EXT.items():
+            mem.extra.append(RadioSetting(name, label, RadioSettingValueList(
+                options, current_index=idx[name])))
+        # režim aplikace (např. digitální) neupravujeme, jen jde s kanálem
+        # (Memory.__setattr__ neznámé atributy odmítá)
+        object.__setattr__(mem, "ow_mode", (mode, variant))
+        return mem
+
+    def set_memory(self, mem):
+        extra = mem.extra
+        idx = dict.fromkeys(_CH_EXT, 0)
+        rest = RadioSettingGroup("extra", "Extra")
+        for rs in extra or []:
+            if rs.get_name() in _CH_EXT:
+                idx[rs.get_name()] = int(rs.value)
+            else:
+                rest.append(rs)
+        mem.extra = rest if len(rest) else []
+        try:
+            super().set_memory(mem)      # vlastní volby ovladač CHIRPu nezná
+        finally:
+            mem.extra = extra
+        if not mem.empty:
+            self._mmap[(mem.number - 1) * 32 + 16] = _ext_encode(
+                *getattr(mem, "ow_mode", (0, 0)), idx)
 
     def download_function(self):
         try:

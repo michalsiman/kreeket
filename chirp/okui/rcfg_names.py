@@ -9,6 +9,10 @@ from chirp.okui import i18n
 # --- překlad popisků „Nastavení rádia" do češtiny (fallback = originál) ---
 # (zatím UV-K10 Pro; později lze přesunout do i18n pro víc jazyků)
 RCFG_TR = {
+    # volby kanálu navíc (Open-UV5R-Mini)
+    "Channel squelch": "Squelch kanálu",
+    "Channel step (kHz)": "Krok kanálu (kHz)",
+    "Channel modulation": "Modulace kanálu",
     # skupiny
     "Basic": "Základní", "Display": "Displej", "Side keys": "Boční klávesy",
     "Radio": "Rádio", "DTMF": "DTMF", "5-Tone": "5tónová volba",

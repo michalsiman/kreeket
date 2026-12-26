@@ -3418,7 +3418,7 @@ class KreeketWindow(QMainWindow):
             sig.setObjectName("dim")
             top.addWidget(sig)
         elif d.get("connected"):
-            sig = QLabel(t("conn.ble_connected"))
+            sig = QLabel(t("conn.ble_sysconn"))
             sig.setObjectName("dim")
             top.addWidget(sig)
         v.addLayout(top)
@@ -6071,6 +6071,11 @@ def main(argv=None):
     app.setDesktopFileName("kreeket")
     # zavření okna nečeká na průchod ovladači v pomocném procesu
     app.aboutToQuit.connect(backend.stop_blankable_scan)
+    try:
+        from chirp.okui import ble as _ble
+        app.aboutToQuit.connect(_ble.release_all)   # uvolni rádio
+    except Exception:
+        pass
     win = KreeketWindow()
     win.show()
     QTimer.singleShot(400, win._show_update_result_from_args)

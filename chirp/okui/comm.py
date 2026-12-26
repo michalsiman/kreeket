@@ -456,14 +456,18 @@ def read_memories_ble(ident: str, address: str,
     """
     from chirp.okui import backend, ble
     cls = _get_radio(ident)
-    pipe = ble.BlePipe(address)          # JEDNO připojení (bez reconnectů)
+    pipe = ble.get_pipe(address)         # držené spojení (bez reconnectů)
+    ok = False
     try:
         pairs = pipe.candidate_pairs()
         if not pairs:
             pairs = [(pipe._rx_uuid, pipe._tx_uuid, "")]
+        known = _ble_pair_cache.get(address)
+        if known in [(p[0], p[1]) for p in pairs]:   # osvědčená linka napřed
+            pairs = sorted(pairs, key=lambda p: (p[0], p[1]) != known)
         last_exc = None
         for i, (rx, tx, su) in enumerate(pairs):
-            if i > 0:
+            if (rx, tx) != (pipe._rx_uuid, pipe._tx_uuid):
                 pipe.use_pair(rx, tx)    # jen přepni linku, zůstává připojeno
             # ovladač bez vlastního BLE handshake (Baofeng UV-5R Mini…): BLE
             # modul může po připojení poslat hlášku → zahodit, 1× zopakovat
@@ -495,15 +499,14 @@ def read_memories_ble(ident: str, address: str,
                 "model": getattr(radio, "MODEL", ""),
                 "firmware": "",
             }
+            ok = True
             return channels, info, radio
         raise last_exc or RuntimeError(
             "Přes BLE se nepodařilo navázat spojení s rádiem "
             "(žádná sériová linka neodpověděla).")
     finally:
-        try:
-            pipe.close()
-        except Exception:
-            pass
+        if not ok:
+            ble.drop_pipe(address)
 
 
 def connect_ble(ident: str, address: str) -> str:
@@ -517,19 +520,21 @@ def connect_ble(ident: str, address: str) -> str:
     """
     from chirp.okui import ble
     cls = _get_radio(ident)
-    pipe = ble.BlePipe(address)          # JEDNO připojení (bez reconnectů)
+    pipe = ble.get_pipe(address)         # spojení zůstane pro čtení/zápis
+    ok = False
     try:
         pairs = pipe.candidate_pairs()
         if not pairs:
             pairs = [(pipe._rx_uuid, pipe._tx_uuid, "")]
         last_exc = None
         for i, (rx, tx, su) in enumerate(pairs):
-            if i > 0:
+            if (rx, tx) != (pipe._rx_uuid, pipe._tx_uuid):
                 pipe.use_pair(rx, tx)    # jen přepni linku, zůstává připojeno
             if not hasattr(cls, "_link"):
                 # ovladač bez lehkého handshake (např. Baofeng UV-5R Mini):
                 # ověřili jsme jen spojení a sériovou linku, zbytek ukáže čtení
                 _ble_pair_cache[address] = (rx, tx)
+                ok = True
                 return ("%s %s" % (getattr(cls, "VENDOR", ""),
                                    getattr(cls, "MODEL", ""))).strip() or ident
             radio = cls(pipe)
@@ -544,15 +549,14 @@ def connect_ble(ident: str, address: str) -> str:
             ver = info.get("version", "") if isinstance(info, dict) else ""
             label = ("%s %s" % (getattr(cls, "VENDOR", ""),
                                 getattr(cls, "MODEL", ""))).strip() or ident
+            ok = True
             return (label + ("  " + ver if ver else "")).strip()
         raise last_exc or RuntimeError(
             "Přes BLE se nepodařilo navázat spojení s rádiem "
             "(žádná sériová linka neodpověděla).")
     finally:
-        try:
-            pipe.close()
-        except Exception:
-            pass
+        if not ok:
+            ble.drop_pipe(address)
 
 
 def connect_cable(ident: str, device: str,
@@ -611,8 +615,9 @@ def upload_radio_ble(radio, address: str,
     from chirp.okui import ble
     pair = getattr(radio, "_ble_pair", None) or _ble_pair_cache.get(address)
     rx, tx = pair if pair else (None, None)
-    pipe = ble.BlePipe(address, rx_uuid=rx, tx_uuid=tx)
+    pipe = ble.get_pipe(address, rx_uuid=rx, tx_uuid=tx)
     radio.pipe = pipe
+    ok = False
     radio._obfuscate = False             # BLE = plaintext rámce (viz read)
     if progress:
         radio.status_fn = progress
@@ -621,16 +626,15 @@ def upload_radio_ble(radio, address: str,
             pipe.drain()                 # úvodní hláška BLE modulu (viz čtení)
         try:
             radio.sync_out()
+            ok = True
         except Exception as exc:
             better = _with_hint(radio, exc)
             if better is None:
                 raise
             raise better from exc
     finally:
-        try:
-            pipe.close()
-        except Exception:
-            pass
+        if not ok:
+            ble.drop_pipe(address)
 
 
 def open_fw_hint(radio, exc) -> Optional[str]:

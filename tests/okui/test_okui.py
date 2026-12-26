@@ -1612,3 +1612,107 @@ def test_ble_scan_lists_system_connected_device(monkeypatch):
     assert d["rssi"] is None and d["name"] == "TINY DUCK 26"
     assert asyncio.run(ble._target("db:29:22:b7:6c:83")) is dev
     assert asyncio.run(ble._target("AA:BB:CC:DD:EE:FF")) == "AA:BB:CC:DD:EE:FF"
+
+
+def test_ble_connection_kept_between_operations(monkeypatch):
+    """Připojit → Načíst → Zapsat jde přes JEDNO BLE spojení (rádio s
+    Open-UV5R-Mini po odpojení chvíli nepřijme nové); po chybě se zahodí."""
+    from chirp.okui import ble, comm
+    opened = []
+
+    class FakePipe:
+        def __init__(self, address, rx_uuid=None, tx_uuid=None):
+            self._rx_uuid, self._tx_uuid = "rx", "tx"
+            self.closed = False
+            opened.append(self)
+
+        def candidate_pairs(self):
+            return [("rx", "tx", "nus")]
+
+        def is_connected(self):
+            return not self.closed
+
+        def reset_input_buffer(self):
+            pass
+
+        def use_pair(self, rx, tx):
+            self._rx_uuid, self._tx_uuid = rx, tx
+
+        def drain(self, wait=0.8):
+            return b""
+
+        def close(self):
+            self.closed = True
+
+    class FakeRadio:
+        VENDOR, MODEL = "Test", "Mini"
+        fail = False
+
+        def __init__(self, pipe):
+            self.pipe = pipe
+
+        def sync_in(self):
+            if FakeRadio.fail:
+                raise RuntimeError("bez odpovědi")
+
+        def sync_out(self):
+            pass
+
+    monkeypatch.setattr(ble, "BlePipe", FakePipe)
+    monkeypatch.setattr(ble, "_PIPES", {})
+    monkeypatch.setattr(comm, "_get_radio", lambda ident: FakeRadio)
+    monkeypatch.setattr(backend, "read_channels", lambda r: ([], None))
+    addr = "DB:29:22:B7:6C:83"
+    comm.connect_ble("x", addr)
+    _ch, _info, radio = comm.read_memories_ble("x", addr)
+    comm.upload_radio_ble(radio, addr)
+    assert len(opened) == 1 and not opened[0].closed
+    FakeRadio.fail = True
+    with pytest.raises(RuntimeError):
+        comm.read_memories_ble("x", addr)
+    assert opened[0].closed and addr.upper() not in ble._PIPES
+    FakeRadio.fail = False
+    comm.read_memories_ble("x", addr)          # po chybě nové spojení
+    assert len(opened) == 2
+    ble.release_all()
+    assert opened[1].closed and not ble._PIPES
+
+
+def test_locale_tables_have_no_duplicate_keys():
+    """Zdvojený klíč v tabulce překladů tiše přepíše dřívější text."""
+    import ast
+    import glob
+    base = os.path.dirname(backend.__file__)
+    files = [os.path.join(base, f) for f in ("i18n.py", "i18n_more.py")]
+    files += glob.glob(os.path.join(base, "locales", "*.py"))
+    dup = []
+    for path in files:
+        with open(path, encoding="utf-8") as f:
+            tree = ast.parse(f.read())
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Dict):
+                seen = set()
+                for k in node.keys:
+                    if isinstance(k, ast.Constant):
+                        if k.value in seen:
+                            dup.append((os.path.basename(path), k.value))
+                        seen.add(k.value)
+    assert not dup
+
+
+def test_ble_timeout_has_readable_message(monkeypatch):
+    """Vypršení připojení nesmí skončit prázdnou hláškou a viset vlákno."""
+    from chirp.okui import ble
+    pipes = []
+
+    async def never(self, _timeout):
+        pipes.append(self)
+        raise TimeoutError()
+
+    monkeypatch.setattr(ble.BlePipe, "_aconnect", never)
+    monkeypatch.setattr(ble, "_PIPES", {})
+    with pytest.raises(ble.BleNoAnswerError) as err:
+        ble.get_pipe("DB:29:22:B7:6C:83")
+    assert "MENU" in str(err.value)
+    pipes[0]._thr.join(3)
+    assert not pipes[0]._thr.is_alive() and not ble._PIPES

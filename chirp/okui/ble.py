@@ -14,6 +14,7 @@ sekce „O programu" a poslat.
 from __future__ import annotations
 
 import asyncio
+import concurrent.futures
 import logging
 from typing import Optional
 
@@ -202,24 +203,31 @@ def scan(seconds: float = 8.0) -> list[dict]:
     return devs
 
 
+def _format_gatt(address: str, client) -> str:
+    lines = [f"GATT {address}  (připojeno={client.is_connected})"]
+    for s in client.services:
+        lines.append(f"Služba {s.uuid}  ({s.description})")
+        for ch in s.characteristics:
+            props = ",".join(ch.properties)
+            lines.append(f"  char {ch.uuid}  [{props}]  ({ch.description})")
+            for d in ch.descriptors:
+                lines.append(f"      desc {d.uuid}")
+    return "\n".join(lines)
+
+
 async def _dump(address: str) -> str:
     from bleak import BleakClient
-    lines: list[str] = []
     async with BleakClient(await _target(address), timeout=20.0) as client:
-        lines.append(f"GATT {address}  (připojeno={client.is_connected})")
-        for s in client.services:
-            lines.append(f"Služba {s.uuid}  ({s.description})")
-            for ch in s.characteristics:
-                props = ",".join(ch.properties)
-                lines.append(f"  char {ch.uuid}  [{props}]  ({ch.description})")
-                for d in ch.descriptors:
-                    lines.append(f"      desc {d.uuid}")
-    return "\n".join(lines)
+        return _format_gatt(address, client)
 
 
 def dump_gatt(address: str) -> str:
     """Připojí se k zařízení a vrátí jeho GATT tabulku (a zaloguje ji)."""
-    text = asyncio.run(_dump(address))
+    held = _PIPES.get((address or "").upper())
+    if held is not None and held.is_connected():
+        text = _format_gatt(address, held._client)   # nerušit držené spojení
+    else:
+        text = asyncio.run(_dump(address))
     LOG.info("BLE GATT %s:\n%s", address, text)
     return text
 
@@ -283,6 +291,50 @@ def serial_pairs(address: str):
     return pairs
 
 
+# Otevřená BLE spojení podle adresy – drží se mezi operacemi (Připojit →
+# Načíst → Zapsat). Některá rádia (firmware Open-UV5R-Mini) po odpojení
+# chvíli nepřijmou nové spojení, takže druhé připojení hned po prvním
+# skončilo po 20 s chybou. Rádio drží jen jedno spojení, proto se při
+# ukončení programu (release_all) spojení zavřou.
+_PIPES: dict = {}
+
+
+def get_pipe(address, rx_uuid=None, tx_uuid=None):
+    """Vrátí živé spojení na adresu (znovu použité), jinak nové BlePipe."""
+    key = (address or "").upper()
+    pipe = _PIPES.get(key)
+    if pipe is not None:
+        if pipe.is_connected():
+            LOG.info("BLE: používám otevřené spojení s %s", address)
+            pipe.reset_input_buffer()
+            if rx_uuid and tx_uuid and (rx_uuid, tx_uuid) != (
+                    pipe._rx_uuid, pipe._tx_uuid):
+                pipe.use_pair(rx_uuid, tx_uuid)
+            return pipe
+        _PIPES.pop(key, None)
+        pipe.close()
+    pipe = BlePipe(address, rx_uuid=rx_uuid, tx_uuid=tx_uuid)
+    _PIPES[key] = pipe
+    return pipe
+
+
+def drop_pipe(address) -> None:
+    """Zavře a zapomene spojení (po chybě – příště se připojí znovu)."""
+    pipe = _PIPES.pop((address or "").upper(), None)
+    if pipe is not None:
+        pipe.close()
+
+
+def release_all() -> None:
+    """Zavře všechna držená spojení (ukončení programu)."""
+    for key in list(_PIPES):
+        drop_pipe(key)
+
+
+class BleNoAnswerError(RuntimeError):
+    """Rádio vysílá (nebo je v dosahu), ale spojení do limitu nepřijalo."""
+
+
 class BlePairingError(RuntimeError):
     """Rádio vyžaduje spárování (šifrované spojení) a to se nepodařilo."""
 
@@ -320,7 +372,17 @@ class BlePipe:
         self._loop = asyncio.new_event_loop()
         self._thr = threading.Thread(target=self._run_loop, daemon=True)
         self._thr.start()
-        self._call(self._aconnect(connect_timeout), timeout=connect_timeout + 5)
+        try:
+            self._call(self._aconnect(connect_timeout),
+                       timeout=connect_timeout + 5)
+        except BaseException as exc:
+            self.close()         # nenechat viset vlákno a rozdělané spojení
+            # TimeoutError nemá text – uživatel by viděl jen „BLE chyba: “
+            if isinstance(exc, (TimeoutError, asyncio.TimeoutError,
+                                concurrent.futures.TimeoutError)):
+                from chirp.okui.i18n import t
+                raise BleNoAnswerError(t("ble.no_answer")) from exc
+            raise
 
     # --- smyčka na vlákně ---
     def _run_loop(self):
@@ -399,6 +461,13 @@ class BlePipe:
         LOG.info("BLE linka na %s: RX=%s TX=%s, MTU=%s, zápis bez odpovědi=%s",
                  self._address, rx, tx,
                  getattr(self._client, "mtu_size", "?"), self._write_no_resp)
+
+    def is_connected(self) -> bool:
+        try:
+            return bool(self._client is not None and self._client.is_connected
+                        and self._loop.is_running())
+        except Exception:
+            return False
 
     def use_pair(self, rx, tx):
         """Přepne na jinou dvojici charakteristik bez odpojení."""

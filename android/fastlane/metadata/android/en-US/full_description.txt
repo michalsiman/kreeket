@@ -1,9 +1,10 @@
 KREEKET programs handheld radios – the same core as the popular CHIRP, with a modern interface made for your phone.
 
-• 580+ radios – every model CHIRP supports (Baofeng, Quansheng, Retevis, TYT, Yaesu, Icom, Kenwood, Alinco and more).
+• 600+ radios – every model CHIRP supports (Baofeng, Quansheng, Retevis, TYT, Yaesu, Icom, Kenwood, Alinco and more).
 • USB cable through an OTG adapter – the usual programming-cable chips (CH340, CP210x, FTDI, PL2303) work without drivers.
 • Bluetooth LE – Quansheng UV-K10 Pro and Baofeng UV-5R Mini without a cable.
-• Edit memories right in the table: multi-select, move, insert, delete, enter the TX frequency directly.
+• A clear channel list: tap a channel to edit it, hold to select several – move, insert, delete or edit them all at once. Enter the TX frequency directly.
+• Channel zones for the Baofeng UV-5R Mini with the Open-UV5R-Mini firmware.
 • Radio settings and per-channel extra options for each model.
 • Community channel blocks: PMR446, CB, amateur simplex, marine VHF, shared channels, repeaters – pick and insert.
 • A scratch list to combine channels from several blocks and files.

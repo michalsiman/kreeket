@@ -60,7 +60,10 @@ function setLang(code) {
   applyTexts();
   renderThemeBtn();
   renderTitle();
-  if (state.info) renderTable();
+  if (state.info) {
+    if (state.info.features.extra_cols.length) state.info.features.extra_cols = JSON.parse(state.kw.extra_cols());
+    renderTable();
+  }
   renderScratch();
   renderWhatsNew();
   renderCompat();

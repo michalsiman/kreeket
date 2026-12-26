@@ -17,7 +17,8 @@ varianta github (`app/src/github/AndroidManifest.xml`).
   (stejný podpisový klíč jako APK na GitHubu, jen lokálně).
 - Cílové API 36 (Android 16) – podmínka Google Play pro nové aplikace od 31. 8. 2026.
 - `fastlane/metadata/android/{cs-CZ,en-US}/` – název, krátký a dlouhý popis,
-  ikona 512×512, úvodní obrázek 1024×500, snímky telefonu (`play/graphics.py`).
+  ikona 512×512, úvodní obrázek 1024×500 (`play/graphics.py`) a snímky telefonu
+  1080×1920 (`play/shots.py`, ladicí aplikace v emulátoru).
 - Zásady ochrany soukromí: `docs/PRIVACY.md`
   → <https://github.com/michalsiman/kreeket/blob/main/docs/PRIVACY.md>
 

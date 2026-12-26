@@ -217,6 +217,9 @@ try:
     ev("document.querySelector('#show-extra').checked=true; document.querySelector('#show-extra').dispatchEvent(new Event('change'))")
     xs = ev("$$('#mem-table thead th.x').map(t=>t.textContent)")
     check(len(xs) == 4 and xs[0] == "Přeskočit", f"rozšířené sloupce (první Scan skip): {xs}")
+    # přepnutí jazyka přeloží i popisky dalších údajů, které dává jádro
+    xl = ev("""(()=>{const x=()=>state.info.features.extra_cols.map(c=>c.label), r=[x()]; setLang('en'); r.push(x()); setLang('cs'); r.push(x()); return r;})()""")
+    check("Přeskočit při skenování" in xl[0] and "Skip when scanning" in xl[1] and xl[2] == xl[0], f"jazyk: popisky dalších údajů {xl[0][:1]} → {xl[1][:1]}")
     ev("openEditor(25)")
     nx = ev("$$('#f-extra [data-i]').length")
     ev("""(()=>{const s=$$('#f-extra select').find(x=>[...x.options].some(o=>o.value==='Both'));

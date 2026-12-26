@@ -1,9 +1,10 @@
 KREEKET je program pro programování ručních radiostanic – stejné jádro jako oblíbený CHIRP, s moderním rozhraním pro telefon.
 
-• Přes 580 radiostanic – všechny modely, které podporuje CHIRP (Baofeng, Quansheng, Retevis, TYT, Yaesu, Icom, Kenwood, Alinco a další).
+• Přes 600 radiostanic – všechny modely, které podporuje CHIRP (Baofeng, Quansheng, Retevis, TYT, Yaesu, Icom, Kenwood, Alinco a další).
 • USB kabel přes OTG redukci – běžné čipy programovacích kabelů (CH340, CP210x, FTDI, PL2303) fungují bez ovladačů.
 • Bluetooth LE – Quansheng UV-K10 Pro a Baofeng UV-5R Mini bez kabelu.
-• Úpravy pamětí přímo v tabulce: výběr více řádků, přesun, vkládání, mazání, TX frekvence zadaná přímo.
+• Přehledný seznam kanálů: klepnutím kanál upravíte, podržením jich vyberete víc – přesun, vkládání, mazání i hromadná úprava. TX frekvenci zadáte přímo.
+• Zóny kanálů pro Baofeng UV-5R Mini s firmwarem Open-UV5R-Mini.
 • Nastavení rádia a rozšířené volby kanálů podle modelu.
 • Bloky kanálů od komunity: PMR446, CB, radioamatérské simplexy, námořní VHF, sdílené kanály, převaděče – stačí vybrat a vložit.
 • Dočasný seznam pro skládání kanálů z více bloků a souborů.

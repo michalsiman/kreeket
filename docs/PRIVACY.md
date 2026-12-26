@@ -1,6 +1,6 @@
 # KREEKET – Privacy policy / Zásady ochrany soukromí
 
-*Effective / platné od: 2026-12-17*
+*Effective / platné od: 2026-12-27*
 
 [English](#english) · [Čeština](#čeština)
 
@@ -23,12 +23,14 @@ user accounts, no analytics, no advertising and no tracking.
   devices" permission (Android 12+) or, on Android 8–11, for location, because
   the system requires it for Bluetooth scanning. KREEKET does not determine or
   use your location.
-- **Network access.** The app contacts GitHub only to download the public
-  channel-block library (github.com/michalsiman/kreeket-blocks) and, if you
-  use it, to check for new versions. These are ordinary downloads of public
-  files; GitHub sees the usual technical data of any web request (such as the
-  IP address) under its own privacy policy. No data about you or your radio is
-  sent.
+- **Network access.** The app contacts GitHub to download the public
+  channel-block library (github.com/michalsiman/kreeket-blocks) and, in
+  versions that update themselves, to check for new versions (the Google Play
+  version is updated only by Google Play). When you ask for an online list of
+  repeaters, it is downloaded from its provider: prevadece.smoce.net, or
+  RepeaterBook in the desktop program. These are ordinary downloads; the
+  servers see the usual technical data of any web request (such as the IP
+  address) under their own policies. No data about you or your radio is sent.
 - **Diagnostic log.** The log in *About* stays on your device. It leaves the
   device only if you copy or save it yourself and choose to send it.
 
@@ -54,11 +56,14 @@ uživatelské účty, analytiku, reklamy ani sledování.
   v okolí“ (Android 12+), na Androidu 8–11 o polohu, protože ji systém pro
   vyhledávání Bluetooth zařízení vyžaduje. KREEKET vaši polohu nezjišťuje ani
   nepoužívá.
-- **Přístup k síti.** Aplikace se připojuje jen ke GitHubu: stahuje veřejnou
-  knihovnu bloků kanálů (github.com/michalsiman/kreeket-blocks) a, pokud to
-  používáte, kontroluje nové verze. Jde o běžné stažení veřejných souborů;
-  GitHub vidí obvyklé technické údaje každého webového požadavku (např. IP
-  adresu) podle svých zásad. Žádné údaje o vás ani o vašem rádiu se neodesílají.
+- **Přístup k síti.** Aplikace se připojuje ke GitHubu: stahuje veřejnou
+  knihovnu bloků kanálů (github.com/michalsiman/kreeket-blocks) a ve verzích,
+  které se aktualizují samy, kontroluje nové verze (verzi z Google Play
+  aktualizuje jen Google Play). Když si vyžádáte online seznam převaděčů,
+  stáhne se od jeho poskytovatele: z prevadece.smoce.net, v programu pro
+  počítač i z RepeaterBooku. Jde o běžné stažení; servery vidí obvyklé
+  technické údaje každého webového požadavku (např. IP adresu) podle svých
+  zásad. Žádné údaje o vás ani o vašem rádiu se neodesílají.
 - **Diagnostický log.** Log v sekci *O programu* zůstává v zařízení. Opustí ho
   jen tehdy, když ho sami zkopírujete nebo uložíte a rozhodnete se ho poslat.
 

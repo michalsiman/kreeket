@@ -135,6 +135,7 @@ def whatsnew() -> str:
 
 def strings(lang: str) -> str:
     """Všechny texty rozhraní v jazyce (chybějící → angličtina)."""
+    i18n._current["lang"] = lang       # popisky z jádra (další údaje) ve stejném jazyce
     out = {}
     for key, entry in i18n.STRINGS.items():
         out[key] = entry.get(lang) or entry.get("en") or entry.get("cs") or key

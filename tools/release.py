@@ -25,6 +25,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -99,6 +100,38 @@ def cmd_keys(_a):
             print(name, "(chybí)")
 
 
+def fetch_assets(tag, assets, folder, tries=4):
+    """Stáhne balíčky souběžně; hotové (podle otisku z GitHubu) přeskočí
+    a po výpadku spojení opakuje jen chybějící."""
+    os.makedirs(folder, exist_ok=True)
+    # otisky umí jen API (gh release view je u starších verzí nevrací)
+    digests = dict(line.split("\t") for line in subprocess.run(
+        ["gh", "api", f"repos/{REPO}/releases", "-q",
+         f'.[]|select(.tag_name=="{tag}")|.assets[]|[.name,.digest]|@tsv'],
+        check=True, text=True, capture_output=True).stdout.splitlines())
+
+    def good(x):
+        path = os.path.join(folder, x["name"])
+        return (os.path.exists(path) and os.path.getsize(path) == x["size"]
+                and digests[x["name"]] == "sha256:" + sha256(path))
+
+    def one(x):
+        for i in range(tries):
+            if good(x):
+                return os.path.join(folder, x["name"])
+            try:
+                gh("release", "download", tag, "-p", x["name"], "-D", folder,
+                   "--clobber")
+            except subprocess.CalledProcessError:
+                print(f"{x['name']}: pokus {i + 1} selhal", flush=True)
+        if good(x):
+            return os.path.join(folder, x["name"])
+        raise SystemExit(f"{x['name']}: nepodařilo se stáhnout")
+
+    with ThreadPoolExecutor(4) as pool:
+        return list(pool.map(one, assets))
+
+
 def cmd_sign(a):
     from chirp.okui import updater
     tag = a.tag
@@ -109,9 +142,8 @@ def cmd_sign(a):
         names = [x["name"] for x in info["assets"]
                  if ASSET_RE.match(x["name"])]
         print("Balíčky:", ", ".join(names) or "—")
-        for n in names:
-            gh("release", "download", tag, "-p", n, "-D", tmp, "--clobber")
-        files = [os.path.join(tmp, n) for n in names]
+        files = fetch_assets(tag, [x for x in info["assets"]
+                                   if x["name"] in names], a.dir or tmp)
         manifest = build_manifest(version, info["isPrerelease"], files)
         data = (json.dumps(manifest, indent=2, ensure_ascii=False)
                 + "\n").encode("utf-8")
@@ -160,6 +192,8 @@ def main():
     s.add_argument("--key", default="primary", choices=["primary", "backup"])
     s.add_argument("--publish", action="store_true",
                    help="po podpisu vydání zveřejnit (zrušit koncept)")
+    s.add_argument("--dir", help="složka pro balíčky; při opakování se "
+                   "stáhnou jen chybějící")
     s.set_defaults(fn=cmd_sign)
     v = sub.add_parser("verify")
     v.add_argument("tag")

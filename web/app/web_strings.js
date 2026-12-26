@@ -566,6 +566,13 @@ const WEB_STRINGS = {
     "Jiný port…", "Iný port…", "Other port…", "Anderer Port…", "Inny port…", "Autre port…",
     "Drugi port…", "Drugi port…", "Drugi port…", "Інший порт…", "Altra porta…", "Otro puerto…",
     "Outra porta…", "Другой порт…", "Andere poort…", "Annan port…", "Annen port…", "दूसरा पोर्ट…"),
+  "web.m_more": row("Více", "Viac", "More", "Mehr", "Więcej", "Plus", "Više", "Više", "Više", "Більше", "Altro", "Más", "Mais", "Ещё", "Meer", "Mer", "Mer", "अधिक"),
+  "web.m_add": row("Přidat kanál", "Pridať kanál", "Add channel", "Kanal hinzufügen", "Dodaj kanał", "Ajouter un canal", "Dodaj kanal", "Dodaj kanal", "Dodaj kanal", "Додати канал", "Aggiungi canale", "Añadir canal", "Adicionar canal", "Добавить канал", "Kanaal toevoegen", "Lägg till kanal", "Legg til kanal", "चैनल जोड़ें"),
+  "web.m_full": row("Žádná volná paměť.", "Žiadna voľná pamäť.", "No free memory.", "Kein freier Speicherplatz.", "Brak wolnej pamięci.", "Aucune mémoire libre.", "Nema slobodne memorije.", "Nema slobodne memorije.", "Nema slobodne memorije.", "Немає вільної пам'яті.", "Nessuna memoria libera.", "No hay memorias libres.", "Não há memória livre.", "Нет свободной памяти.", "Geen vrij geheugen.", "Inget ledigt minne.", "Ingen ledig minneplass.", "कोई खाली मेमोरी नहीं।"),
+  "web.m_selall": row("Vybrat vše", "Vybrať všetko", "Select all", "Alle auswählen", "Zaznacz wszystko", "Tout sélectionner", "Odaberi sve", "Izaberi sve", "Izaberi sve", "Вибрати все", "Seleziona tutto", "Seleccionar todo", "Selecionar tudo", "Выбрать всё", "Alles selecteren", "Markera alla", "Velg alle", "सभी चुनें"),
+  "web.m_extra": row("Další údaje", "Ďalšie údaje", "More details", "Weitere Angaben", "Więcej danych", "Plus de détails", "Dodatni podaci", "Dodatni podaci", "Dodatni podaci", "Додаткові дані", "Altri dati", "Más datos", "Mais dados", "Доп. данные", "Meer gegevens", "Fler uppgifter", "Flere detaljer", "और विवरण"),
+  "web.m_unsaved": row("neuloženo", "neuložené", "not saved", "nicht gespeichert", "niezapisane", "non enregistré", "nije spremljeno", "nije sačuvano", "nije sačuvano", "не збережено", "non salvato", "sin guardar", "não guardado", "не сохранено", "niet opgeslagen", "ej sparat", "ikke lagret", "सहेजा नहीं गया"),
+  "web.m_hint": row("Klepnutí = úprava · podržení = výběr", "Ťuknutie = úprava · podržanie = výber", "Tap = edit · hold = select", "Tippen = bearbeiten · halten = auswählen", "Dotknięcie = edycja · przytrzymanie = wybór", "Appui = modifier · appui long = sélectionner", "Dodir = uređivanje · držanje = odabir", "Dodir = izmena · držanje = izbor", "Dodir = izmjena · držanje = izbor", "Дотик = редагування · утримання = вибір", "Tocco = modifica · pressione lunga = selezione", "Toque = editar · mantener = seleccionar", "Toque = editar · manter = selecionar", "Касание = правка · удержание = выбор", "Tik = bewerken · vasthouden = selecteren", "Tryck = redigera · håll = markera", "Trykk = rediger · hold = velg", "टैप = संपादन · दबाए रखें = चयन"),
   "web.hint_rows": row(
     "Klik = výběr · Ctrl/Shift = více řádků · dvojklik = úprava · pravé tlačítko = menu",
     "Klik = výber · Ctrl/Shift = viac riadkov · dvojklik = úprava · pravé tlačidlo = menu",
@@ -811,11 +818,6 @@ const WEB_STRINGS = {
     "Kabel (USB)", "Kabl (USB)", "Kabl (USB)", "Кабель (USB)", "Cavo (USB)", "Cable (USB)",
     "Cabo (USB)", "Кабель (USB)", "Kabel (USB)", "Kabel (USB)", "Kabel (USB)", "केबल (USB)"),
   // krátké popisky tlačítek v horní liště na mobilu
-  "web.m_new": row("Nový", "Nový", "New", "Neu", "Nowy", "Nouveau", "Novi", "Novi", "Novi", "Новий", "Nuovo", "Nuevo", "Novo", "Новый", "Nieuw", "Ny", "Ny", "नया"),
-  "web.m_open": row("Otevřít", "Otvoriť", "Open", "Öffnen", "Otwórz", "Ouvrir", "Otvori", "Otvori", "Otvori", "Відкрити", "Apri", "Abrir", "Abrir", "Открыть", "Openen", "Öppna", "Åpne", "खोलें"),
-  "web.m_save": row("Uložit", "Uložiť", "Save", "Speichern", "Zapisz", "Enregistrer", "Spremi", "Sačuvaj", "Sačuvaj", "Зберегти", "Salva", "Guardar", "Guardar", "Сохранить", "Opslaan", "Spara", "Lagre", "सहेजें"),
-  "web.m_read": row("Z rádia", "Z rádia", "From radio", "Vom Gerät", "Z radia", "Depuis radio", "S radija", "Sa radija", "Sa radija", "З рації", "Da radio", "Desde radio", "Do rádio", "С рации", "Van radio", "Från radio", "Fra radio", "रेडियो से"),
-  "web.m_write": row("Do rádia", "Do rádia", "To radio", "Ins Gerät", "Do radia", "Vers radio", "U radio", "U radio", "U radio", "У рацію", "Su radio", "A radio", "Para rádio", "В рацию", "Naar radio", "Till radio", "Til radio", "रेडियो में"),
   "web.via_ble": row(
     "Bluetooth (pokusně)", "Bluetooth (pokusne)", "Bluetooth (experimental)", "Bluetooth (experimentell)",
     "Bluetooth (eksperymentalnie)", "Bluetooth (expérimental)", "Bluetooth (eksperimentalno)",

@@ -379,7 +379,7 @@ try:
           f"Nastavení dole v menu (mezera {low} px), O programu je záložka Nastavení {act}")
     ev("document.querySelector('#page-about .set-tab[data-tab=settings]').click()")
     check(ev("state.page") == "settings", "záložka zpět na Nastavení")
-    tops = ev("$$('#top .actions > button').map(b=>b.id)")
+    tops = ev("$$('#top .actions button:not(.m-only)').map(b=>b.id)")
     check(tops == ["new-btn", "open-btn", "save-btn", "read-btn", "write-btn"], f"horní lišta jako desktop: {tops}")
     vis = {}
     for pg in ("mem", "radio", "scr", "settings"):
@@ -834,7 +834,7 @@ try:
           f"nekompatibilní prohlížeč: upozornění a zavření ({cm[1][:50]}…)")
     # mobil (úzký displej): menu dole, nic nepřetéká do šířky
     send("Emulation.setDeviceMetricsOverride", width=390, height=844, deviceScaleFactor=2, mobile=True)
-    ev("document.documentElement.dataset.theme='light'; setLang('cs'); showPage('mem')")
+    ev("document.documentElement.dataset.theme='light'; setLang('cs'); grids.mem.sel.clear(); showPage('mem')")
     time.sleep(0.4)
     geo = ev("""(()=>{const n=document.querySelector('#side').getBoundingClientRect();
         const t=document.querySelector('#top');
@@ -854,7 +854,7 @@ try:
         return [Math.round(r.left), Math.round(r.width), Math.round(r.top)];})""")
     shot("21-mobile-empty.png")
     ev("document.querySelector('#mem-main').hidden=__mm[0]; document.querySelector('#mem-empty').hidden=__mm[1]")
-    check(len({x[0] for x in eb}) == 1 and len({x[1] for x in eb}) == 1 and eb[0][2] < eb[1][2] < eb[2][2],
+    check(len({x[0] for x in eb}) == 1 and len({x[1] for x in eb}) == 1 and eb[2][2] < eb[0][2] < eb[1][2],
           f"mobil: úvodní tlačítka pod sebou {eb}")
     # stránka Nový obraz na mobilu: dlouhé tlačítko CSV nepřetéká
     ev("showPage('models')")
@@ -880,27 +880,57 @@ try:
     check(rv == [uvk, "ble", 3, "cable"], f"dialog čtení: poslední model jedním klikem, i s Bluetooth; ruční přepnutí platí {rv}")
     ev("showPage('mem')"); time.sleep(0.3)
     tb = ev("""(()=>{const f=document.querySelector('#mem-filter').getBoundingClientRect();
-        const t=document.querySelector('#mem-main > .toolbar').getBoundingClientRect();
         const a=document.querySelector('#hide-empty').closest('label').getBoundingClientRect();
         const b=document.querySelector('#l-show-extra').getBoundingClientRect();
-        return [Math.round(t.width - f.width), Math.round(Math.abs(a.top - b.top)), Math.round(b.right)];})()""")
-    check(tb[0] <= 2 and tb[1] <= 2 and tb[2] <= 390, f"mobil: filtr přes celou šířku, zaškrtávátka na jednom řádku {tb}")
-    lb = ev("""$$('.actions > button').map(b=>{const m=b.querySelector('.m-lbl');
-        return [m.textContent, m.offsetWidth>0, m.scrollWidth<=m.clientWidth, b.querySelector('span[data-t]:not(.m-lbl)').offsetWidth];})""")
-    check([x[0] for x in lb] == ["Nový", "Otevřít", "Uložit", "Z rádia", "Do rádia"]
-          and all(x[1] and x[2] and x[3] == 0 for x in lb), f"mobil: tlačítka nahoře mají krátké popisky {lb}")
+        return [Math.round(innerWidth - f.width), Math.round(Math.abs(a.top - b.top)), Math.round(b.right)];})()""")
+    check(tb[0] <= 30 and tb[1] <= 2 and tb[2] <= 390, f"mobil: filtr přes celou šířku, přepínače na jednom řádku {tb}")
+    # seznam: dvouřádkové položky bez vodorovného posuvu; klepnutí = úprava,
+    # podržení nebo klepnutí na číslo = výběr s lištou dole místo menu
+    rows = ev("""(()=>{const t=$$('#mem-table tbody tr'), p=document.querySelector('#page-mem');
+        return [t.length, t.every(r=>r.querySelectorAll('td').length===1), p.scrollWidth<=p.clientWidth, $$('.toolbar.d-only').every(e=>e.offsetWidth===0)];})()""")
+    check(rows[0] > 0 and all(rows[1:]), f"mobil: kanály jako položky, bez staré lišty tlačítek {rows}")
+    tap = ev("""(()=>{const r=[], sel=()=>[grids.mem.sel.size, !document.querySelector('#m-selbar').hidden, document.querySelector('#side').offsetHeight>0];
+        document.querySelector('#hide-empty').checked=false; renderTable();
+        const t=$$('#mem-table tbody tr'), dlg=document.querySelector('#edit-dlg');
+        t[0].querySelector('.mr').click(); r.push(dlg.open, sel()); dlg.close();
+        t[0].dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true})); r.push(sel());
+        t[1].querySelector('.mr').click(); r.push(dlg.open, sel());
+        document.querySelector('#m-sel-more').click();
+        r.push([!document.querySelector('#ctx-menu').hidden, $$('#ctx-menu button').length, document.querySelector('#ctx-menu').getBoundingClientRect().right<=390]);
+        return r;})()""")
+    shot("24-mobile-select.png")
+    tap2 = ev("""(()=>{const r=[]; document.querySelector('#ctx-scrim').click(); r.push(document.querySelector('#ctx-menu').hidden);
+        r.push(mobBack(), grids.mem.sel.size, document.querySelector('#m-selbar').hidden);
+        $$('#mem-table tbody tr')[1].querySelector('.mr-n').click(); r.push(grids.mem.sel.size); mobBack();
+        document.querySelector('#m-fab').click(); r.push(document.querySelector('#edit-dlg').open, state.info.channels.find(c=>c.number===state.editing).empty);
+        document.querySelector('#edit-dlg').close(); return r;})()""")
+    check(tap[0] is True and tap[1] == [0, False, True] and tap[2] == [1, True, False] and tap[3] is False and tap[4] == [2, True, False]
+          and tap[5][0] and tap[5][1] >= 5 and tap[5][2], f"mobil: klepnutí = úprava, podržení = výběr, nabídka dole {tap}")
+    check(tap2 == [True, True, 0, True, 1, True, True], f"mobil: Zpět zruší výběr, číslo vybírá, + otevře volnou paměť {tap2}")
+    lb = ev("""['#read-btn','#write-btn'].map(s=>{const b=document.querySelector(s); return [b.textContent.trim(), b.scrollWidth<=b.clientWidth, b.offsetHeight>=44];})""")
+    check([x[0] for x in lb] == ["Načíst z rádia", "Zapsat do rádia"] and all(x[1] and x[2] for x in lb), f"mobil: čtení a zápis celým popiskem {lb}")
+    mm = ev("""(()=>{document.querySelector('#m-more').click(); const t=$$('#ctx-menu button').map(b=>b.textContent); closeCtx(); return t;})()""")
+    check("Nový obraz" in mm and "Otevřít obraz (.img)" in mm and "Vybrat vše" in mm, f"mobil: nabídka ⋮ {mm}")
+    # knihovna bloků: seznam → detail → zpět
+    ev("showPage('blocks'); ensureBlocks()"); time.sleep(0.2)
+    bk = ev("""(()=>{const v=()=>[document.querySelector('.col-list').offsetHeight>0, document.querySelector('.col-detail').offsetHeight>0], r=[v()];
+        $$('#blk-list .item')[0].click(); r.push(v(), mobBack()); r.push(v(), mobBack(), state.page); return r;})()""")
+    check(bk == [[True, False], [False, True], True, [True, False], True, "scr"], f"mobil: knihovna bloků seznam → detail → zpět {bk}")
     ev("showPage('scr')"); shot("21-mobile-scr.png")
     ev("showPage('settings')"); shot("22-mobile-settings.png")
     ev("showPage('radio')"); time.sleep(0.3)
     rg = ev("""(()=>{const p=document.querySelector('#page-radio');
+        const shut=$$('.rcfg-card').filter(c=>c.classList.contains('open')).length;
+        $$('.rcfg-card:not(.open) > h3').forEach(h=>h.click()); setRcfgPending(true);
         p.scrollTop=p.scrollHeight/2;
         const a=document.querySelector('.rcfg-actions').getBoundingClientRect();
         const sw=$$('.rgb-sw').map(b=>b.getBoundingClientRect().right);
         return [$$('#rcfg-groups .rcfg-card').length, p.scrollWidth - p.clientWidth,
-                Math.round(p.getBoundingClientRect().bottom - a.bottom), Math.max(0, ...sw)];})()""")
-    check(rg[0] > 0 and rg[1] <= 0 and abs(rg[2]) <= 1 and rg[3] <= 390,
+                Math.round(p.getBoundingClientRect().bottom - a.bottom), Math.max(0, ...sw), $$('.rcfg-card').length>2 ? shut : 0];})()""")
+    check(rg[0] > 0 and rg[1] <= 0 and abs(rg[2]) <= 1 and rg[3] <= 390 and rg[4] == 0,
           f"mobil: Nastavení rádia se vejde, lišta Uložit dole bez mezery, paleta se zalomí {rg}")
     shot("22b-mobile-radio.png")
+    ev("setRcfgPending(false)")
     ob = ev("[getComputedStyle(document.documentElement).overscrollBehaviorY, getComputedStyle(document.body).overscrollBehaviorY, getComputedStyle(document.querySelector('#page-radio')).overscrollBehaviorY]")
     check(ob == ["none", "none", "contain"], f"mobil: tažení dolů stránku znovu nenačte {ob}")
     ev("showPage('mem'); openEditor(1)")
@@ -911,8 +941,10 @@ try:
     ev("document.querySelector('#edit-dlg').close()")
     send("Emulation.setDeviceMetricsOverride", width=1320, height=840, deviceScaleFactor=1, mobile=False)
     time.sleep(0.3)
-    check(ev("$$('.m-lbl').every(m=>m.offsetWidth===0) && $$('.actions span[data-t]:not(.m-lbl)').every(m=>m.offsetWidth>0)"),
-          "desktop: tlačítka nahoře mají plné popisky, krátké skryté")
+    dk = ev("""(()=>{showPage('mem'); return [$$('.m-only').every(m=>m.offsetWidth===0), $$('.actions span[data-t]').every(m=>m.offsetWidth>0),
+        document.querySelector('#mem-table thead').offsetHeight>0, $$('.toolbar.d-only button').some(b=>b.offsetWidth>0),
+        !document.querySelector('#mem-table .mr')];})()""")
+    check(all(dk), f"desktop: po rozšíření okna zpět tabulka, lišta a plné popisky, nic mobilního {dk}")
     errs = [l for l in logs if l.startswith(("[error]", "[exception]"))]
     check(not errs, "žádné chyby v konzoli")
     # prohlížeč, který aplikaci vůbec nespustí (bez WebAssembly) → jasná hláška

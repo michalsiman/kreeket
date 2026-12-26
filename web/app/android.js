@@ -20,7 +20,7 @@
   // systémové lišty v barvě motivu (pruh nahoře = hlavička, dole = spodní menu)
   function syncBars() {
     const cs = getComputedStyle(document.documentElement);
-    const top = cs.getPropertyValue("--header").trim() || "#1B2220";
+    const top = cs.getPropertyValue(isMob() ? "--bg" : "--header").trim() || "#1B2220";
     const bottom = cs.getPropertyValue("--panel").trim() || "#141917";
     const m = top.match(/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i);
     const lum = m ? (0.299 * parseInt(m[1], 16) + 0.587 * parseInt(m[2], 16) + 0.114 * parseInt(m[3], 16)) : 0;
@@ -141,6 +141,7 @@
     }
     const ctx = document.querySelector("#ctx-menu:not([hidden])");
     if (ctx && typeof closeCtx === "function") { closeCtx(); return true; }
+    if (typeof mobBack === "function" && typeof state !== "undefined" && mobBack()) return true;
     if (typeof state !== "undefined" && state.page && state.page !== "mem") { showPage("mem"); return true; }
     return false;
   };

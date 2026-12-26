@@ -141,11 +141,19 @@ def main() -> None:
     r = ev("(()=>{const b=document.querySelector('#mem-table tbody tr').getBoundingClientRect(); return [Math.min(b.x+60, innerWidth-10), b.y+b.height/2];})()")
     send("Input.synthesizeTapGesture", x=r[0], y=r[1], duration=1200, tapCount=1, gestureSourceType="touch")
     time.sleep(0.5)
-    menu = ev("!document.querySelector('#ctx-menu').hidden && document.querySelector('#ctx-menu').children.length")
-    hint = ev("T('web.hint_rows')")
-    check(bool(menu) and "podržení" in hint, f"podržení prstu otevře menu ({menu} položek), nápověda pro dotyk")
+    hold = ev("[grids.mem.sel.size, !document.querySelector('#m-selbar').hidden, document.querySelector('#edit-dlg').open]")
+    shot("a02c-select.png")
+    ev("document.querySelector('#m-sel-more').click()")
+    menu = ev("!document.querySelector('#ctx-menu').hidden && document.querySelectorAll('#ctx-menu button').length")
+    check(hold == [1, True, False] and bool(menu), f"podržení prstu vybere kanál, lišta dole a nabídka ({menu} položek) {hold}")
     shot("a02b-ctx.png")
-    ev("closeCtx()")
+    bk = ev("[androidBack(), document.querySelector('#ctx-menu').hidden, grids.mem.sel.size, androidBack(), grids.mem.sel.size]")
+    check(bk == [True, True, 1, True, 0], f"Zpět: zavře nabídku, pak zruší výběr {bk}")
+    send("Input.synthesizeTapGesture", x=r[0] + 60, y=r[1], duration=60, tapCount=1, gestureSourceType="touch")
+    time.sleep(0.5)
+    check(ev("document.querySelector('#edit-dlg').open"), "klepnutí na kanál otevře úpravu")
+    shot("a02d-edit.png")
+    ev("androidBack()")
     size = ev("state.kw.save_image().toJs().length")
     check(size and size > 4000, f"uložení obrazu vrací bajty ({size} B)")
 
@@ -187,11 +195,11 @@ def main() -> None:
         ev("setScratch(call('scratch_restore','[]').items)")
     ev("showPage('scr')")
     shot("a05-scr.png")
-    # spodní lišta: dlouhý popisek se zalomí (ne „Dočasný s…“)
+    # spodní lišta: dlouhý popisek se neusekne (ne „Dočasný s…“)
     nav = ev("""(()=>{const s=document.querySelector('button.nav[data-page=scr] > span:nth-child(2)');
       const r=document.createRange(); r.selectNodeContents(s); const lines=r.getClientRects().length;
       return [s.scrollHeight <= s.clientHeight + 1 && s.scrollWidth <= s.clientWidth + 1, lines];})()""")
-    check(nav[0] and nav[1] == 2, f"spodní lišta: popisek Dočasný seznam celý na dva řádky {nav}")
+    check(nav[0] and nav[1] <= 2, f"spodní lišta: popisek Dočasný seznam celý {nav}")
 
     # O programu: štítek aplikace pro Android, verze s buildem, novinky jen odkazem na vydání pro Android
     ev("showPage('about')")

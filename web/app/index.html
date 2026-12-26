@@ -10,8 +10,29 @@
 <link rel="icon" href="icon.png">
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="themes.css">
+<link rel="stylesheet" href="mobile.css" media="(max-width: 760px)">
 </head>
 <body>
+<svg id="icons" width="0" height="0" aria-hidden="true">
+  <symbol id="i-mem" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></symbol>
+  <symbol id="i-radio" viewBox="0 0 24 24"><rect x="6" y="8" width="12" height="13" rx="2.5"/><path d="M9.5 8V2.5M10 12h4"/><circle cx="12" cy="17" r="1.2"/></symbol>
+  <symbol id="i-stack" viewBox="0 0 24 24"><path d="M9 4H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"/><rect x="9" y="2.5" width="6" height="3.5" rx="1"/><path d="M9 11h6M9 15.5h4"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2.2 2.5H19a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l4 4v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M8 4v4.5h7V4M8 20v-6h8v6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3.5V15M7 10.5l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 15.5V4M7 9l5-5 5 5M5 20h14"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path stroke-width="3" d="M12 5.5v.01M12 12v.01M12 18.5v.01"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M20 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-4.5L16 4.5a1.8 1.8 0 0 1 2.6 0l.9.9a1.8 1.8 0 0 1 0 2.6L8.500 19z"/><path d="M14 6.500l3.500 3.500"/></symbol>
+  <symbol id="i-mup" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-mdown" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 12a1.500 1.500 0 0 0 1.500 1.500h6.400a1.500 1.500 0 0 0 1.500-1.500l.8-12M10 11v5.500M14 11v5.500"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.500"/></symbol>
+</svg>
 <div id="loader">
   <img src="icon.png" alt="" width="72" height="72">
   <div class="brand">KREEKET</div>
@@ -27,14 +48,14 @@
       <div><div class="brand">KREEKET</div><div class="sub" data-t="app.subtitle"></div></div>
     </div>
     <nav>
-      <button data-page="mem" class="nav"><span class="ico">▤</span><span data-t="nav.channels"></span><span id="mem-nav-n" class="nav-n"></span></button>
-      <button data-page="radio" class="nav"><span class="ico">◎</span><span data-t="nav.radio_cfg"></span></button>
-      <button data-page="scr" class="nav"><span class="ico">☰</span><span data-t="nav.temp"></span><span id="scr-nav-n" class="nav-n"></span></button>
+      <button data-page="mem" class="nav"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-mem"/></svg></span><span data-t="nav.channels"></span><span id="mem-nav-n" class="nav-n"></span></button>
+      <button data-page="radio" class="nav"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-radio"/></svg></span><span data-t="nav.radio_cfg"></span></button>
+      <button data-page="scr" class="nav"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-stack"/></svg></span><span data-t="nav.temp"></span><span id="scr-nav-n" class="nav-n"></span></button>
     </nav>
     <div class="grow"></div>
     <!-- nastavení programu dole, odděleně od nastavení rádia; O programu je jeho záložka -->
     <nav class="nav-bottom">
-      <button data-page="settings" class="nav"><span class="ico">⚙</span><span data-t="nav.settings"></span><span id="set-nav-dot" class="nav-dot" hidden>●</span></button>
+      <button data-page="settings" class="nav"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-gear"/></svg></span><span data-t="nav.settings"></span><span id="set-nav-dot" class="nav-dot" hidden>●</span></button>
     </nav>
     <div class="side-foot">
       <span class="badge" data-t="web.experimental"></span>
@@ -45,13 +66,18 @@
     <div id="compat" hidden><span id="compat-msg"></span>
       <button id="compat-close" class="small" data-t="conn.ble_close"></button></div>
     <header id="top">
+      <button id="m-back" class="m-only ib" data-t-title="radios.back" hidden><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button>
       <h1 id="title"></h1>
+      <div id="subtitle" class="m-only"></div>
       <div class="actions">
-        <button id="new-btn"><span>＋</span> <span data-t="web.new_nav"></span><span class="m-lbl" data-t="web.m_new"></span></button>
-        <button id="open-btn"><span>📂</span> <span data-t="app.open_image"></span><span class="m-lbl" data-t="web.m_open"></span></button>
-        <button id="save-btn" class="primary" disabled><span>💾</span> <span data-t="app.save_image"></span><span class="m-lbl" data-t="web.m_save"></span></button>
-        <button id="read-btn" class="rw-read"><span>↓</span> <span data-t="rw.read"></span><span class="m-lbl" data-t="web.m_read"></span></button>
-        <button id="write-btn" class="rw-write" disabled><span>↑</span> <span data-t="rw.write"></span><span class="m-lbl" data-t="web.m_write"></span></button>
+        <button id="new-btn"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></span> <span data-t="web.new_nav"></span></button>
+        <button id="open-btn"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg></span> <span data-t="app.open_image"></span></button>
+        <button id="save-btn" class="primary" disabled><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-save"/></svg></span> <span data-t="app.save_image"></span></button>
+        <div class="rw-pair">
+          <button id="read-btn" class="rw-read"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg></span> <span data-t="rw.read"></span></button>
+          <button id="write-btn" class="rw-write" disabled><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-up"/></svg></span> <span data-t="rw.write"></span></button>
+        </div>
+        <button id="m-more" class="m-only ib" data-t-title="web.m_more" hidden><svg class="i" aria-hidden="true"><use href="#i-more"/></svg></button>
         <input id="file-in" type="file" accept=".img,.csv" hidden>
         <input id="scr-file" type="file" accept=".img,.csv,.txt" hidden>
         <input id="blk-file" type="file" accept=".json,application/json" hidden>
@@ -61,23 +87,27 @@
     <!-- Paměti -->
     <section id="page-mem" class="page">
       <div id="mem-empty" class="empty">
+        <img src="icon.png" alt="" class="m-only">
         <p data-t="web.start"></p>
         <div class="row">
-          <button id="empty-open" class="primary"><span>📂</span> <span data-t="app.open_image"></span></button>
-          <button id="empty-new"><span>＋</span> <span data-t="web.new_nav"></span></button>
+          <button id="empty-open" class="primary"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg></span> <span data-t="app.open_image"></span></button>
+          <button id="empty-new"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></span> <span data-t="web.new_nav"></span></button>
         </div>
-        <button id="empty-read" class="rw-read"><span>↓</span> <span data-t="rw.read"></span></button>
+        <button id="empty-read" class="rw-read"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg></span> <span data-t="rw.read"></span></button>
         <p class="faint" data-t="web.privacy"></p>
         <p class="faint" data-t="web.cable_info"></p>
       </div>
       <div id="mem-main" hidden>
-        <div class="toolbar">
+        <div class="toolbar search">
           <input id="mem-filter" type="search" data-t-ph="ch.filter_hint">
-          <label class="chk"><input id="hide-empty" type="checkbox"> <span data-t="ch.hide_empty"></span></label>
-          <label class="chk" id="l-show-extra"><input id="show-extra" type="checkbox"> <span data-t="ch.show_extra"></span></label>
-          <span id="extra-why" class="faint"></span>
         </div>
-        <div class="toolbar">
+        <div class="toolbar chips">
+          <label class="chk"><input id="hide-empty" type="checkbox"> <span data-t="ch.hide_empty"></span></label>
+          <label class="chk" id="l-show-extra"><input id="show-extra" type="checkbox"> <span class="d-only" data-t="ch.show_extra"></span><span class="m-only" data-t="web.m_extra"></span></label>
+          <span id="extra-why" class="faint"></span>
+          <span class="faint m-only" data-t="web.m_hint"></span>
+        </div>
+        <div class="toolbar d-only">
           <button id="mem-edit" data-t="ed.edit"></button>
           <button id="mem-up">↑ <span data-t="ed.move_up"></span></button>
           <button id="mem-down">↓ <span data-t="ed.move_down"></span></button>
@@ -106,9 +136,9 @@
     <!-- Dočasný seznam -->
     <section id="page-scr" class="page" hidden>
       <p class="faint" data-t="temp.intro"></p>
-      <div class="toolbar">
-        <button id="scr-lib"><span>▦</span> <span data-t="blk.title"></span></button>
-        <button id="scr-import"><span>📂</span> <span data-t="temp.import"></span></button>
+      <div class="toolbar tiles">
+        <button id="scr-lib"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg></span> <span data-t="blk.title"></span></button>
+        <button id="scr-import"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg></span> <span data-t="temp.import"></span></button>
         <input id="scr-filter" type="search" data-t-ph="temp.filter_hint">
         <span id="scr-count" class="faint"></span>
       </div>
@@ -118,7 +148,7 @@
         <button id="scr-insert" class="primary" data-t="temp.insert_btn"></button>
       </div>
       <p id="scr-need-main" class="warn" data-t="temp.need_main"></p>
-      <div class="toolbar">
+      <div class="toolbar d-only">
         <button id="scr-edit" data-t="ed.edit"></button>
         <button id="scr-up">↑ <span data-t="ed.move_up"></span></button>
         <button id="scr-down">↓ <span data-t="ed.move_down"></span></button>
@@ -146,7 +176,7 @@
     <section id="page-radio" class="page" hidden>
       <p id="rcfg-msg" class="faint"></p>
       <div id="rcfg-body" hidden>
-        <p class="faint" data-t="rcfg.intro"></p>
+        <p class="faint d-only" data-t="rcfg.intro"></p>
         <p class="warn">⚠ <span data-t="rcfg.warn"></span></p>
         <div id="rcfg-groups"></div>
         <div class="rcfg-actions"><button id="rcfg-save" class="primary" data-t="rcfg.save"></button></div>
@@ -155,7 +185,7 @@
 
     <!-- Knihovna bloků -->
     <section id="page-blocks" class="page" hidden>
-      <p class="back-row"><button id="blk-back" type="button" class="btn-link">← <span data-t="nav.temp"></span></button></p>
+      <p class="back-row d-only"><button id="blk-back" type="button" class="btn-link">← <span data-t="nav.temp"></span></button></p>
       <div class="split">
         <div class="col-list">
           <input id="blk-search" type="search" data-t-ph="blk.search_ph">
@@ -166,8 +196,8 @@
           <div id="blk-list" class="list"></div>
           <div id="blk-status" class="faint"></div>
           <div class="row">
-            <button id="blk-update" data-t="blk.update"></button>
-            <button id="blk-file-btn" data-t="blk.from_file"></button>
+            <button id="blk-update" class="d-only" data-t="blk.update"></button>
+            <button id="blk-file-btn" class="d-only" data-t="blk.from_file"></button>
             <a class="btn-link" href="https://github.com/michalsiman/kreeket-blocks#how-to-add-a-block" target="_blank" rel="noopener" data-t="blk.howto"></a>
           </div>
         </div>
@@ -178,7 +208,7 @@
     <!-- Nový obraz podle modelu -->
     <section id="page-models" class="page" hidden>
       <p data-t="web.pick_model"></p>
-      <p><button id="new-csv"><span>＋</span> <span data-t="web.new_csv"></span></button></p>
+      <p><button id="new-csv"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></span> <span data-t="web.new_csv"></span></button></p>
       <div id="model-recent" class="recent-row" hidden></div>
       <h3 class="models-head" data-t="radios.models_heading"></h3>
       <input id="model-search" type="search" data-t-ph="radios.search_hint">
@@ -192,24 +222,40 @@
     <section id="page-settings" class="page" hidden>
       <div class="set-tabs"><button class="set-tab" data-tab="settings" data-t="nav.settings"></button><button class="set-tab" data-tab="about" data-t="nav.about"></button></div>
       <div class="settings">
+        <div>
         <h3 data-t="settings.connection"></h3>
+        <div class="set-card">
         <div class="set-row"><span data-t="web.set_model"></span> <b id="set-model"></b>
           <button id="set-model-forget" data-t="web.forget"></button></div>
         <div class="set-row"><span data-t="web.set_ports"></span> <b id="set-ports"></b>
           <button id="set-ports-forget" data-t="web.forget"></button></div>
         <p class="faint" data-t="web.cable_info"></p>
+        </div></div>
+        <div>
         <h3 data-t="settings.appearance"></h3>
+        <div class="set-card">
         <label class="set-row"><span data-t="settings.theme"></span> <select id="theme-sel"></select></label>
+        </div></div>
+        <div>
         <h3 data-t="settings.language"></h3>
+        <div class="set-card">
         <label class="set-row"><span data-t="settings.language"></span> <select id="lang"></select></label>
+        </div></div>
+        <div>
         <h3 data-t="settings.radio"></h3>
+        <div class="set-card">
         <label class="chk"><input id="set-confirm-rw" type="checkbox"> <span data-t="settings.confirm_rw"></span></label>
         <p class="faint" data-t="settings.confirm_rw_hint"></p>
         <label class="chk"><input id="set-warn-del" type="checkbox"> <span data-t="web.set_warn_delshift"></span></label>
+        </div></div>
+        <div>
         <h3 data-t="settings.repeaters"></h3>
+        <div class="set-card">
         <p class="faint" data-t="web.repeaters_desktop"></p>
+        </div></div>
         <div id="set-upd" hidden>
           <h3 data-t="web.upd_section"></h3>
+          <div class="set-card">
           <div class="set-row"><span data-t="web.upd_installed"></span> <b id="set-upd-ver"></b>
             <button id="set-upd-check" data-t="about.check_update"></button></div>
           <div class="set-row" id="set-upd-new" hidden><b id="set-upd-new-txt" class="accent"></b>
@@ -217,6 +263,7 @@
           <label class="chk"><input id="set-upd-auto" type="checkbox"> <span data-t="web.upd_auto"></span></label>
           <label class="chk"><input id="set-upd-beta" type="checkbox"> <span data-t="about.beta_opt"></span></label>
           <p class="faint" id="set-upd-last"></p>
+          </div>
         </div>
       </div>
     </section>
@@ -252,7 +299,16 @@
         <pre id="log-view" hidden></pre>
       </div>
     </section>
+    <button id="m-fab" class="m-only" data-t-title="web.m_add" hidden><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
   </main>
+  <div id="m-selbar" class="m-only" hidden>
+    <button id="m-sel-x" data-t-title="ed.clear_sel"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg><span id="m-sel-n"></span></button>
+    <button id="m-sel-edit"><svg class="i" aria-hidden="true"><use href="#i-edit"/></svg><span data-t="ed.edit"></span></button>
+    <button id="m-sel-up"><svg class="i" aria-hidden="true"><use href="#i-mup"/></svg><span data-t="ed.move_up"></span></button>
+    <button id="m-sel-down"><svg class="i" aria-hidden="true"><use href="#i-mdown"/></svg><span data-t="ed.move_down"></span></button>
+    <button id="m-sel-del"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg><span data-t="ed.erase"></span></button>
+    <button id="m-sel-more"><svg class="i" aria-hidden="true"><use href="#i-more"/></svg><span data-t="web.m_more"></span></button>
+  </div>
 </div>
 
 <dialog id="edit-dlg">
@@ -276,7 +332,7 @@
       <div class="zone-chks" id="f-zones"></div>
     </div>
     <div id="f-extra-box" hidden>
-      <h4 data-t="ch.show_extra"></h4>
+      <h4><span class="d-only" data-t="ch.show_extra"></span><span class="m-only" data-t="web.m_extra"></span></h4>
       <div class="form" id="f-extra"></div>
     </div>
     <div id="edit-err" class="err"></div>
@@ -389,10 +445,12 @@
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script src="web_strings.js"></script>
+<script src="mobile.js"></script>
 <script src="compat.js"></script>
 <script src="serial.js"></script>
 <script src="pyodide/pyodide.js"></script>
 <script src="app.js"></script>
+<div id="ctx-scrim" class="m-only" hidden></div>
 <div id="ctx-menu" role="menu" hidden></div>
 </body>
 </html>

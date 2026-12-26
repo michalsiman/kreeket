@@ -25,6 +25,11 @@ body {
 a { color: var(--accent); }
 .faint { color: var(--dim); font-size: 12.5px; }
 .grow { flex: 1; }
+/* jen mobilní rozložení (mobile.css) */
+@media (min-width: 760.02px) { .m-only { display: none !important; } }
+#icons { position: absolute; }
+.i { width: 1.2em; height: 1.2em; vertical-align: -.25em; flex: none; fill: none; stroke: currentColor;
+  stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
 button, select, input {
@@ -85,9 +90,8 @@ main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
   background: var(--header); border-bottom: 1px solid var(--line);
 }
 #top h1 { font-size: 16px; margin: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.actions { display: flex; gap: 8px; }
-.actions .m-lbl { display: none; }
-#top.no-actions .actions > button { display: none !important; }
+.actions, .rw-pair { display: flex; gap: 8px; }
+#top.no-actions .actions button { display: none !important; }
 .page { flex: 1; overflow: auto; overscroll-behavior-y: contain; padding: 14px 18px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 
 /* paměti */
@@ -160,52 +164,6 @@ dialog h3 { margin: 0 0 12px; }
 #toast.show { opacity: 1; }
 #toast.error { border-color: var(--err); color: var(--err); }
 
-@media (max-width: 760px) {
-  /* mobil: obsah nahoře, menu jako spodní lišta s ikonami (jako aplikace) */
-  #app { flex-direction: column; height: 100vh; height: 100dvh; }
-  main { order: 1; flex: 1; min-height: 0; }
-  #side {
-    order: 2; width: auto; flex-direction: row; padding: 0; border-right: none;
-    border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom);
-  }
-  #side .brand-row, #side .grow, #side .side-foot { display: none; }
-  #side nav { flex-direction: row; flex: 3 1 0; gap: 0; }
-  /* spodní lišta: 3 + Nastavení, všechna tlačítka stejně široká */
-  #side nav.nav-bottom { flex: 1 1 0; border-top: none; padding-top: 0; margin-top: 0; }
-  .nav-dot { position: absolute; top: 3px; right: 50%; margin-right: -22px; }
-  button.nav {
-    flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; padding: 7px 2px 6px;
-    border-left: none; border-top: 3px solid transparent; border-radius: 0; font-size: 10.5px;
-    position: relative; text-align: center; line-height: 1.15;
-  }
-  /* dlouhý popisek (Dočasný seznam) se zalomí na dva řádky místo useknutí */
-  button.nav { justify-content: flex-start; }
-  button.nav > span:nth-child(2) {
-    max-width: 100%; overflow: hidden; overflow-wrap: break-word; white-space: normal;
-    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
-  }
-  button.nav .ico { width: auto; font-size: 17px; }
-  button.nav.active { border-top-color: var(--accent); }
-  button.nav .nav-n { position: absolute; top: 3px; right: 50%; margin-right: -26px; font-size: 10px; }
-  /* horní lišta: název + tlačítka jen ikonami (popisek v title) */
-  #top { padding: 8px 10px; gap: 8px; }
-  #top h1 { font-size: 14.5px; }
-  .actions { gap: 4px; flex: none; }
-  .actions > button { padding: 6px 9px; min-width: 36px; }
-  .page { padding: 10px; }
-  .toolbar { gap: 6px; }
-  .toolbar > button { padding: 4px 9px; font-size: 13px; }
-  .toolbar input[type=search] { flex: 1 1 160px; min-width: 0; }
-  .split { flex-direction: column; }
-  .col-list { width: auto; max-height: 45vh; }
-  .form { grid-template-columns: 1fr; }
-  dialog { width: calc(100vw - 16px); max-width: none; max-height: 90dvh; overflow: auto; padding: 14px; }
-  .dlg-btns { flex-wrap: wrap; }
-  .set-row select { min-width: 0; flex: 1; }
-  .grid-list { grid-template-columns: 1fr 1fr !important; }
-  td.note { max-width: 180px; }
-  .rcfg-rgb { flex-wrap: wrap; }
-}
 .col-detail td.note { white-space: normal; min-width: 220px; }
 #theme-btn { text-align: left; }
 
@@ -267,7 +225,6 @@ tbody tr.sel td.n { font-weight: 700; }
 .zone-members label, .zone-chks label { display: flex; gap: 8px; align-items: center; padding: 3px 0; color: var(--text); }
 .zone-chks { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 #f-zones-box h4 { margin: 14px 0 8px; color: var(--dim); font-size: 13px; }
-@media (max-width: 560px) { .zone-cols { grid-template-columns: 1fr; } .zone-members { height: 200px; } }
 #f-extra-box h4 { margin: 14px 0 8px; color: var(--dim); font-size: 13px; }
 td.x { color: var(--dim); }
 th.x { white-space: nowrap; max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
@@ -348,51 +305,6 @@ label.chk.off { opacity: .55; }
 #compat span { flex: 1; }
 #load-msg.fatal { color: var(--err, #c33); max-width: 420px; text-align: center; }
 
-/* mobil – Nastavení rádia (až za základními pravidly, ať je přebije):
-   jeden sloupec, pole se vejdou do šířky, paleta se zalomí, lišta Uložit až dole */
-@media (max-width: 760px) {
-  .rcfg-card { padding: 10px 12px 12px; }
-  .rcfg-grid { grid-template-columns: minmax(0, 1fr); }
-  .rcfg-item { grid-template-columns: minmax(0, 45%) minmax(0, 1fr); }
-  .rcfg-vals select, .rcfg-vals input[type=text], .rcfg-vals input[type=number] { max-width: none; }
-  .rcfg-rgb .rgb-box { flex: 1 1 100%; min-width: 0; }
-  .rcfg-actions { bottom: -10px; padding-bottom: 10px; }
-}
-
-/* mobil – horní lišta: název na prvním řádku, pod ním pět tlačítek
-   s ikonou a krátkým popiskem (samotné ikony byly matoucí) */
-@media (max-width: 760px) {
-  #top { flex-wrap: wrap; row-gap: 6px; }
-  #top h1 { flex: 1 1 100%; }
-  .actions { flex: 1 1 100%; gap: 5px; }
-  .actions > button {
-    flex: 1 1 0; min-width: 0; padding: 5px 2px 4px;
-    display: flex; flex-direction: column; align-items: center; gap: 1px; line-height: 1.15;
-  }
-  .actions > button > span:first-child { font-size: 16px; }
-  .actions > button > span[data-t]:not(.m-lbl) { display: none; }
-  .actions > button > .m-lbl {
-    display: block; font-size: 10.5px; max-width: 100%;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-}
-
-/* mobil – Paměti / Dočasný seznam: filtr přes celou šířku, zaškrtávátka
-   vedle sebe na jednom řádku, vysvětlivka pod nimi drobně */
-@media (max-width: 760px) {
-  #mem-main > .toolbar:first-child { gap: 6px 14px; }
-  #mem-filter, #scr-filter { flex: 1 1 100%; width: 100%; }
-  #mem-main > .toolbar:first-child .chk { font-size: 14px; white-space: nowrap; }
-  #extra-why { flex: 1 1 100%; font-size: 12.5px; margin-top: -4px; }
-  #extra-why:empty { display: none; }
-}
-
-/* mobil – úvodní obrazovka: tři tlačítka pod sebou, stejně široká */
-@media (max-width: 760px) {
-  #mem-empty > .row { flex-direction: column; align-items: stretch; width: min(100%, 320px); gap: 12px; }
-  #mem-empty > .row button, #empty-read { width: min(100%, 320px); justify-content: center; }
-}
-
 /* naposledy použité modely – pod sebou, název vlevo, kabel/Bluetooth vpravo */
 .recent-row { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin: 6px 0 14px; max-width: 460px; }
 .recent-head { font-weight: 600; margin-bottom: 2px; }
@@ -401,4 +313,3 @@ label.chk.off { opacity: .55; }
 .recent-chip .rc-via { color: var(--dim); font-size: 12.5px; white-space: nowrap; }
 /* dlouhý text tlačítka (CSV) se na úzkém displeji zalomí, nepřeteče */
 #new-csv { max-width: 100%; white-space: normal; text-align: left; height: auto; }
-@media (max-width: 760px) { .recent-row { max-width: none; } .recent-row .recent-chip { padding: 10px 14px; font-size: 15px; } }

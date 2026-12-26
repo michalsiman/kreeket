@@ -15,6 +15,18 @@ from chirp.okui import APP_VERSION
 
 # (verze, [body změn])
 ENTRIES: list[tuple[str, list[str]]] = [
+    ("0.2.0-beta.7", [
+        "Zóny kanálů pro UV-5R Mini s firmwarem Open-UV5R-Mini (od verze "
+        "1.0.24): tlačítko „Zóny…“ nad pamětmi, sloupec Zóny, zařazení "
+        "v úpravě kanálu i hromadně v „Upravit vybrané…“. Při posunu, "
+        "vložení a mazání jdou zóny s kanály. Do rádia se zapíšou spolu "
+        "s kanály, jen když se změnily.",
+        "Open-UV5R-Mini: čtení kontroluje každou odpověď rádia, takže když "
+        "je k němu připojený ještě jiný program, skončí chybou místo "
+        "poškozeného obrazu.",
+        "Open-UV5R-Mini: zápis nebo další čtení jde spustit hned po "
+        "předchozím, dřív rádio první 3 sekundy odmítalo.",
+    ]),
     ("0.2.0-beta.6", [
         "Bluetooth LE na Linuxu: k rádiu s firmwarem Open-UV5R-Mini se dá "
         "připojit opakovaně, i po zavření a otevření programu. Bluetooth "

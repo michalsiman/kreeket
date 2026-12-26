@@ -1,4 +1,10 @@
-**KREEKET pro Android – zkušební verze 20**
+**KREEKET pro Android – zkušební verze 21**
+
+- **Zóny kanálů** pro UV-5R Mini s firmwarem Open-UV5R-Mini (od verze 1.0.24): tlačítko „Zóny…“ nad pamětmi, zařazení kanálů i v úpravě kanálu a v „Upravit vybrané…“. Do rádia se zapíšou spolu s kanály, jen když se změnily. Na počítači vyzkoušeno na skutečném rádiu, na telefonu zatím ne – mějte prosím zálohu rádia.
+- **Bezpečnější čtení** (Open-UV5R-Mini): kontroluje se každá odpověď rádia a další zápis nebo čtení jde spustit hned po předchozím.
+- **Bluetooth:** když rádio na připojení neodpoví, aplikace poradí, co zkusit.
+
+Z verze 20:
 
 - **Upravit vybrané…:** když vyberete víc kanálů, tlačítko Upravit otevře hromadnou úpravu. Zaškrtnuté vlastnosti (výkon, mód, tón, Přeskočit při skenování, BCL, PTT ID, S-CODE…) dostanou všechny vybrané kanály, ostatní hodnoty zůstanou.
 

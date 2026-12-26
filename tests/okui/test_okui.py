@@ -1716,3 +1716,42 @@ def test_ble_timeout_has_readable_message(monkeypatch):
     assert "MENU" in str(err.value)
     pipes[0]._thr.join(3)
     assert not pipes[0]._thr.is_alive() and not ble._PIPES
+
+
+def test_header_checkbox_selects_all():
+    """Políčko v hlavičce: označí vše / odznačí vše, neřadí; klik mimo řadí."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+    from chirp.okui import qt_app
+    QApplication.instance() or QApplication([])
+    w = qt_app.KreeketWindow()
+    radio = backend.open_image(_mini_img())
+    chans, feats = backend.read_channels(radio)
+    w.radio, w.channels, w.features, w.conn_label = radio, chans, feats, "test"
+    w._show_channels()
+    w.resize(1100, 500)
+    w.show()                     # bez rozvržení hlavička klik nezpracuje
+    QApplication.processEvents()
+    m, hh = w.model, w.table.horizontalHeader()
+    used = {c.number for c in chans if not c.empty}
+    box = hh.box_rect().center()
+
+    def click(pos):
+        QTest.mouseClick(hh.viewport(), Qt.LeftButton, Qt.NoModifier, pos)
+
+    order = hh.sortIndicatorOrder()
+    assert m.check_state() == Qt.Unchecked
+    click(box)
+    assert m.checked == used and m.check_state() == Qt.Checked
+    m.toggle_checked(min(used))
+    assert m.check_state() == Qt.PartiallyChecked
+    click(box)
+    assert m.checked == used
+    click(box)
+    assert m.checked == set() and hh.sortIndicatorOrder() == order
+    click(QPoint(hh.sectionViewportPosition(qt_app.COL_NUM) + 50, box.y()))
+    assert m.checked == set() and hh.sortIndicatorOrder() != order
+    w.hide()

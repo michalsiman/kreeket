@@ -24,7 +24,8 @@ LOG = logging.getLogger(__name__)
 
 from PySide6.QtCore import (Qt, QAbstractTableModel, QModelIndex, QObject,
                             QRunnable, QThreadPool, Signal, QItemSelectionModel,
-                            QSize, QPointF, QRectF, QTimer, QUrl, QEvent)
+                            QSize, QPoint, QPointF, QRect, QRectF, QTimer,
+                            QUrl, QEvent)
 from PySide6.QtGui import (QAction, QBrush, QColor, QFont, QIcon, QPixmap,
                            QPainter, QPen, QPolygonF, QKeySequence,
                            QDesktopServices)
@@ -1050,6 +1051,22 @@ class ChannelModel(QAbstractTableModel):
         self._emit_check_refresh()
         self.app._update_sel_label()
 
+    def check_state(self):
+        """Stav políčka v hlavičce: zatrženo vše / část / nic (z neprázdných
+        zobrazených kanálů, stejně jako Ctrl+A)."""
+        nums = {c.number for c in self.visible
+                if not getattr(c, "empty", False)}
+        if nums and nums <= self.checked:
+            return Qt.Checked
+        return Qt.PartiallyChecked if self.checked else Qt.Unchecked
+
+    def toggle_all(self):
+        """Klik na políčko v hlavičce: označí vše, nebo vše odznačí."""
+        if self.check_state() == Qt.Checked:
+            self.set_checked(set())
+        else:
+            self.check_all_visible()
+
     def set_hover(self, row):
         if row == self._hover:
             return
@@ -1184,12 +1201,81 @@ class ChannelModel(QAbstractTableModel):
 
 # ======================= pohled + delegát =======================
 
+class CheckHeader(QHeaderView):
+    """Hlavička tabulky kanálů s políčkem „označit vše“ v prvním sloupci.
+    Klik mimo políčko dál řadí a tažení přesouvá sloupce."""
+    BOX = 14
+
+    def __init__(self, parent=None):
+        super().__init__(Qt.Horizontal, parent)
+        self._on_box = False
+
+    def box_rect(self):
+        x = self.sectionViewportPosition(COL_NUM) + 9
+        return QRect(x, (self.height() - self.BOX) // 2, self.BOX, self.BOX)
+
+    def _hit(self, e):
+        # o pár bodů větší plocha, ať se políčko dobře trefuje
+        return (e.button() == Qt.LeftButton
+                and isinstance(self.model(), ChannelModel)
+                and self.box_rect().adjusted(-5, -5, 5, 5).contains(e.pos()))
+
+    def paintSection(self, painter, rect, logical):
+        painter.save()
+        super().paintSection(painter, rect, logical)
+        painter.restore()
+        m = self.model()
+        if logical != COL_NUM or not isinstance(m, ChannelModel):
+            return
+        state = m.check_state()
+        r = self.box_rect()
+        painter.save()
+        painter.setRenderHint(QPainter.Antialiasing)
+        full = state == Qt.Checked
+        painter.setPen(QPen(QColor(T.ACCENT if full else T.DIM), 1))
+        painter.setBrush(QColor(T.ACCENT if full else T.PANEL))
+        painter.drawRoundedRect(r, 3, 3)
+        if full:
+            painter.setPen(QPen(QColor(T.PANEL), 2))
+            painter.drawPolyline([r.topLeft() + QPoint(3, 7),
+                                  r.topLeft() + QPoint(6, 10),
+                                  r.topLeft() + QPoint(11, 4)])
+        elif state == Qt.PartiallyChecked:
+            painter.setPen(QPen(QColor(T.ACCENT), 2))
+            painter.drawLine(r.left() + 3, r.center().y() + 1,
+                             r.right() - 2, r.center().y() + 1)
+        painter.restore()
+
+    def mousePressEvent(self, e):
+        self._on_box = self._hit(e)
+        if self._on_box:
+            self.model().toggle_all()
+            e.accept()
+            return
+        super().mousePressEvent(e)
+
+    def mouseReleaseEvent(self, e):
+        if self._on_box:                 # klik na políčko nesmí řadit
+            self._on_box = False
+            e.accept()
+            return
+        super().mouseReleaseEvent(e)
+
+    def mouseDoubleClickEvent(self, e):
+        self.mousePressEvent(e)
+
+
 class ChannelView(QTableView):
     def __init__(self):
         super().__init__()
+        self.setHorizontalHeader(CheckHeader(self))
         self.setMouseTracking(True)
         self._anchor = -1
         self._presel = None
+
+    def dataChanged(self, *args):
+        super().dataChanged(*args)
+        self.horizontalHeader().viewport().update()   # políčko „označit vše“
 
     def keyPressEvent(self, e):
         m = self.model()

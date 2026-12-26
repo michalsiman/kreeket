@@ -31,6 +31,17 @@ def adb(*a, check=True):
     return subprocess.run([ADB, *a], capture_output=True, text=True, check=check).stdout
 
 
+def open_mini_image() -> str:
+    """Obraz UV-5R Mini uložený s modelem Open-UV5R-Mini, base64."""
+    with open(os.path.join(ROOT, "tests", "images", "Baofeng_UV-5R_Mini.img"), "rb") as f:
+        data = f.read()
+    sep = b"\x00\xffchirp\xeeimg\x00\x01"
+    body = data.split(sep)[0]
+    info = {"rclass": "UV5RMiniOpen", "vendor": "Baofeng", "model": "UV-5R Mini",
+            "variant": "Open-UV5R-Mini", "chirp_version": "daily-20260101"}
+    return base64.b64encode(body + sep + base64.b64encode(json.dumps(info).encode())).decode()
+
+
 def main() -> None:
     fails = []
     logs = []
@@ -201,6 +212,21 @@ def main() -> None:
     ev("showPage('about')")
     back2 = ev("androidBack()")
     check(back1 and not open_after and back2 and ev("state.page") == "mem", "Zpět: zavře dialog, pak Paměti")
+
+    # zóny kanálů (jen Open-UV5R-Mini): přidat, zařadit, sloupec, uložení v obrazu
+    img = open_mini_image()
+    ev(f"""(async()=>{{const s=atob('{img}'); const u=new Uint8Array(s.length);
+        for (let i=0;i<s.length;i++) u[i]=s.charCodeAt(i);
+        await openFile(new File([u],'open-mini.img'));}})()""")
+    ev("""(()=>{document.querySelector('#mem-zones').click();
+        document.querySelector('#zone-name').value='PMR'; document.querySelector('#zone-add').click();
+        document.querySelectorAll('#zone-members input')[2].click();})()""")
+    shot("a20-zones.png")
+    z = ev("[document.querySelector('#zones-dlg').open, JSON.parse(state.kw.zones_info()).zones]")
+    ev("document.querySelector('#zone-close').click()")
+    time.sleep(0.4)                      # tabulka se překreslí až po zavření okna
+    n = ev("state.info.channels.filter(c=>(c.zones||[]).includes('PMR')).length")
+    check(z[0] and len(z[1]) == 1 and "PMR" in str(z[1]) and n == 1, f"zóny kanálů: {z} {n}")
 
     # Open-UV5R-Mini: vlastní model vedle původního, oba přes Bluetooth
     om = ev("""(()=>{const o=state.models.find(m=>m.ident==='Baofeng_UV-5R_Mini_Open-UV5R-Mini');

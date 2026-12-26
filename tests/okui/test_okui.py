@@ -184,6 +184,80 @@ def test_scan_skip_roundtrip_uv5r_mini():
     assert backend.read_one(radio, c0.number).extra[1:] == c0.extra[1:]
 
 
+def _mini_img():
+    img = os.path.join(os.path.dirname(__file__), "..", "images",
+                       "Baofeng_UV-5R_Mini.img")
+    if not os.path.exists(img):
+        pytest.skip("chybí obraz UV-5R Mini")
+    return img
+
+
+def test_bulk_edit_power_skip_extra():
+    """Upravit vybrané…: výkon, Scan skip a extra volba u více kanálů;
+    název, kmitočet a nezaškrtnuté volby zůstanou."""
+    radio = backend.open_image(_mini_img())
+    chans, rf = backend.read_channels(radio)
+    used = [c for c in chans if not c.empty][:3]
+    assert len(used) == 3
+    powers = [str(p) for p in rf.valid_power_levels]
+    target = next(p for p in powers if p != used[0].power)
+    scode = next(e for e in used[0].extra if e["name"] == "scode")
+    new_scode = next(x for x in scode["choices"] if x != scode["value"])
+    done, warns = backend.bulk_edit(
+        radio, [c.number for c in used] + [9999],
+        {"power": target, "extra": {backend.SKIP_NAME: True,
+                                    "scode": new_scode}})
+    assert done == 3 and not warns
+    for old in used:
+        c = backend.read_one(radio, old.number)
+        assert c.power == target
+        assert (c.name, c.freq, c.mode, c.tmode) == (
+            old.name, old.freq, old.mode, old.tmode)
+        ex = {e["name"]: e["value"] for e in c.extra}
+        assert ex[backend.SKIP_NAME] is True and ex["scode"] == new_scode
+        oldex = {e["name"]: e["value"] for e in old.extra}
+        for k in oldex:
+            if k not in (backend.SKIP_NAME, "scode"):
+                assert ex[k] == oldex[k], k
+
+
+def test_set_channel_keeps_and_sets_power():
+    radio = backend.open_image(_mini_img())
+    chans, rf = backend.read_channels(radio)
+    c0 = next(c for c in chans if not c.empty)
+    other = next(str(p) for p in rf.valid_power_levels if str(p) != c0.power)
+    from dataclasses import replace
+    ok, _ = backend.set_channel(radio, c0.number, replace(c0, power=other))
+    assert ok and backend.read_one(radio, c0.number).power == other
+
+
+def test_bulk_dialog_changes():
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication
+    from chirp.okui import qt_app
+    QApplication.instance() or QApplication([])
+    radio = backend.open_image(_mini_img())
+    chans, feats = backend.read_channels(radio)
+    used = [c for c in chans if not c.empty][:2]
+    app = type("A", (), {"features": feats})()
+    cols = [dict(e) for e in used[0].extra]
+    dlg = qt_app.BulkEditDialog(None, app, used, cols)
+    assert dlg.changes() == {}
+    for cb, key, w, meta in dlg._rows:
+        if key == "power":
+            cb.setChecked(True)
+            assert w.isEnabled()
+            w.setCurrentIndex(w.count() - 1)
+        if meta and meta["name"] == backend.SKIP_NAME:
+            cb.setChecked(True)
+            w.setChecked(True)
+    ch = dlg.changes()
+    assert ch["power"] == str(feats.valid_power_levels[-1])
+    assert ch["extra"] == {backend.SKIP_NAME: True}
+    assert "mode" not in ch
+
+
 @pytest.mark.skipif(_first_image() is None, reason="chybí testovací obraz")
 def test_insert_rx_only_preset():
     """RX-only předvolba (duplex off) jde vložit i do rádia bez 'off'."""

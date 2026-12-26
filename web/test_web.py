@@ -163,7 +163,7 @@ try:
     check(not ev("document.querySelector('#ctx-menu').hidden") and ev("grids.mem.sel.size") == 3,
           "pravé tlačítko otevře menu a nechá výběr")
     shot("03b-context-menu.png")
-    ev("$$('#ctx-menu button')[2].click()")   # ↓ Dolů
+    ev("$$('#ctx-menu button').find(b=>b.textContent.startsWith('↓')).click()")   # ↓ Dolů
     after = names(25, 31)
     check(after[1] == before[4] and after[2:5] == before[1:4] and ev("[...grids.mem.sel].join(',')") == "27,28,29",
           f"posun dolů: {after}")
@@ -219,6 +219,29 @@ try:
                return [...tr.querySelectorAll('td.x')].map(t=>t.textContent).join('|');})()""")
     check(nx == 4 and pt == "Both" and "Both" in cell, f"rozšířená volba v editoru: PTT ID = {pt}, buňky {cell}")
     shot("03c-extra-cols.png")
+    # Upravit vybrané… (hromadná úprava): výkon + Přeskočit u 26–28
+    before_b = ev("state.info.channels.filter(c=>[26,27,28].includes(c.number)).map(c=>[c.name,c.freq,c.mode])")
+    ev("grids.mem.sel=new Set([26,27,28]); renderSel(grids.mem); document.querySelector('#mem-edit').click()")
+    bt = ev("[document.querySelector('#bulk-dlg').open, document.querySelector('#bulk-title').textContent, $$('#bulk-rows label.chk').length, $$('#bulk-rows select:disabled').length>0]")
+    shot("03e-bulk.png")
+    pw = ev("state.info.features.powers")
+    cur_p = ev("state.info.channels.find(c=>c.number===26).power")
+    pw = [x for x in pw if x != cur_p]          # pw[-1] = jiný výkon než teď
+    ev(f"""(()=>{{const rows=state.bulkRows;
+        const p=rows.find(r=>r.key==='power'); p.cb.checked=true; p.cb.dispatchEvent(new Event('change')); p.ctl.value={json.dumps(pw[-1])};
+        const k=rows.find(r=>r.meta&&r.meta.name==='__skip'); k.cb.checked=true; k.cb.dispatchEvent(new Event('change')); k.ctl.value='1';
+        document.querySelector('#bulk-apply').click();}})()""")
+    after_b = ev("""state.info.channels.filter(c=>[26,27,28].includes(c.number)).map(c=>[c.power,
+        c.extra.find(e=>e.name==='__skip').value, c.name, c.freq, c.mode])""")
+    check(bt[0] and "3" in bt[1] and bt[2] >= 5 and bt[3]
+          and not ev("document.querySelector('#bulk-dlg').open")
+          and all(a[0] == pw[-1] and a[1] is True and a[2:] == b for a, b in zip(after_b, before_b)),
+          f"Upravit vybrané: výkon a Přeskočit u 3 kanálů, zbytek beze změny {bt} {after_b}")
+    ev("grids.mem.sel=new Set([26,27]); renderSel(grids.mem)")
+    click_row(26, button="right")
+    ctx = ev("$$('#ctx-menu button').map(b=>b.textContent)")
+    ev("closeCtx()")
+    check(any("Upravit vybrané" in x and "(2)" in x for x in ctx), f"kontextové menu nabízí Upravit vybrané {ctx[:3]}")
     # lišta tlačítek v Pamětech (jako desktop)
     ev("grids.mem.sel=new Set([26]); renderSel(grids.mem)")
     nm = ev("state.info.channels.find(c=>c.number===26).name")

@@ -248,6 +248,10 @@ tbody tr.sel td.n { font-weight: 700; }
 .rcfg-vals { display: flex; gap: 6px; flex-wrap: wrap; }
 .rcfg-vals select, .rcfg-vals input[type=text], .rcfg-vals input[type=number] { min-width: 0; width: 100%; max-width: 260px; }
 .rcfg-actions { margin-top: 14px; position: sticky; bottom: -14px; padding: 8px 0 14px; background: var(--bg); }
+.bulk-grid { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; align-items: center; margin: 10px 0; }
+.bulk-grid label.chk { color: var(--text); white-space: nowrap; }
+.bulk-grid select, .bulk-grid input:not([type=checkbox]) { width: 100%; font-size: 14px; }
+.bulk-grid :disabled { opacity: .5; }
 #f-extra-box h4 { margin: 14px 0 8px; color: var(--dim); font-size: 13px; }
 td.x { color: var(--dim); }
 th.x { white-space: nowrap; max-width: 170px; overflow: hidden; text-overflow: ellipsis; }

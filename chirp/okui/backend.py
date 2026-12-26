@@ -11,7 +11,7 @@ struktury, se kterými se pohodlně pracuje v UI.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace as _dc_replace
 from typing import Optional
 
 import os
@@ -821,6 +821,11 @@ def set_channel(radio, number: int, spec) -> tuple[bool, str | None]:
         if tmode:
             mem.rtone = getattr(spec, "rtone", 88.5) or 88.5
             mem.ctone = getattr(spec, "ctone", 88.5) or 88.5
+        if tmode == "DTCS" and getattr(spec, "dtcs", 0):
+            mem.dtcs = int(spec.dtcs)
+        lvl = pick_power(rf, getattr(spec, "power", ""))
+        if lvl is not None:
+            mem.power = lvl
         _apply_skip(mem, spec, rf)
         _apply_extra_to_mem(mem, spec)
         msgs = radio.validate_memory(mem)
@@ -833,6 +838,42 @@ def set_channel(radio, number: int, spec) -> tuple[bool, str | None]:
         return True, None
     except Exception as exc:
         return False, f"{getattr(spec, 'name', '?')}: {exc}"
+
+
+# pole kanálu, která jde měnit hromadně („Upravit vybrané…")
+BULK_FIELDS = ("power", "mode", "tmode", "rtone", "ctone", "dtcs")
+
+
+def bulk_edit(radio, numbers, changes: dict) -> tuple[int, list[str]]:
+    """Změní vybrané vlastnosti u všech zadaných (neprázdných) kanálů.
+
+    ``changes`` obsahuje jen měněná pole: power, mode, tmode, rtone, ctone,
+    dtcs a ``extra`` = {název volby: hodnota} (i „Scan skip" = SKIP_NAME).
+    Ostatní hodnoty kanálů zůstanou. Vrací (počet změněných, varování)."""
+    fields = {k: v for k, v in changes.items() if k in BULK_FIELDS}
+    extra = dict(changes.get("extra") or {})
+    if fields.get("tmode") and "rtone" in fields and "ctone" not in fields:
+        fields["ctone"] = fields["rtone"]
+    done, warnings = 0, []
+    for num in sorted(set(int(n) for n in numbers)):
+        ch = read_one(radio, num)
+        if ch.empty:
+            continue
+        new = _dc_replace(ch, **fields)
+        if extra:
+            items = []
+            for e in (ch.extra or []):
+                e = dict(e)
+                if e.get("name") in extra:
+                    e["value"] = extra[e["name"]]
+                items.append(e)
+            new.extra = items
+        ok, warn = set_channel(radio, num, new)
+        if ok:
+            done += 1
+        else:
+            warnings.append(f"{num}: {warn}")
+    return done, warnings
 
 
 def delete_channel(radio, number: int) -> None:

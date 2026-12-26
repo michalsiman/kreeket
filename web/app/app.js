@@ -699,8 +699,10 @@ function ctxItems(g, clicked) {
     ];
   }
   const n = scrTransfer().length;
+  const nUsed = usedSel().length;
   return [
     ["ed.edit", () => openEditor(Math.min(...g.sel))],
+    ...(nUsed > 1 ? [[T("bulk.menu", { n: nUsed }), openBulk, true]] : []),
     null,
     ["↑ ed.move_up", () => memOp("move", -1)],
     ["↓ ed.move_down", () => memOp("move", 1)],
@@ -974,6 +976,99 @@ function replaceChannel(ch) {
   if (i >= 0) state.info.channels[i] = ch;
   state.dirty = true;
   renderTable();
+}
+
+// ---------- Upravit vybrané… (hromadná úprava pamětí) ----------
+function usedSel() {
+  if (!state.info) return [];
+  const sel = grids.mem.sel;
+  return state.info.channels.filter((c) => sel.has(c.number) && !c.empty);
+}
+function openBulk() {
+  const chans = usedSel();
+  if (!chans.length) { toast(T("ed.need_sel"), true); return; }
+  const f = state.info.features, c0 = chans[0];
+  const box = $("#bulk-rows");
+  box.innerHTML = "";
+  state.bulkRows = [];
+  const sel = (opts, labels, cur) => {
+    const s = document.createElement("select");
+    opts.forEach((o, i) => s.add(new Option(labels ? labels[i] : (o === "" ? "—" : String(o)), String(o))));
+    if (cur != null && opts.map(String).includes(String(cur))) s.value = String(cur);
+    return s;
+  };
+  const row = (label, key, ctl, meta) => {
+    const lab = document.createElement("label");
+    lab.className = "chk";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    const sp = document.createElement("span");
+    sp.textContent = label;
+    lab.append(cb, sp);
+    ctl.disabled = true;
+    cb.addEventListener("change", () => { ctl.disabled = !cb.checked; });
+    box.append(lab, ctl);
+    state.bulkRows.push({ cb, key, ctl, meta });
+  };
+  if (f.powers.length) row(T("blk.col.power"), "power", sel(f.powers, null, c0.power));
+  row(T("ch.col.mode"), "mode", sel(f.modes, null, c0.mode));
+  const tms = f.tmodes.includes("") ? f.tmodes : [""].concat(f.tmodes);
+  row(T("web.tone_mode"), "tmode", sel(tms, null, c0.tmode || ""));
+  row(T("ch.col.ctcss"), "rtone", sel(f.tones, null, c0.rtone || 88.5));
+  if (f.tmodes.includes("DTCS")) {
+    row(T("web.dtcs"), "dtcs", sel(f.dtcs_codes, f.dtcs_codes.map((d) => String(d).padStart(3, "0")), c0.dtcs || 23));
+  }
+  for (const x of f.extra_cols) {
+    const e = (c0.extra || []).find((y) => y.name === x.name);
+    const cur = e ? e.value : null;
+    let ctl;
+    if (x.kind === "list") ctl = sel(x.choices, null, cur);
+    else if (x.kind === "bool") ctl = sel(["0", "1"], [T("common.no"), T("common.yes")], cur ? "1" : "0");
+    else {
+      ctl = document.createElement("input");
+      ctl.autocomplete = "off";
+      if (x.kind === "int" || x.kind === "float") {
+        ctl.type = "number";
+        if (x.min != null) ctl.min = x.min;
+        if (x.max != null) ctl.max = x.max;
+      }
+      ctl.value = cur == null ? "" : cur;
+    }
+    row(x.label, "extra", ctl, x);
+  }
+  $("#bulk-title").textContent = T("bulk.title", { n: chans.length });
+  $("#bulk-err").textContent = "";
+  $("#bulk-dlg").showModal();
+}
+function applyBulk(ev) {
+  ev.preventDefault();
+  const changes = {}, extra = {};
+  for (const r of state.bulkRows || []) {
+    if (!r.cb.checked) continue;
+    const v = r.ctl.value;
+    if (r.key === "extra") {
+      const k = r.meta.kind;
+      extra[r.meta.name] = k === "bool" ? v === "1" : k === "int" ? parseInt(v, 10) : k === "float" ? parseFloat(v) : v;
+    } else if (r.key === "rtone") {
+      changes.rtone = changes.ctone = parseFloat(v);
+    } else if (r.key === "dtcs") {
+      changes.dtcs = parseInt(v, 10);
+    } else changes[r.key] = v;
+  }
+  if (Object.keys(extra).length) changes.extra = extra;
+  if (!Object.keys(changes).length) { $("#bulk-err").textContent = T("bulk.nothing"); return; }
+  const nums = usedSel().map((c) => c.number);
+  let res;
+  try { res = call("bulk_edit", JSON.stringify(nums), JSON.stringify(changes)); } catch (e) { res = { ok: false, error: String(e) }; }
+  if (!res.ok) { $("#bulk-err").textContent = res.error || "?"; return; }
+  state.info.channels = res.channels;
+  grids.mem.sel = new Set(res.sel);
+  state.dirty = true;
+  $("#bulk-dlg").close();
+  renderTable();
+  if (res.warnings.length) {
+    toast(T("bulk.done_warn", { n: res.done, w: res.warnings.length, first: res.warnings[0] }), true);
+  } else toast(T("bulk.done", { n: res.done }));
 }
 
 // ---------- dočasný seznam ----------
@@ -1842,7 +1937,9 @@ function wire() {
       if (isScr) scrOp("delete"); else memOp("delete_shift");
       e.preventDefault();
     } else if (k === "Enter" && g.sel.size) {
-      openEditor(Math.min(...g.sel), isScr ? "scr" : "mem"); e.preventDefault();
+      if (!isScr && usedSel().length > 1) openBulk();
+      else openEditor(Math.min(...g.sel), isScr ? "scr" : "mem");
+      e.preventDefault();
     } else if (k === "Escape" && g.sel.size) {
       g.sel.clear(); renderSel(g);
     } else if (e.altKey && (k === "ArrowUp" || k === "ArrowDown")) {
@@ -1876,7 +1973,7 @@ function wire() {
   $("#mem-edit").addEventListener("click", () => {
     const g = grids.mem;
     if (!g.sel.size) { toast(T("ed.need_sel"), true); return; }
-    openEditor(Math.min(...g.sel));
+    if (usedSel().length > 1) openBulk(); else openEditor(Math.min(...g.sel));
   });
   $("#mem-up").addEventListener("click", () => memOp("move", -1));
   $("#mem-down").addEventListener("click", () => memOp("move", 1));
@@ -1903,6 +2000,8 @@ function wire() {
   $("#f-tmode").addEventListener("change", updateEditorVisibility);
   $("#edit-form").addEventListener("submit", saveEditor);
   $("#f-cancel").addEventListener("click", () => $("#edit-dlg").close());
+  $("#bulk-form").addEventListener("submit", applyBulk);
+  $("#bulk-cancel").addEventListener("click", () => $("#bulk-dlg").close());
   $("#f-clear").addEventListener("click", clearChannel);
   $("#model-search").addEventListener("input", renderModels);
   $("#model-list").addEventListener("click", (e) => {

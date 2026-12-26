@@ -15,6 +15,15 @@ from chirp.okui import APP_VERSION
 
 # (verze, [body změn])
 ENTRIES: list[tuple[str, list[str]]] = [
+    ("0.2.0-beta.4", [
+        "Upravit vybrané…: s víc vybranými kanály tlačítko Upravit (i Enter "
+        "a kontextové menu) otevře hromadnou úpravu – zaškrtnuté vlastnosti "
+        "(výkon, mód, tón, CTCSS, Přeskočit při skenování, BCL, PTT ID, "
+        "S-CODE a další volby ovladače) dostanou všechny vybrané kanály, "
+        "ostatní hodnoty zůstanou.",
+        "Desktop: nový sloupec Výkon v tabulce pamětí (upravitelný přímo "
+        "v buňce) a volba výkonu v úpravě kanálu.",
+    ]),
     ("0.2.0-beta.3", [
         "Přeskočení kanálu při skenování (Scan skip): nový sloupec "
         "„Přeskočit“ mezi dalšími sloupci a zaškrtávátko v úpravě kanálu – "

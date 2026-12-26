@@ -70,6 +70,12 @@ EXTRA_TR = {
 }
 
 
+def power_options(features) -> list[str]:
+    """Úrovně výkonu rádia jako texty (stejné jako Channel.power)."""
+    return [str(p) for p in
+            (getattr(features, "valid_power_levels", None) or [])]
+
+
 def extra_label(en: str) -> str:
     # „Scan skip" je standardní pole paměti – přeložené ve všech jazycích
     if en == backend.SKIP_LABEL:
@@ -188,7 +194,7 @@ CFG_BLK_COUNTRY = "kreeket_blk_country"   # poslední filtr země v knihovně bl
 
 # Sloupce tabulky kanálů: (i18n klíč, zarovnání, monospace, pevná šířka/None)
 (COL_NUM, COL_NAME, COL_RX, COL_DUP, COL_OFF, COL_MODE, COL_TONE, COL_CTC,
- COL_COMMENT) = range(9)
+ COL_POWER, COL_COMMENT) = range(10)
 CH_COLS = [
     ("ch.col.num", "right", True, 74),
     ("ch.col.name", "left", False, None),   # None = roztáhnout
@@ -198,10 +204,11 @@ CH_COLS = [
     ("ch.col.mode", "center", False, 74),
     ("ch.col.tone", "center", False, 74),
     ("ch.col.ctcss", "right", True, 88),
+    ("blk.col.power", "center", False, 80),
     ("ch.col.note", "left", False, None),   # None = roztáhnout
 ]
 EDITABLE_COLS = {COL_NAME, COL_RX, COL_DUP, COL_OFF, COL_MODE, COL_TONE,
-                 COL_CTC, COL_COMMENT}
+                 COL_CTC, COL_POWER, COL_COMMENT}
 COMBO_COLS = {
     COL_DUP: ["", "+", "-", "off"],
     COL_TONE: ["", "Tone", "TSQL"],
@@ -925,6 +932,8 @@ class ChannelModel(QAbstractTableModel):
             return c.tmode or ""
         if col == COL_CTC:
             return f"{c.rtone:g}" if c.tmode in ("Tone", "TSQL") else ""
+        if col == COL_POWER:
+            return c.power or ""
         if col == COL_COMMENT:
             return c.comment or ""
         if col >= len(CH_COLS):
@@ -960,6 +969,8 @@ class ChannelModel(QAbstractTableModel):
             return c.tmode or ""
         if col == COL_CTC:
             return f"{c.rtone:g}" if c.tmode in ("Tone", "TSQL") else ""
+        if col == COL_POWER:
+            return c.power or ""
         if col == COL_COMMENT:
             return c.comment or ""
         return self._display(c, col)
@@ -1093,6 +1104,8 @@ class ChannelModel(QAbstractTableModel):
             elif col == COL_CTC:
                 tone = float((text or "88.5").replace(",", "."))
                 new.rtone = new.ctone = tone
+            elif col == COL_POWER:
+                new.power = text
             elif col == COL_COMMENT:
                 new.comment = text
             elif col >= len(CH_COLS):
@@ -1323,6 +1336,10 @@ class ChannelView(QTableView):
         else:
             # hlavní seznam pamětí
             item(t("ed.edit"), lambda: app._edit_in_dialog(m, self, row))
+            n_used = len([c for c in m.all
+                          if c.number in m.checked and not c.empty])
+            if n_used > 1:
+                item(t("bulk.menu", n=n_used), app._bulk_edit)
             item("↑ " + t("ed.move_up"), lambda: app._move_sel(-1))
             item("↓ " + t("ed.move_down"), lambda: app._move_sel(1))
             item(t("ed.insert"), app._insert_sel)
@@ -1355,6 +1372,8 @@ class ComboDelegate(QStyledItemDelegate):
         if col == COL_MODE:
             return list(getattr(self.app.features, "valid_modes", None)
                         or ["FM", "NFM", "AM"])
+        if col == COL_POWER:
+            return power_options(self.app.features) or None
         return None
 
     @staticmethod
@@ -1613,6 +1632,13 @@ class ChannelEditDialog(FramedDialog):
                    else "")
         self._set_combo(self.e_ctc, CTCSS_OPTS, cur_ctc)
         self.e_comment = QLineEdit(channel.comment or "")
+        self._powers = power_options(app.features)
+        self.e_power = None
+        if self._powers:
+            self.e_power = QComboBox()
+            self.e_power.addItems(self._powers)
+            self._set_combo(self.e_power, self._powers,
+                            channel.power or self._powers[0])
 
         form.addRow(t("ch.col.name"), self.e_name)
         form.addRow(t("edit.freq"), self.e_freq)
@@ -1622,6 +1648,8 @@ class ChannelEditDialog(FramedDialog):
         form.addRow(t("ch.col.mode"), self.e_mode)
         form.addRow(t("ch.col.tone"), self.e_tone)
         form.addRow(t("ch.col.ctcss"), self.e_ctc)
+        if self.e_power is not None:
+            form.addRow(t("blk.col.power"), self.e_power)
         form.addRow(t("ch.col.note"), self.e_comment)
 
         # per-kanálové „extra" volby ovladače (APRS, scan-list, scrambler…)
@@ -1789,8 +1817,122 @@ class ChannelEditDialog(FramedDialog):
         new.mode = self.e_mode.currentText() or "FM"
         new.tmode = COMBO_COLS[COL_TONE][self.e_tone.currentIndex()]
         new.comment = self.e_comment.text().strip()
+        if self.e_power is not None:
+            new.power = self._powers[self.e_power.currentIndex()]
         new.extra = self._read_extra(base)
         return new
+
+
+class BulkEditDialog(FramedDialog):
+    """Hromadná úprava: zaškrtnuté vlastnosti se nastaví všem vybraným
+    kanálům, ostatní hodnoty zůstanou."""
+
+    def __init__(self, parent, app, channels, extra_cols):
+        super().__init__(parent, resizable=False)
+        self.setWindowTitle(t("bulk.title", n=len(channels)))
+        self.setMinimumWidth(420)
+        lay = QVBoxLayout(self.body)
+        info = QLabel(t("bulk.info"))
+        info.setObjectName("dim")
+        info.setWordWrap(True)
+        lay.addWidget(info)
+        grid = QGridLayout()
+        grid.setColumnStretch(1, 1)
+        lay.addLayout(grid)
+        self._rows = []          # (checkbox, key, widget, meta)
+        first = channels[0] if channels else None
+
+        def row(label, key, widget, meta=None):
+            cb = QCheckBox(label)
+            widget.setEnabled(False)
+            cb.toggled.connect(widget.setEnabled)
+            r = grid.rowCount()
+            grid.addWidget(cb, r, 0)
+            grid.addWidget(widget, r, 1)
+            self._rows.append((cb, key, widget, meta))
+
+        def combo(opts, labels=None, cur=None):
+            w = QComboBox()
+            w.addItems(labels or [o or "—" for o in opts])
+            w._opts = list(opts)
+            if cur in w._opts:
+                w.setCurrentIndex(w._opts.index(cur))
+            return w
+
+        powers = power_options(app.features)
+        if powers:
+            row(t("blk.col.power"), "power",
+                combo(powers, cur=first.power if first else None))
+        modes = list(getattr(app.features, "valid_modes", None)
+                     or ["FM", "NFM", "AM"])
+        row(t("ch.col.mode"), "mode",
+            combo(modes, cur=first.mode if first else None))
+        row(t("ch.col.tone"), "tmode",
+            combo(COMBO_COLS[COL_TONE], cur=first.tmode if first else None))
+        row(t("ch.col.ctcss"), "rtone", combo(
+            [o for o in CTCSS_OPTS if o],
+            cur=(f"{first.rtone:g}" if first and first.tmode else "88.5")))
+        for meta in extra_cols:
+            kind = meta.get("kind")
+            cur = None
+            for e in (first.extra or []) if first else []:
+                if e.get("name") == meta["name"]:
+                    cur = e.get("value")
+            if kind == "bool":
+                w = QCheckBox()
+                w.setChecked(bool(cur))
+            elif kind == "list":
+                w = combo(list(meta.get("choices") or []),
+                          labels=list(meta.get("choices") or []),
+                          cur=str(cur) if cur is not None else None)
+            elif kind == "int":
+                w = QSpinBox()
+                w.setRange(int(meta.get("min", 0)), int(meta.get("max", 0xFFFF)))
+                try:
+                    w.setValue(int(cur))
+                except (TypeError, ValueError):
+                    pass
+            else:
+                w = QLineEdit("" if cur is None else str(cur))
+            row(extra_label(meta.get("label", meta["name"])), "extra", w, meta)
+
+        bb = QHBoxLayout()
+        bb.addStretch(1)
+        self.ok = QPushButton(t("bulk.apply"))
+        self.ok.setObjectName("primary")
+        self.ok.setDefault(True)
+        self.ok.clicked.connect(self.accept)
+        cancel = QPushButton(t("edit.cancel"))
+        cancel.setObjectName("cancelbtn")
+        cancel.clicked.connect(self.reject)
+        bb.addWidget(self.ok)
+        bb.addWidget(cancel)
+        lay.addLayout(bb)
+
+    def changes(self) -> dict:
+        """Slovník změn pro backend.bulk_edit (jen zaškrtnuté řádky)."""
+        out: dict = {}
+        extra: dict = {}
+        for cb, key, w, meta in self._rows:
+            if not cb.isChecked():
+                continue
+            if isinstance(w, QComboBox):
+                val = w._opts[w.currentIndex()]
+            elif isinstance(w, QCheckBox):
+                val = w.isChecked()
+            elif isinstance(w, QSpinBox):
+                val = int(w.value())
+            else:
+                val = w.text()
+            if key == "extra":
+                extra[meta["name"]] = val
+            elif key == "rtone":
+                out["rtone"] = out["ctone"] = float(val)
+            else:
+                out[key] = val
+        if extra:
+            out["extra"] = extra
+        return out
 
 
 # ======================= pracovní vlákna =======================
@@ -2756,7 +2898,43 @@ class KreeketWindow(QMainWindow):
             return
         model._commit_channel(row, c, new)
 
+    def _bulk_edit(self):
+        """Upravit vybrané…: stejné hodnoty pro všechny vybrané kanály."""
+        if self.model is None or self.radio is None:
+            return
+        nums = sorted(n for n in self.model.checked)
+        chans = [c for c in self.channels
+                 if c.number in set(nums) and not c.empty]
+        if not chans:
+            self.notify(t("ed.need_sel"))
+            return
+        dlg = BulkEditDialog(self, self, chans, self.model.extra_cols)
+        if dlg.exec() != QDialog.Accepted:
+            return
+        changes = dlg.changes()
+        if not changes:
+            self.notify(t("bulk.nothing"))
+            return
+        done, warns = backend.bulk_edit(
+            self.radio, [c.number for c in chans], changes)
+        try:
+            self._autosave()
+        except Exception as exc:
+            self.notify(t("act.write_error", err=exc))
+        self._reload_channels(select=set(nums))
+        if warns:
+            LOG.warning("hromadná úprava: %s", "; ".join(warns))
+            self.notify(t("bulk.done_warn", n=done, w=len(warns),
+                          first=warns[0]))
+        else:
+            self.notify(t("bulk.done", n=done))
+
     def _edit_selected(self):
+        if self.model is not None and len(
+                [c for c in self.model.all
+                 if c.number in self.model.checked and not c.empty]) > 1:
+            self._bulk_edit()
+            return
         row = self._row_to_edit(self.model, self.table)
         if row is None:
             self.notify(t("ed.need_sel"))

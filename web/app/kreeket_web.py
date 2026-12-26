@@ -281,19 +281,6 @@ def set_channel(number: int, spec_json: str) -> str:
     d = json.loads(spec_json)
     spec = _spec(d)
     ok, err = backend.set_channel(radio, int(number), spec)
-    if ok:
-        # výkon a DCS kód: backend.set_channel je nemění – doplnit
-        try:
-            rf = radio.get_features()
-            mem = radio.get_memory(int(number))
-            lvl = backend.pick_power(rf, spec.power)
-            if lvl is not None:
-                mem.power = lvl
-            if spec.tmode == "DTCS" and spec.dtcs:
-                mem.dtcs = spec.dtcs
-            radio.set_memory(mem)
-        except Exception as exc:
-            return _j({"ok": False, "error": str(exc)})
     if not ok:
         return _j({"ok": False, "error": err})
     return _j({"ok": True, "channel": _ch(backend.read_one(radio, int(number)))})
@@ -343,6 +330,21 @@ def mem_op(op: str, numbers_json: str, delta: int = 0) -> str:
     except Exception as exc:
         return _j({"ok": False, "error": str(exc)})
     return _after_op(sel)
+
+
+def bulk_edit(numbers_json: str, changes_json: str) -> str:
+    """Upravit vybrané…: stejné hodnoty pro všechny vybrané paměti."""
+    radio = STATE["radio"]
+    nums = {int(n) for n in json.loads(numbers_json)}
+    if radio is None or not nums:
+        return _j({"ok": False, "error": "no selection"})
+    try:
+        done, warns = backend.bulk_edit(radio, nums, json.loads(changes_json))
+    except Exception as exc:
+        return _j({"ok": False, "error": str(exc)})
+    out = json.loads(_after_op(nums))
+    out.update(done=done, warnings=warns)
+    return _j(out)
 
 
 # --- nastavení rádia (get_settings / set_settings ovladače) --------------------

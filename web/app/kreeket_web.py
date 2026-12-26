@@ -715,7 +715,10 @@ def read_radio(ident: str, link, progress, ble=False) -> str:
     cls = comm._get_radio(ident)
     if not issubclass(cls, chirp_common.CloneModeRadio):
         return _j({"ok": False, "code": "live"})
-    pipe = WebSerialPipe(link, cls, ble=ble)
+    try:
+        pipe = WebSerialPipe(link, cls, ble=ble)
+    except Exception as exc:             # spojení se vůbec nenavázalo
+        return _j({"ok": False, "error": _errtext(exc)})
     radio = None
     pair = 0
     try:
@@ -793,7 +796,10 @@ def write_radio(link, progress, ble=False) -> str:
     comm.ensure_ble_support()
     if ble and not getattr(type(radio), "HAS_BLE", False):
         return _j({"ok": False, "code": "no_ble"})
-    pipe = WebSerialPipe(link, type(radio), ble=ble)
+    try:
+        pipe = WebSerialPipe(link, type(radio), ble=ble)
+    except Exception as exc:
+        return _j({"ok": False, "error": _errtext(exc)})
     try:
         radio.pipe = pipe
         if ble:

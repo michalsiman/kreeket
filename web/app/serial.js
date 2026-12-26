@@ -130,6 +130,8 @@ class BleLink extends SerialLink {
     if (dev.gatt.connected && dev._kreeketPairs) {
       server = dev.gatt;                 // spojení z minula (čtení → zápis) zůstalo
     } else {
+      const stopWatch = await bleWatch(dev);
+      try {
       // Chrome na Androidu po odpojení občas connect() nikdy nedokončí –
       // proto časový limit a jeden nový pokus, ať se aspoň ukáže chyba
       for (let attempt = 0; ; attempt++) {
@@ -143,6 +145,7 @@ class BleLink extends SerialLink {
           await new Promise((r) => setTimeout(r, 600));
         }
       }
+      } finally { stopWatch(); }
       dev._kreeketPairs = null;
     }
     if (!this.pairs.length) this.pairs = dev._kreeketPairs || await bleCollectPairs(server);
@@ -210,6 +213,22 @@ class BleLink extends SerialLink {
 }
 
 BleLink.connectTimeout = 12000;
+
+// Spárované rádio, které střídá adresy (Open-UV5R-Mini), připojí Linux jen za
+// běžícího hledání – stejně jako desktop. Chrome ho umí spustit přes
+// watchAdvertisements (jen když je k dispozici); jinak se připojí jako dřív.
+async function bleWatch(dev) {
+  if (typeof dev.watchAdvertisements !== "function") return () => {};
+  const ac = new AbortController();
+  try {
+    const seen = new Promise((r) => dev.addEventListener("advertisementreceived", r, { once: true, signal: ac.signal }));
+    await withTimeout(dev.watchAdvertisements({ signal: ac.signal }), 3000, "watch timeout");
+    await Promise.race([seen, new Promise((r) => setTimeout(r, BleLink.watchTime))]);
+    console.info("BLE: připojuji za běžícího hledání");
+  } catch (e) { console.info(`BLE: hledání při připojování nejde (${e.message || e})`); }
+  return () => ac.abort();
+}
+BleLink.watchTime = 6000;
 
 function withTimeout(promise, ms, msg) {
   let t;

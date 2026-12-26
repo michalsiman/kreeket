@@ -1755,3 +1755,54 @@ def test_header_checkbox_selects_all():
     click(QPoint(hh.sectionViewportPosition(qt_app.COL_NUM) + 50, box.y()))
     assert m.checked == set() and hh.sortIndicatorOrder() != order
     w.hide()
+
+
+def test_ble_connects_while_scanning(monkeypatch):
+    """Linux: BlueZ připojí rádio se střídanou adresou jen za běžícího
+    hledání → hledání skončí až po připojení (i po chybě)."""
+    import asyncio
+    import sys
+    import types
+    from chirp.okui import ble
+    log = []
+
+    class Scanner:
+        def __init__(self, cb):
+            self.cb = cb
+
+        async def start(self):
+            log.append("scan")
+            self.cb(types.SimpleNamespace(address="AA:BB"), None)
+
+        async def stop(self):
+            log.append("stop")
+
+    class Client:
+        fail = False
+
+        def __init__(self, target, timeout):
+            log.append(target if isinstance(target, str) else "dev")
+
+        async def connect(self):
+            log.append("connect")
+            if Client.fail:
+                raise TimeoutError()
+
+    async def none():
+        return []
+    monkeypatch.setitem(sys.modules, "bleak", types.SimpleNamespace(
+        BleakScanner=Scanner, BleakClient=Client))
+    monkeypatch.setattr(ble, "_connected_devices", none)
+    monkeypatch.setattr(sys, "platform", "linux")
+    asyncio.run(ble._open_client("aa:bb"))
+    assert log == ["scan", "dev", "connect", "stop"]
+    log.clear()
+    Client.fail = True
+    with pytest.raises(TimeoutError):
+        asyncio.run(ble._open_client("aa:bb"))
+    assert log[-1] == "stop"
+    log.clear()
+    Client.fail = False
+    monkeypatch.setattr(sys, "platform", "win32")
+    asyncio.run(ble._open_client("aa:bb"))
+    assert log == ["aa:bb", "connect"]

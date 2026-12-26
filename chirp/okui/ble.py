@@ -15,7 +15,9 @@ from __future__ import annotations
 
 import asyncio
 import concurrent.futures
+import contextlib
 import logging
+import sys
 from typing import Optional
 
 LOG = logging.getLogger("chirp.okui.ble")
@@ -137,6 +139,55 @@ async def _target(address: str):
     return address
 
 
+async def _open_client(address: str, timeout: float = 20.0):
+    """Připojený BleakClient; na Linuxu se připojuje za běžícího hledání.
+
+    Spárované rádio, které ve vzduchu střídá adresy (Open-UV5R-Mini to dělá
+    2 minuty po zapnutí Bluetooth), BlueZ bez běžícího hledání nepřipojí:
+    čeká na jeho stálou adresu a nedočká se, i když ho samotné hledání pod
+    stálou adresou ukazuje. Ověřeno na rádiu: s hledáním spojení do 3 s,
+    bez něj pokaždé vypršel limit."""
+    from bleak import BleakClient, BleakScanner
+    target = await _target(address)
+    scanner = None
+    if sys.platform.startswith("linux") and isinstance(target, str):
+        seen = asyncio.Event()
+
+        def cb(dev, _adv):
+            nonlocal target
+            if not seen.is_set() and dev.address.upper() == address.upper():
+                target = dev
+                seen.set()
+        try:
+            scanner = BleakScanner(cb)
+            await scanner.start()
+            await asyncio.wait_for(seen.wait(), 10.0)
+        except (asyncio.TimeoutError, TimeoutError):
+            LOG.info("BLE: %s teď není ve vzduchu", address)
+        except Exception as exc:         # hledání nejde → aspoň přímo
+            LOG.info("BLE: hledání při připojování nejde: %s", exc)
+            scanner = None
+    client = BleakClient(target, timeout=timeout)
+    try:
+        await client.connect()
+    finally:
+        if scanner is not None:
+            try:
+                await scanner.stop()
+            except Exception as exc:
+                LOG.debug("BLE konec hledání: %s", exc)
+    return client
+
+
+@contextlib.asynccontextmanager
+async def _client(address: str):
+    client = await _open_client(address)
+    try:
+        yield client
+    finally:
+        await client.disconnect()
+
+
 async def _scan(seconds: float) -> list[dict]:
     from bleak import BleakScanner
     seen: dict[str, tuple] = {}
@@ -216,8 +267,7 @@ def _format_gatt(address: str, client) -> str:
 
 
 async def _dump(address: str) -> str:
-    from bleak import BleakClient
-    async with BleakClient(await _target(address), timeout=20.0) as client:
+    async with _client(address) as client:
         return _format_gatt(address, client)
 
 
@@ -273,9 +323,8 @@ def _pairs_from_services(services):
 
 
 async def _serial_pairs(address):
-    from bleak import BleakClient
     found = []
-    async with BleakClient(await _target(address), timeout=20.0) as client:
+    async with _client(address) as client:
         found = _pairs_from_services(client.services)
     return found
 
@@ -292,10 +341,8 @@ def serial_pairs(address: str):
 
 
 # Otevřená BLE spojení podle adresy – drží se mezi operacemi (Připojit →
-# Načíst → Zapsat). Některá rádia (firmware Open-UV5R-Mini) po odpojení
-# chvíli nepřijmou nové spojení, takže druhé připojení hned po prvním
-# skončilo po 20 s chybou. Rádio drží jen jedno spojení, proto se při
-# ukončení programu (release_all) spojení zavřou.
+# Načíst → Zapsat), ať se nečeká na nové připojení. Rádio drží jen jedno
+# spojení, proto se při ukončení programu (release_all) zavřou.
 _PIPES: dict = {}
 
 
@@ -374,7 +421,7 @@ class BlePipe:
         self._thr.start()
         try:
             self._call(self._aconnect(connect_timeout),
-                       timeout=connect_timeout + 5)
+                       timeout=connect_timeout + 20)
         except BaseException as exc:
             self.close()         # nenechat viset vlákno a rozdělané spojení
             # TimeoutError nemá text – uživatel by viděl jen „BLE chyba: “
@@ -396,10 +443,7 @@ class BlePipe:
     _SKIP_SVC = _SKIP_SVC
 
     async def _aconnect(self, connect_timeout):
-        from bleak import BleakClient
-        self._client = BleakClient(await _target(self._address),
-                                   timeout=connect_timeout)
-        await self._client.connect()
+        self._client = await _open_client(self._address, connect_timeout)
         # vyjednej skutečné MTU – jinak bleak hlásí 23 a zbytečně dělí rámce
         # na kusy po 20 B; rádio pak na půlený CONN rámec neodpoví
         try:

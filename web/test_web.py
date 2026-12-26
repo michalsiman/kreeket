@@ -774,6 +774,12 @@ try:
     })()""")
     check(keep[0] == 0 and keep[1] == 2 and keep[2] == 2 and "timeout" in keep[3],
           f"BLE: spojení se mezi čtením a zápisem drží, visící připojení skončí chybou {keep}")
+    wt = ev("""(async()=>{const log=[]; let sig;
+        const d={name:'w', addEventListener:(n,f)=>setTimeout(f,5), watchAdvertisements:async(o)=>{sig=o.signal; log.push('watch');},
+          gatt:{connected:false, disconnect(){}, connect:async()=>{log.push('connect '+sig.aborted); throw new Error('x');}}};
+        BleLink.connectTimeout=200; try { await new BleLink(d).open(); } catch (e) { log.push(e.message); }
+        BleLink.connectTimeout=12000; log.push(sig.aborted); return log;})()""")
+    check(wt == ["watch", "connect false", "connect false", "x", True], f"BLE: připojení za běžícího hledání, pak konec hledání {wt}")
     ro = ev("""(async()=>{const l={open: async()=>{throw new Error('BLE: connect timeout')}, close: async()=>{}};
         return JSON.parse(await state.kw.read_radio.callPromising('Baofeng_UV-5R_Mini_Open-UV5R-Mini', l, ()=>{}, true));})()""")
     check(ro.get("ok") is False and ro.get("error") == "Error: BLE: connect timeout", f"BLE: chyba spojení bez výpisu zásobníku {ro}")

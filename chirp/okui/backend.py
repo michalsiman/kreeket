@@ -22,7 +22,7 @@ import unicodedata
 from chirp import directory, chirp_common
 from chirp.settings import (RadioSettingValueList, RadioSettingValueBoolean,
                             RadioSettingValueInteger, RadioSettingValueFloat)
-from chirp.okui import compat
+from chirp.okui import compat, zones
 
 
 @dataclass
@@ -69,6 +69,8 @@ class Channel:
     lat: Optional[float] = None
     lon: Optional[float] = None
     location: str = ""
+    # názvy zón, ve kterých kanál je (None = rádio zóny nemá / neměnit)
+    zones: Optional[list] = None
 
     @property
     def freq_mhz(self) -> str:
@@ -514,12 +516,16 @@ def read_channels(radio) -> tuple[list[Channel], object]:
     rf = radio.get_features()
     lo, hi = rf.memory_bounds
     channels: list[Channel] = []
+    zmap = zones.by_channel(radio) if zones.supported(radio) else None
     for i in range(lo, hi + 1):
         try:
             mem = radio.get_memory(i)
         except Exception:
             continue
-        channels.append(_mem_to_channel(mem, number=i, rf=rf))
+        ch = _mem_to_channel(mem, number=i, rf=rf)
+        if zmap is not None and not ch.empty:
+            ch.zones = zmap.get(i, [])
+        channels.append(ch)
     return channels, rf
 
 
@@ -533,7 +539,10 @@ def read_one(radio, number: int) -> Channel:
         rf = radio.get_features()
     except Exception:
         rf = None
-    return _mem_to_channel(mem, number=number, rf=rf)
+    ch = _mem_to_channel(mem, number=number, rf=rf)
+    if zones.supported(radio) and not ch.empty:
+        ch.zones = zones.names_for(radio, number)
+    return ch
 
 
 # ---- zápis kanálů do radia a uložení ---------------------------------
@@ -624,6 +633,8 @@ def _write_spec(radio, rf, slot: int, spec) -> tuple[bool, str | None]:
         if hard:
             return False, f"{getattr(spec, 'name', '?')}: {'; '.join(hard)}"
         radio.set_memory(mem)
+        # přepsaný kanál zóny nedědí; kopie z tabulky si nese svoje
+        zones.set_for(radio, slot, getattr(spec, "zones", None) or ())
         return True, None
     except Exception as exc:
         return False, f"{getattr(spec, 'name', '?')}: {exc}"
@@ -835,6 +846,8 @@ def set_channel(radio, number: int, spec) -> tuple[bool, str | None]:
         if hard:
             return False, f"{getattr(spec, 'name', '?')}: {'; '.join(hard)}"
         radio.set_memory(mem)
+        if getattr(spec, "zones", None) is not None:
+            zones.set_for(radio, number, spec.zones)
         return True, None
     except Exception as exc:
         return False, f"{getattr(spec, 'name', '?')}: {exc}"
@@ -848,14 +861,23 @@ def bulk_edit(radio, numbers, changes: dict) -> tuple[int, list[str]]:
     """Změní vybrané vlastnosti u všech zadaných (neprázdných) kanálů.
 
     ``changes`` obsahuje jen měněná pole: power, mode, tmode, rtone, ctone,
-    dtcs a ``extra`` = {název volby: hodnota} (i „Scan skip" = SKIP_NAME).
+    dtcs, zone_add / zone_del (název zóny) a ``extra`` = {název volby: hodnota} (i „Scan skip" = SKIP_NAME).
     Ostatní hodnoty kanálů zůstanou. Vrací (počet změněných, varování)."""
     fields = {k: v for k, v in changes.items() if k in BULK_FIELDS}
     extra = dict(changes.get("extra") or {})
     if fields.get("tmode") and "rtone" in fields and "ctone" not in fields:
         fields["ctone"] = fields["rtone"]
     done, warnings = 0, []
-    for num in sorted(set(int(n) for n in numbers)):
+    nums = sorted(set(int(n) for n in numbers))
+    if changes.get("zone_add") or changes.get("zone_del"):
+        used = [n for n in nums if not read_one(radio, n).empty]
+        if changes.get("zone_add"):
+            zones.assign(radio, changes["zone_add"], used)
+        if changes.get("zone_del"):
+            zones.assign(radio, changes["zone_del"], used, on=False)
+        if not fields and not extra:
+            return len(used), warnings
+    for num in nums:
         ch = read_one(radio, num)
         if ch.empty:
             continue
@@ -878,6 +900,7 @@ def bulk_edit(radio, numbers, changes: dict) -> tuple[int, list[str]]:
 
 def delete_channel(radio, number: int) -> None:
     """Smaže (vyprázdní) paměť `number`."""
+    zones.set_for(radio, number, ())
     try:
         radio.erase_memory(number)
     except Exception:
@@ -906,6 +929,8 @@ def _rewrite(radio, mems) -> None:
     lo, hi = rf.memory_bounds
     cap = hi - lo + 1
     mems = mems[:cap]
+    moved = {m.number: slot for slot, m in enumerate(mems, lo) if not m.empty}
+    zones.remap(radio, moved)            # zóny jdou s kanály
     for i, slot in enumerate(range(lo, lo + len(mems))):
         m = mems[i]
         m.number = slot
@@ -920,6 +945,7 @@ def _swap_raw(radio, a: int, b: int) -> None:
     ma.number, mb.number = b, a
     radio.set_memory(ma)
     radio.set_memory(mb)
+    zones.remap(radio, {a: b, b: a}, keep_others=True)
 
 
 def move_block(radio, numbers, delta: int) -> tuple[set, bool]:

@@ -579,24 +579,27 @@ function renderTable() {
   const hide = $("#hide-empty").checked || q.length > 0;
   const rows = [];
   const xcols = showExtra() ? state.info.features.extra_cols : [];
+  const zi = zonesInfo();
+  $("#mem-zones").hidden = !zi.supported;
   const head = $("#mem-table thead tr");
   head.querySelectorAll("th.x").forEach((th) => th.remove());
-  for (const x of xcols) {
+  for (const x of (zi.supported ? [{ label: T("zone.col") }] : []).concat(xcols)) {
     const th = document.createElement("th");
     th.className = "x";
     th.textContent = x.short || x.label;
     th.title = x.label;
     head.appendChild(th);
   }
-  const xcells = (c) => xcols.map((x) => {
+  const zcell = (c) => (zi.supported ? `<td class="x z">${esc((c.zones || []).join(", "))}</td>` : "");
+  const xcells = (c) => zcell(c) + xcols.map((x) => {
     const e = (c.extra || []).find((y) => y.name === x.name);
     const v = !e ? "" : e.kind === "bool" ? (e.value ? "✓" : "") : String(e.value);
     return `<td class="x">${esc(v)}</td>`;
   }).join("");
   for (const c of state.info.channels) {
     if (c.empty && hide) continue;
-    if (q && !fold(`${c.name} ${mhz(c.freq)} ${c.comment}`).includes(q)) continue;
-    rows.push(chanRow(c, grids.mem.sel.has(c.number), xcols.length, c.comment, xcells(c)));
+    if (q && !fold(`${c.name} ${mhz(c.freq)} ${c.comment} ${(c.zones || []).join(" ")}`).includes(q)) continue;
+    rows.push(chanRow(c, grids.mem.sel.has(c.number), xcols.length + (zi.supported ? 1 : 0), c.comment, xcells(c)));
   }
   tb.innerHTML = rows.join("");
   trimSel(grids.mem);
@@ -615,6 +618,53 @@ function chanRow(c, selected, nx, note, extra) {
     + `<td class="freq">${c.duplex && c.duplex !== "split" && c.duplex !== "off" ? mhz(c.offset) : ""}</td>`
     + `<td>${esc(c.mode)}</td><td>${esc(toneText(c))}</td><td>${esc(c.power)}</td>`
     + `<td class="note">${esc(note)}</td>${extra || ""}</tr>`;
+}
+
+// ---------- zóny ----------
+function zonesInfo() {
+  return state.info && state.kw ? JSON.parse(state.kw.zones_info()) : { supported: false, zones: [] };
+}
+function zoneRow(text, value, on) {
+  const lab = document.createElement("label"), cb = document.createElement("input");
+  cb.type = "checkbox"; cb.value = value; cb.checked = on;
+  lab.append(cb, document.createTextNode(text));
+  return lab;
+}
+function openZones() {
+  const zi = zonesInfo();
+  $("#zone-info").textContent = T("zone.info", { n: zi.max, len: zi.len });
+  $("#zone-name").maxLength = zi.len;
+  $("#zone-name").value = "";
+  $("#zone-members").replaceChildren(...state.info.channels.filter((c) => !c.empty)
+    .map((c) => zoneRow(`${c.number}  ${c.name}  ${mhz(c.freq)}`, String(c.number), false)));
+  renderZones(zi.zones, 0);
+  $("#zones-dlg").showModal();
+}
+function renderZones(zones, idx) {
+  const l = $("#zone-list");
+  state.zones = zones;
+  l.replaceChildren(...zones.map((z, i) => new Option(`${z[0]}  (${z[1].length})`, String(i))));
+  l.selectedIndex = Math.min(Math.max(idx, 0), zones.length - 1);
+  renderZoneMembers();
+}
+function curZone() { return (state.zones || [])[$("#zone-list").selectedIndex]; }
+function renderZoneMembers() {
+  const z = curZone(), have = new Set(z ? z[1] : []);
+  $("#zone-err").textContent = "";
+  $("#zone-ren").disabled = $("#zone-del").disabled = !z;
+  $("#zone-members-lbl").textContent = z ? T("zone.members", { name: z[0] }) : T("zone.none");
+  $$("#zone-members input").forEach((cb) => { cb.disabled = !z; cb.checked = have.has(parseInt(cb.value, 10)); });
+}
+function zoneOp(op, name, arg, idx) {
+  const res = call("zone_op", op, name, JSON.stringify(arg === undefined ? null : arg));
+  if (!res.ok) { $("#zone-err").textContent = res.error; return; }
+  state.dirty = true;
+  if (op === "add" || op === "rename") $("#zone-name").value = "";
+  renderZones(res.zones, idx === undefined ? res.zones.length - 1 : idx);
+}
+function closeZones() {
+  state.info.channels = JSON.parse(state.kw.zones_info(true)).channels;
+  renderTable();
 }
 
 function showExtra() {
@@ -838,6 +888,9 @@ function openEditor(number, target) {
   $("#f-comment").value = c.comment || "";
   $("#f-clear").hidden = c.empty || isScr;
   renderExtraFields(c);
+  const zi = isScr ? { zones: [] } : zonesInfo();
+  $("#f-zones-box").hidden = !zi.zones.length;
+  $("#f-zones").replaceChildren(...zi.zones.map((z) => zoneRow(z[0], z[0], (c.zones || []).includes(z[0]))));
   $("#edit-err").textContent = "";
   updateEditorVisibility();
   $("#edit-dlg").showModal();
@@ -898,6 +951,7 @@ function saveEditor(ev) {
     dtcs: parseInt($("#f-dtcs").value, 10), power: $("#f-power").value || "",
     comment: $("#f-comment").value,
     extra: collectExtra(),
+    zones: $("#f-zones-box").hidden ? null : $$("#f-zones input:checked").map((x) => x.value),
     valid_duplexes: (state.editTarget === "scr" ? scrFeatures() : state.info.features).duplexes,
   };
   let res;
@@ -1017,6 +1071,11 @@ function openBulk() {
   row(T("ch.col.ctcss"), "rtone", sel(f.tones, null, c0.rtone || 88.5));
   if (f.tmodes.includes("DTCS")) {
     row(T("web.dtcs"), "dtcs", sel(f.dtcs_codes, f.dtcs_codes.map((d) => String(d).padStart(3, "0")), c0.dtcs || 23));
+  }
+  const zn = zonesInfo().zones.map((z) => z[0]);
+  if (zn.length) {
+    row(T("zone.bulk_add"), "zone_add", sel(zn));
+    row(T("zone.bulk_del"), "zone_del", sel(zn));
   }
   for (const x of f.extra_cols) {
     const e = (c0.extra || []).find((y) => y.name === x.name);
@@ -2002,6 +2061,19 @@ function wire() {
   $("#edit-form").addEventListener("submit", saveEditor);
   $("#f-cancel").addEventListener("click", () => $("#edit-dlg").close());
   $("#bulk-form").addEventListener("submit", applyBulk);
+  $("#mem-zones").addEventListener("click", openZones);
+  $("#zone-list").addEventListener("change", renderZoneMembers);
+  $("#zone-add").addEventListener("click", () => zoneOp("add", $("#zone-name").value));
+  $("#zone-name").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#zone-add").click(); } });
+  $("#zone-ren").addEventListener("click", () => zoneOp("rename", curZone()[0], $("#zone-name").value, $("#zone-list").selectedIndex));
+  $("#zone-del").addEventListener("click", () => zoneOp("remove", curZone()[0], null, $("#zone-list").selectedIndex));
+  $("#zone-members").addEventListener("change", (e) => {
+    const top = $("#zone-members").scrollTop;
+    zoneOp("assign", curZone()[0], [[parseInt(e.target.value, 10)], e.target.checked], $("#zone-list").selectedIndex);
+    $("#zone-members").scrollTop = top;
+  });
+  $("#zone-close").addEventListener("click", () => $("#zones-dlg").close());
+  $("#zones-dlg").addEventListener("close", closeZones);
   $("#bulk-cancel").addEventListener("click", () => $("#bulk-dlg").close());
   $("#f-clear").addEventListener("click", clearChannel);
   $("#model-search").addEventListener("input", renderModels);

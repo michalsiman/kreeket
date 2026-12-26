@@ -1755,3 +1755,236 @@ def test_header_checkbox_selects_all():
     click(QPoint(hh.sectionViewportPosition(qt_app.COL_NUM) + 50, box.y()))
     assert m.checked == set() and hh.sortIndicatorOrder() != order
     w.hide()
+
+
+class _ZoneRadioPipe:
+    """Rádio s firmwarem Open-UV5R-Mini: R/W bloky s XOR, zápis na 0xC000
+    smaže celý sektor zón, starší firmware zóny při zápisu odmítne."""
+    kreeket_ble = True
+
+    def __init__(self, old_fw=False, fail_at=None):
+        self.mem = bytearray(b"\xff" * 0x10000)
+        self.old_fw, self.fail_at = old_fw, fail_at
+        self.out, self.writes = b"", []
+
+    def log(self, *a):
+        pass
+
+    def write(self, f):
+        from chirp.drivers import baofeng_uv17Pro as bf
+        addr, n = f[1] << 8 | f[2], f[3]
+        if f[:1] == b"R":
+            self.out += bytes(f[:4]) + bf._crypt(1, bytes(self.mem[addr:addr + n]))
+            return
+        assert f[:1] == b"W" and len(f) == 4 + n
+        self.writes.append(addr)
+        if (addr >= 0xC000 and self.old_fw) or addr == self.fail_at:
+            self.out += b"\x15"
+            return
+        if addr == 0xC000:
+            self.mem[0xC000:0xD000] = b"\xff" * 0x1000
+        self.mem[addr:addr + n] = bf._crypt(1, bytes(f[4:]))
+        self.out += b"\x06"
+
+    def read(self, n):
+        got, self.out = self.out[:n], self.out[n:]
+        return got
+
+
+def _zone_radio(monkeypatch, pipe=None):
+    """Ovladač s obrazem UV-5R Mini; s ``pipe`` jako připojené rádio."""
+    from chirp.drivers import baofeng_uv17Pro as bf
+    from chirp.okui import comm
+    cls = comm._get_radio(comm._load_model_driver("uv5rmini_open"))
+    monkeypatch.setattr(bf, "_do_ident", lambda radio: None)
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    if pipe is None:
+        return cls(_mini_img())
+    src = open(_mini_img(), "rb").read()
+    at = 0
+    for start, size in zip(cls.MEM_STARTS, cls.MEM_SIZES):
+        pipe.mem[start:start + size] = src[at:at + size]
+        at += size
+    r = cls(pipe)
+    r.status_fn = lambda s: None
+    return r
+
+
+def test_zone_table_layout():
+    """Tabulka MMZ1 bajt po bajtu a odmítnutí poškozené tabulky."""
+    from chirp.okui import zones
+    tab = zones.encode([["Prevadece", [1, 9, 999]], ["B", []]], 999)
+    assert len(tab) == 0x1000
+    assert tab[:12] == b"MMZ1\x01\x02\0\0\xe7\x03\0\0"
+    assert tab[0x200:0x210] == b"Prevadece\0\0\0\x03\0\0\0"
+    assert tab[0x400:0x402] == b"\x01\x01" and tab[0x47C:0x480] == b"\x40\0\0\0"
+    assert tab[0x40:0x200] == b"\xff" * 0x1C0 and tab[0x500:] == b"\xff" * 0xB00
+
+    def crc(data):                       # nezávislý výpočet CRC-16/XMODEM
+        c = 0
+        for b in data:
+            c ^= b << 8
+            for _ in range(8):
+                c = (c << 1 ^ 0x1021 if c & 0x8000 else c << 1) & 0xFFFF
+        return c
+    want = crc(tab[:62] + tab[0x200:0x220] + tab[0x400:0x500])
+    assert tab[62:64] == want.to_bytes(2, "little")
+    assert zones.decode(tab, 999) == [["Prevadece", [1, 9, 999]], ["B", []]]
+    assert zones.decode(b"\xff" * 0x1000, 999) == []
+    bad = bytearray(tab)
+    bad[0x400] ^= 2
+    assert zones.decode(bytes(bad), 999) is None
+    full = [["Z%d" % i, list(range(1, 1000))] for i in range(24)]
+    assert zones.decode(zones.encode(full, 999), 999) == full
+
+
+def test_zones_read_write_radio(monkeypatch):
+    """Zóny z rádia, zápis jen při změně, až po kanálech, s kontrolou."""
+    from chirp import errors
+    from chirp.okui import zones
+    pipe = _ZoneRadioPipe()
+    pipe.mem[0xC000:0xD000] = zones.encode([["Doma", [1, 2]]], 999)
+    r = _zone_radio(monkeypatch, pipe)
+    r.sync_in()
+    assert zones.get(r) == [["Doma", [1, 2]]]
+    r.sync_out()
+    assert not [a for a in pipe.writes if a >= 0xC000]     # beze změny
+    zones.add(r, "Letiště")
+    zones.assign(r, "Letiste", [3])
+    pipe.writes.clear()
+    r.sync_out()
+    zw = [a for a in pipe.writes if a >= 0xC000]
+    assert zw[0] == 0xC000 and pipe.writes.index(0xC000) > pipe.writes.index(0xA000)
+    got = zones.decode(bytes(pipe.mem[0xC000:0xD000]), 999)
+    assert got == [["Doma", [1, 2]], ["Letiste", [3]]]
+    # smazání všech zón se do rádia také zapíše
+    zones.remove(r, "Doma")
+    zones.remove(r, "Letiste")
+    r.sync_out()
+    assert pipe.mem[0xC005] == 0
+    assert zones.decode(bytes(pipe.mem[0xC000:0xD000]), 999) == []
+    # chyba uprostřed se ohlásí
+    zones.add(r, "X")
+    pipe.fail_at = 0xC200
+    with pytest.raises(errors.RadioError):
+        r.sync_out()
+
+
+def test_zones_old_firmware_and_unknown_table(monkeypatch):
+    """Firmware bez zón: bez zón se zapisuje normálně, se zónami jasná hláška.
+    Neznámou tabulku v rádiu nepřepíšeme, dokud uživatel zóny neupraví."""
+    from chirp import errors
+    from chirp.okui import i18n, zones
+    monkeypatch.setitem(i18n._current, "lang", "cs")
+    pipe = _ZoneRadioPipe(old_fw=True)
+    r = _zone_radio(monkeypatch, pipe)
+    r.sync_in()
+    assert zones.get(r) == []
+    r.sync_out()
+    zones.add(r, "A")
+    with pytest.raises(errors.RadioError, match="1.0.24"):
+        r.sync_out()
+
+    pipe = _ZoneRadioPipe()
+    pipe.mem[0xC000:0xC008] = b"MMZ1\x09\x01\0\0"
+    r = _zone_radio(monkeypatch, pipe)
+    r.sync_in()
+    assert zones.get(r) is None
+    r.sync_out()
+    assert not [a for a in pipe.writes if a >= 0xC000]
+
+
+def test_zones_follow_channels(monkeypatch, tmp_path):
+    """Zóny jdou s kanály při posunu, vložení, mazání i uložení souboru."""
+    from chirp.okui import zones
+    r = _zone_radio(monkeypatch)
+    used = [c.number for c in backend.read_channels(r)[0] if not c.empty]
+    assert used[:4] == [1, 2, 3, 4]
+    size = len(r.get_mmap().get_packed())
+    zones.add(r, "A")
+    zones.add(r, "B")
+    zones.assign(r, "A", [1, 3])
+    zones.assign(r, "B", [3, 4])
+    assert backend.read_one(r, 3).zones == ["A", "B"]
+    assert backend.read_one(r, 2).zones == []
+    backend.move_block(r, {3}, -1)
+    assert zones.get(r) == [["A", [1, 2]], ["B", [2, 4]]]
+    backend.insert_blanks(r, 2, 2)
+    assert zones.get(r) == [["A", [1, 4]], ["B", [4, 6]]]
+    backend.delete_shift_up(r, {1, 2, 3})
+    assert zones.get(r) == [["A", [1]], ["B", [1, 3]]]
+    backend.erase_in_place(r, {3})
+    assert zones.get(r) == [["A", [1]], ["B", [1]]]
+    # úprava kanálu zóny nemění, hromadná úprava je umí přidat i odebrat
+    ch = backend.read_one(r, 1)
+    ch.name = "NOVY"
+    assert backend.set_channel(r, 1, ch)[0]
+    assert backend.read_one(r, 1).zones == ["A", "B"]
+    assert backend.bulk_edit(r, [1, 2, 3], {"zone_add": "A", "zone_del": "B"})[0] == 2
+    assert zones.get(r) == [["A", [1, 2]], ["B", []]]
+    # vložený cizí kanál zóny po přepsaném nezdědí
+    backend.place_channels_at(r, [backend.Channel(number=0, freq=145500000, mode="FM")], 2)
+    assert zones.get(r)[0] == ["A", [1]]
+    path = str(tmp_path / "z.img")
+    backend.save_radio(r, path)
+    again = backend.open_image(path)
+    assert zones.get(again) == [["A", [1]], ["B", []]]
+    assert len(again.get_mmap().get_packed()) == size
+    for bad in ("", "ž" * 0, "a"):
+        with pytest.raises(zones.ZoneError):
+            zones.add(again, bad)         # prázdný název, "a" = "A" už je
+    # rádio bez zón: nic se nenabízí ani neukládá
+    plain = backend.open_image(_mini_img())
+    assert not zones.supported(plain) and backend.read_one(plain, 1).zones is None
+
+
+def test_zones_desktop(monkeypatch):
+    """Tlačítko Zóny, sloupec, dialog a hromadné zařazení v okně."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication, QPushButton
+    from chirp.okui import qt_app, zones
+    from chirp.okui.i18n import t
+    QApplication.instance() or QApplication([])
+    w = qt_app.KreeketWindow()
+    monkeypatch.setattr(w, "_autosave", lambda *a, **k: None)
+
+    def show(radio):
+        w.radio, w.conn_label = radio, "test"
+        w.channels, w.features = backend.read_channels(radio)
+        w._select_nav(qt_app.NAV_KANALY)
+
+    def has_btn():
+        return any(b.text() == t("zone.btn")
+                   for b in w.centralWidget().findChildren(QPushButton)
+                   if w.table.parent().isAncestorOf(b))
+
+    show(backend.open_image(_mini_img()))
+    assert w.table.isColumnHidden(qt_app.COL_ZONES) and not has_btn()
+    show(_zone_radio(monkeypatch))
+    assert not w.table.isColumnHidden(qt_app.COL_ZONES) and has_btn()
+    dlg = qt_app.ZonesDialog(w, w.radio, w.channels)
+    dlg.e_name.setText("Převaděče")
+    dlg._add()
+    dlg.clist.item(0).setCheckState(Qt.Checked)
+    assert zones.get(w.radio) == [["Prevadece", [1]]] and dlg.changed
+    dlg.e_name.setText("Prevadece")
+    dlg._add()
+    assert dlg.err.text() and len(zones.get(w.radio)) == 1
+    dlg.e_name.setText("PMR")
+    dlg._rename()
+    assert zones.get(w.radio) == [["PMR", [1]]]
+    w._reload_channels()
+    idx = w.model.index(0, qt_app.COL_ZONES)
+    assert w.model.data(idx) == "PMR"
+    assert not w.table.isColumnHidden(qt_app.COL_ZONES)
+    ed = qt_app.ChannelEditDialog(w, w, w.model.visible[1])
+    ed.e_zones.item(0).setCheckState(Qt.Checked)
+    assert ed.result_channel(w.model.visible[1]).zones == ["PMR"]
+    bulk = qt_app.BulkEditDialog(w, w, w.channels[:2], w.model.extra_cols)
+    row = [x for x in bulk._rows if x[1] == "zone_del"][0]
+    row[0].setChecked(True)
+    assert bulk.changes() == {"zone_del": "PMR"}
+    dlg._delete()
+    assert zones.get(w.radio) == []

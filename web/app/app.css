@@ -252,6 +252,15 @@ tbody tr.sel td.n { font-weight: 700; }
 .bulk-grid label.chk { color: var(--text); white-space: nowrap; }
 .bulk-grid select, .bulk-grid input:not([type=checkbox]) { width: 100%; font-size: 14px; }
 .bulk-grid :disabled { opacity: .5; }
+#zones-dlg { width: min(680px, 94vw); }
+.zone-cols { display: grid; grid-template-columns: 2fr 3fr; gap: 14px; }
+.zone-cols > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.zone-cols select, .zone-cols input:not([type=checkbox]) { width: 100%; font-size: 14px; }
+.zone-members { height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.zone-members label, .zone-chks label { display: flex; gap: 8px; align-items: center; padding: 3px 0; color: var(--text); }
+.zone-chks { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+#f-zones-box h4 { margin: 14px 0 8px; color: var(--dim); font-size: 13px; }
+@media (max-width: 560px) { .zone-cols { grid-template-columns: 1fr; } .zone-members { height: 200px; } }
 #f-extra-box h4 { margin: 14px 0 8px; color: var(--dim); font-size: 13px; }
 td.x { color: var(--dim); }
 th.x { white-space: nowrap; max-width: 170px; overflow: hidden; text-overflow: ellipsis; }

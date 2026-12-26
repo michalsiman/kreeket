@@ -42,7 +42,7 @@ from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
                                QAbstractScrollArea)
 
 from chirp.okui import (APP_NAME, APP_VERSION, backend, blocks, updater,
-                        i18n)
+                        i18n, zones)
 from chirp.okui import blockformat, paths
 from chirp.okui import theme as T
 from chirp.okui.i18n import t
@@ -195,7 +195,7 @@ CFG_BLK_COUNTRY = "kreeket_blk_country"   # poslední filtr země v knihovně bl
 
 # Sloupce tabulky kanálů: (i18n klíč, zarovnání, monospace, pevná šířka/None)
 (COL_NUM, COL_NAME, COL_RX, COL_DUP, COL_OFF, COL_MODE, COL_TONE, COL_CTC,
- COL_POWER, COL_COMMENT) = range(10)
+ COL_POWER, COL_ZONES, COL_COMMENT) = range(11)
 CH_COLS = [
     ("ch.col.num", "right", True, 74),
     ("ch.col.name", "left", False, None),   # None = roztáhnout
@@ -206,6 +206,7 @@ CH_COLS = [
     ("ch.col.tone", "center", False, 74),
     ("ch.col.ctcss", "right", True, 88),
     ("blk.col.power", "center", False, 80),
+    ("zone.col", "left", False, 130),       # jen u rádií se zónami
     ("ch.col.note", "left", False, None),   # None = roztáhnout
 ]
 EDITABLE_COLS = {COL_NAME, COL_RX, COL_DUP, COL_OFF, COL_MODE, COL_TONE,
@@ -822,7 +823,8 @@ class ChannelModel(QAbstractTableModel):
         """Text, ve kterém fulltextový filtr hledá: název, RX i TX kmitočet,
         poznámka a místo – malými písmeny a bez diakritiky."""
         parts = [c.name or "", c.freq_mhz, c.comment or "",
-                 getattr(c, "location", "") or ""]
+                 getattr(c, "location", "") or "",
+                 " ".join(getattr(c, "zones", None) or [])]
         if c.freq and c.offset and c.duplex in ("+", "-", "split"):
             tx = {"+": c.freq + c.offset, "-": c.freq - c.offset,
                   "split": c.offset}[c.duplex]
@@ -935,6 +937,8 @@ class ChannelModel(QAbstractTableModel):
             return f"{c.rtone:g}" if c.tmode in ("Tone", "TSQL") else ""
         if col == COL_POWER:
             return c.power or ""
+        if col == COL_ZONES:
+            return ", ".join(getattr(c, "zones", None) or [])
         if col == COL_COMMENT:
             return c.comment or ""
         if col >= len(CH_COLS):
@@ -1376,6 +1380,10 @@ class ChannelView(QTableView):
         if (e.button() == Qt.LeftButton and isinstance(m, ChannelModel)
                 and idx.isValid()):
             num = m.channel_at(idx.row()).number
+            if idx.column() == COL_ZONES and not m.inplace:
+                m.set_checked({num})
+                m.app._edit_in_dialog(m, self, idx.row())
+                return
             # Víc vybraných řádků → zachovej výběr (edituj, aniž se ztratí).
             # 0–1 vybraných → přesuň výběr na právě editovaný kanál.
             if self._presel is not None and len(self._presel) >= 2:
@@ -1737,6 +1745,21 @@ class ChannelEditDialog(FramedDialog):
         if self.e_power is not None:
             form.addRow(t("blk.col.power"), self.e_power)
         form.addRow(t("ch.col.note"), self.e_comment)
+        self.e_zones = None
+        # jen v tabulce pamětí; dočasný seznam zóny nemá
+        have = (zones.get(getattr(app, "radio", None))
+                if getattr(app, "_nav", None) != NAV_TEMP else None)
+        if have:
+            self.e_zones = QListWidget()
+            self.e_zones.setObjectName("list")
+            self.e_zones.setMaximumHeight(min(28 * len(have) + 8, 120))
+            for name, members in have:
+                it = QListWidgetItem(name)
+                it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsUserCheckable)
+                it.setCheckState(Qt.Checked if channel.number in members
+                                 else Qt.Unchecked)
+                self.e_zones.addItem(it)
+            form.addRow(t("zone.col"), self.e_zones)
 
         # per-kanálové „extra" volby ovladače (APRS, scan-list, scrambler…)
         self.e_extra = {}
@@ -1906,7 +1929,142 @@ class ChannelEditDialog(FramedDialog):
         if self.e_power is not None:
             new.power = self._powers[self.e_power.currentIndex()]
         new.extra = self._read_extra(base)
+        if self.e_zones is not None:
+            items = [self.e_zones.item(i) for i in range(self.e_zones.count())]
+            new.zones = [it.text() for it in items
+                         if it.checkState() == Qt.Checked]
         return new
+
+
+class ZonesDialog(FramedDialog):
+    """Správa zón: vlevo zóny, vpravo kanály vybrané zóny.
+
+    Změny jdou hned do obrazu rádia (``changed``); do rádia se zapíšou
+    až tlačítkem Zapsat."""
+
+    def __init__(self, parent, radio, channels):
+        super().__init__(parent)
+        self.radio, self.changed = radio, False
+        self._chans = [c for c in channels if not c.empty]
+        self.setWindowTitle(t("zone.title"))
+        self.resize(640, 480)
+        lay = QVBoxLayout(self.body)
+        info = QLabel(t("zone.info", n=zones.MAX_ZONES, len=zones.NAME_LEN))
+        info.setObjectName("dim")
+        info.setWordWrap(True)
+        lay.addWidget(info)
+        cols = QHBoxLayout()
+        lay.addLayout(cols, 1)
+        left = QVBoxLayout()
+        cols.addLayout(left, 2)
+        self.zlist = QListWidget()
+        self.zlist.setObjectName("list")
+        self.zlist.currentRowChanged.connect(lambda _r: self._show_members())
+        left.addWidget(self.zlist, 1)
+        self.e_name = QLineEdit()
+        self.e_name.setMaxLength(zones.NAME_LEN)
+        self.e_name.setPlaceholderText(t("zone.name"))
+        self.e_name.returnPressed.connect(self._add)
+        left.addWidget(self.e_name)
+        row = QHBoxLayout()
+        self.b_add = QPushButton(t("zone.add"))
+        self.b_ren = QPushButton(t("zone.rename"))
+        self.b_del = QPushButton(t("zone.delete"))
+        for b, cb in ((self.b_add, self._add), (self.b_ren, self._rename),
+                      (self.b_del, self._delete)):
+            b.setAutoDefault(False)
+            b.clicked.connect(lambda _c=False, f=cb: f())
+            row.addWidget(b)
+        left.addLayout(row)
+        right = QVBoxLayout()
+        cols.addLayout(right, 3)
+        self.members_lbl = QLabel("")
+        right.addWidget(self.members_lbl)
+        self.clist = QListWidget()
+        self.clist.setObjectName("list")
+        for c in self._chans:
+            it = QListWidgetItem(f"{c.number}  {c.name or ''}  {c.freq_mhz}")
+            it.setData(Qt.UserRole, c.number)
+            it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsUserCheckable)
+            it.setCheckState(Qt.Unchecked)
+            self.clist.addItem(it)
+        self.clist.itemChanged.connect(self._toggle)
+        right.addWidget(self.clist, 1)
+        self.err = QLabel("")
+        self.err.setWordWrap(True)
+        self.err.setStyleSheet(f"color:{T.ACCENT};")
+        lay.addWidget(self.err)
+        bb = QHBoxLayout()
+        bb.addStretch(1)
+        close = QPushButton(t("zone.close"))
+        close.setObjectName("primary")
+        close.setAutoDefault(False)
+        close.clicked.connect(self.accept)
+        bb.addWidget(close)
+        lay.addLayout(bb)
+        self._refresh(0)
+
+    def current(self):
+        data = zones.get(self.radio) or []
+        row = self.zlist.currentRow()
+        return data[row] if 0 <= row < len(data) else None
+
+    def _refresh(self, row):
+        data = zones.get(self.radio) or []
+        self.zlist.blockSignals(True)
+        self.zlist.clear()
+        self.zlist.addItems([f"{n}  ({len(ms)})" for n, ms in data])
+        self.zlist.setCurrentRow(min(row, len(data) - 1))
+        self.zlist.blockSignals(False)
+        self._show_members()
+
+    def _show_members(self):
+        z = self.current()
+        self.err.setText("")
+        self.b_ren.setEnabled(z is not None)
+        self.b_del.setEnabled(z is not None)
+        self.clist.setEnabled(z is not None)
+        self.members_lbl.setText(t("zone.members", name=z[0]) if z
+                                 else t("zone.none"))
+        have = set(z[1]) if z else set()
+        self.clist.blockSignals(True)
+        for i in range(self.clist.count()):
+            it = self.clist.item(i)
+            it.setCheckState(Qt.Checked if it.data(Qt.UserRole) in have
+                             else Qt.Unchecked)
+        self.clist.blockSignals(False)
+
+    def _do(self, fn, *args):
+        try:
+            fn(self.radio, *args)
+        except zones.ZoneError as exc:
+            self.err.setText(t(exc.code, **exc.kw))
+            return False
+        self.changed = True
+        return True
+
+    def _add(self):
+        if self._do(zones.add, self.e_name.text()):
+            self.e_name.clear()
+            self._refresh(len(zones.get(self.radio)) - 1)
+
+    def _rename(self):
+        z = self.current()
+        if z and self._do(zones.rename, z[0], self.e_name.text()):
+            self.e_name.clear()
+            self._refresh(self.zlist.currentRow())
+
+    def _delete(self):
+        z = self.current()
+        if z and self._do(zones.remove, z[0]):
+            self._refresh(max(self.zlist.currentRow(), 0))
+
+    def _toggle(self, item):
+        z = self.current()
+        if z and self._do(zones.assign, z[0], [item.data(Qt.UserRole)],
+                          item.checkState() == Qt.Checked):
+            z = self.current()
+            self.zlist.currentItem().setText(f"{z[0]}  ({len(z[1])})")
 
 
 class BulkEditDialog(FramedDialog):
@@ -1958,6 +2116,10 @@ class BulkEditDialog(FramedDialog):
         row(t("ch.col.ctcss"), "rtone", combo(
             [o for o in CTCSS_OPTS if o],
             cur=(f"{first.rtone:g}" if first and first.tmode else "88.5")))
+        names = [z[0] for z in zones.get(getattr(app, "radio", None)) or []]
+        if names:
+            row(t("zone.bulk_add"), "zone_add", combo(names))
+            row(t("zone.bulk_del"), "zone_del", combo(names))
         for meta in extra_cols:
             kind = meta.get("kind")
             cur = None
@@ -2846,6 +3008,8 @@ class KreeketWindow(QMainWindow):
             (t("ed.erase"), self._erase_sel),
         ]:
             tb.addWidget(self._btn(text, cb))
+        if zones.supported(self.radio):
+            tb.addWidget(self._btn(t("zone.btn"), self._edit_zones))
         tb.addStretch(1)
         self.sel_label = QLabel(t("ed.selected", n=0))
         self.sel_label.setObjectName("dim")
@@ -2908,6 +3072,8 @@ class KreeketWindow(QMainWindow):
             width = spec[3]
             view.setColumnWidth(col, width if width is not None
                                 else default_w.get(col, 140))
+        view.setColumnHidden(COL_ZONES, view is not self.table
+                             or not zones.supported(self.radio))
 
     def _on_toggle_empty(self, value):
         self._show_empty = bool(value)
@@ -3014,6 +3180,18 @@ class KreeketWindow(QMainWindow):
                           first=warns[0]))
         else:
             self.notify(t("bulk.done", n=done))
+
+    def _edit_zones(self):
+        """Správa zón: dialog mění zóny rovnou v obraze."""
+        dlg = ZonesDialog(self, self.radio, self.channels)
+        dlg.exec()
+        if not dlg.changed:
+            return
+        try:
+            self._autosave()
+        except Exception as exc:
+            self.notify(t("act.write_error", err=exc))
+        self._reload_channels(select=set(self.model.checked))
 
     def _edit_selected(self):
         if self.model is not None and len(

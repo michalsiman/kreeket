@@ -59,7 +59,7 @@ _serial_stub()
 os.environ.setdefault("CHIRP_TESTENV", "1")
 
 from chirp import chirp_common, directory  # noqa: E402
-from chirp.okui import backend, blocks, i18n  # noqa: E402
+from chirp.okui import backend, blocks, i18n, zones  # noqa: E402
 from chirp.okui.rcfg_names import rcfg_tr  # noqa: E402
 from chirp.okui import rgbcolor  # noqa: E402
 from chirp.okui import blockformat as bf  # noqa: E402
@@ -182,7 +182,8 @@ def _ch(c) -> dict:
             "freq": c.freq, "duplex": c.duplex, "offset": c.offset,
             "tmode": c.tmode, "rtone": c.rtone, "ctone": c.ctone,
             "dtcs": c.dtcs, "mode": c.mode, "power": c.power,
-            "comment": c.comment, "extra": list(c.extra or [])}
+            "comment": c.comment, "extra": list(c.extra or []),
+            "zones": c.zones}
 
 
 def _extra_cols(chans) -> list:
@@ -273,7 +274,7 @@ def _spec(d: dict) -> backend.Channel:
         rtone=float(d.get("rtone") or 88.5), ctone=float(d.get("ctone") or 88.5),
         dtcs=int(d.get("dtcs") or 23), mode=d.get("mode", "") or "",
         power=d.get("power", "") or "", comment=d.get("comment", "") or "",
-        extra=list(d.get("extra") or []))
+        extra=list(d.get("extra") or []), zones=d.get("zones"))
 
 
 def set_channel(number: int, spec_json: str) -> str:
@@ -345,6 +346,36 @@ def bulk_edit(numbers_json: str, changes_json: str) -> str:
     out = json.loads(_after_op(nums))
     out.update(done=done, warnings=warns)
     return _j(out)
+
+
+# --- zóny (skupiny kanálů) -----------------------------------------------------
+
+def zones_info(channels=False) -> str:
+    """Zóny načteného obrazu; ``supported`` = rádio je umí."""
+    radio = STATE["radio"]
+    out = {"ok": True, "supported": radio is not None and zones.supported(radio),
+           "max": zones.MAX_ZONES, "len": zones.NAME_LEN,
+           "zones": (zones.get(radio) or []) if radio is not None else []}
+    if channels:
+        out["channels"] = [_ch(c) for c in backend.read_channels(radio)[0]]
+    return _j(out)
+
+
+def zone_op(op: str, name: str, arg_json: str = "null") -> str:
+    """op: add, rename (arg = nový název), remove, assign (arg = [čísla, bool])."""
+    radio, arg = STATE["radio"], json.loads(arg_json)
+    try:
+        if op == "add":
+            zones.add(radio, name)
+        elif op == "rename":
+            zones.rename(radio, name, arg)
+        elif op == "remove":
+            zones.remove(radio, name)
+        else:
+            zones.assign(radio, name, arg[0], bool(arg[1]))
+    except zones.ZoneError as exc:
+        return _j({"ok": False, "error": i18n.t(exc.code, **exc.kw)})
+    return zones_info()
 
 
 # --- nastavení rádia (get_settings / set_settings ovladače) --------------------
@@ -715,7 +746,10 @@ def read_radio(ident: str, link, progress, ble=False) -> str:
     cls = comm._get_radio(ident)
     if not issubclass(cls, chirp_common.CloneModeRadio):
         return _j({"ok": False, "code": "live"})
-    pipe = WebSerialPipe(link, cls, ble=ble)
+    try:
+        pipe = WebSerialPipe(link, cls, ble=ble)
+    except Exception as exc:             # spojení se vůbec nenavázalo
+        return _j({"ok": False, "error": _errtext(exc)})
     radio = None
     pair = 0
     try:
@@ -793,7 +827,10 @@ def write_radio(link, progress, ble=False) -> str:
     comm.ensure_ble_support()
     if ble and not getattr(type(radio), "HAS_BLE", False):
         return _j({"ok": False, "code": "no_ble"})
-    pipe = WebSerialPipe(link, type(radio), ble=ble)
+    try:
+        pipe = WebSerialPipe(link, type(radio), ble=ble)
+    except Exception as exc:
+        return _j({"ok": False, "error": _errtext(exc)})
     try:
         radio.pipe = pipe
         if ble:

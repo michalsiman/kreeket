@@ -84,6 +84,7 @@
           <button id="mem-insert" data-t="ed.insert"></button>
           <button id="mem-delshift" data-t="ed.delete_shift"></button>
           <button id="mem-erase" data-t="ed.erase"></button>
+          <button id="mem-zones" data-t="zone.btn" hidden></button>
           <span id="sel-info" class="faint sel-info"></span>
           <button id="mem-clearsel" data-t="ed.clear_sel"></button>
         </div>
@@ -270,6 +271,10 @@
       <label id="l-power"><span data-t="blk.col.power"></span><select id="f-power"></select></label>
       <label id="l-comment"><span data-t="ch.col.note"></span><input id="f-comment" autocomplete="off"></label>
     </div>
+    <div id="f-zones-box" hidden>
+      <h4 data-t="zone.col"></h4>
+      <div class="zone-chks" id="f-zones"></div>
+    </div>
     <div id="f-extra-box" hidden>
       <h4 data-t="ch.show_extra"></h4>
       <div class="form" id="f-extra"></div>
@@ -296,6 +301,31 @@
       <button type="submit" id="bulk-apply" class="primary" data-t="bulk.apply"></button>
     </div>
   </form>
+</dialog>
+
+<dialog id="zones-dlg">
+  <h3 data-t="zone.title"></h3>
+  <p class="faint" id="zone-info"></p>
+  <div class="zone-cols">
+    <div>
+      <select id="zone-list" size="8"></select>
+      <input id="zone-name" autocomplete="off" data-t-ph="zone.name">
+      <div class="toolbar">
+        <button type="button" id="zone-add" data-t="zone.add"></button>
+        <button type="button" id="zone-ren" data-t="zone.rename"></button>
+        <button type="button" id="zone-del" class="danger" data-t="zone.delete"></button>
+      </div>
+    </div>
+    <div>
+      <div id="zone-members-lbl"></div>
+      <div id="zone-members" class="zone-members"></div>
+    </div>
+  </div>
+  <div id="zone-err" class="err"></div>
+  <div class="dlg-btns">
+    <div class="grow"></div>
+    <button type="button" id="zone-close" class="primary" data-t="zone.close"></button>
+  </div>
 </dialog>
 
 <dialog id="ask-dlg">

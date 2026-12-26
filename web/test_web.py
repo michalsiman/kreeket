@@ -44,6 +44,13 @@ site = os.path.join(work, "site")
 shutil.copytree(SITE, site)
 shutil.copy(os.path.join(ROOT, "tests", "images", "Baofeng_UV-5R.img"),
             os.path.join(site, "test.img"))
+# obraz UV-5R Mini uložený s modelem „Open-UV5R-Mini“ (zóny)
+with open(os.path.join(ROOT, "tests", "images", "Baofeng_UV-5R_Mini.img"), "rb") as _f:
+    _raw = _f.read().split(b"\x00\xffchirp\xeeimg\x00\x01")[0]
+with open(os.path.join(site, "test-open.img"), "wb") as _f:
+    _f.write(_raw + b"\x00\xffchirp\xeeimg\x00\x01" + base64.b64encode(json.dumps({
+        "rclass": "UV5RMiniOpen", "vendor": "Baofeng", "model": "UV-5R Mini",
+        "variant": "Open-UV5R-Mini", "chirp_version": "daily-20260101"}).encode()))
 
 srv = subprocess.Popen([sys.executable, "-m", "http.server", "8766", "--bind", "127.0.0.1"],
                        cwd=site, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -600,6 +607,39 @@ try:
           svc('ff12',[mk('fff2',{write:true}),mk('fff3',{write:true,notify:true})])]};
         return (await bleCollectPairs(srv)).map(p=>p.rx.uuid.slice(4,8)+'/'+p.tx.uuid.slice(4,8));})()""")
     check(bp == ["fff2/fff3", "ffe1/ffe1", "ff31/ffe1"], f"BLE linky: K10 beze změny, u FFE0 nejdřív obousměrná FFE1 {bp}")
+    # zóny (jen Open-UV5R-Mini): správa, sloupec, editor, hromadně, přesun kanálu
+    noz = ev("document.querySelector('#mem-zones').hidden")
+    ev("""(async()=>{state.dirty=false; const b=await (await fetch('test-open.img')).arrayBuffer();
+          await openFile(new File([b],'mini-open.img'));})()""")
+    var = ev("state.info.features.variant")
+    ev("""(()=>{document.querySelector('#mem-zones').click();
+        document.querySelector('#zone-name').value='Převaděče'; document.querySelector('#zone-add').click();
+        document.querySelector('#zone-name').value='PMR'; document.querySelector('#zone-add').click();
+        const m=document.querySelectorAll('#zone-members input')[2]; m.click();})()""")
+    shot("06c-zones.png")
+    z1 = ev("[document.querySelector('#zones-dlg').open, JSON.parse(state.kw.zones_info()).zones]")
+    ev("document.querySelector('#zone-name').value='pmr'; document.querySelector('#zone-add').click()")
+    dup = ev("document.querySelector('#zone-err').textContent")
+    ev("document.querySelector('#zone-close').click()")
+    time.sleep(0.2)
+    col = ev("$$('#mem-table tbody tr td.z').map(x=>x.textContent)")
+    check(noz and z1 == [True, [["Prevadece", []], ["PMR", [3]]]] and "pmr" in dup and var == "Open-UV5R-Mini"
+          and col[:3] == ["", "", "PMR"] and not any(col[3:]),
+          f"zóny: správa a sloupec {z1} {col[:3]} ({dup})")
+    ev("openEditor(1)")
+    shot("06d-zone-edit.png")
+    ev("document.querySelector('#f-zones input').click(); document.querySelector('#f-save').click()")
+    ev("grids.mem.sel=new Set([1,2]); renderSel(grids.mem); openBulk()")
+    ev("""(()=>{const r=state.bulkRows.find(x=>x.key==='zone_add'); r.cb.checked=true; r.cb.dispatchEvent(new Event('change'));
+        r.ctl.value='PMR'; document.querySelector('#bulk-apply').click();})()""")
+    z2 = ev("JSON.parse(state.kw.zones_info()).zones")
+    ev("grids.mem.sel=new Set([1]); renderSel(grids.mem); void memOp('delete_shift')")
+    time.sleep(0.3)
+    ev("$$('#ask-dlg[open] #ask-btns button').slice(-1).forEach(b=>b.click())")
+    time.sleep(0.3)
+    z3 = ev("JSON.parse(state.kw.zones_info()).zones")
+    check(z2 == [["Prevadece", [1]], ["PMR", [1, 2, 3]]] and z3 == [["Prevadece", []], ["PMR", [1, 2]]],
+          f"zóny: editor, hromadně, posun po smazání {z2} {z3}")
     ev("state.dirty=false; newImage('Quansheng_UV-K10_Pro_F4WAT')")
     why = ev("document.querySelector('#extra-why').textContent")
     check(ev("document.querySelector('#show-extra').disabled") and "kanál" in why,
@@ -734,6 +774,9 @@ try:
     })()""")
     check(keep[0] == 0 and keep[1] == 2 and keep[2] == 2 and "timeout" in keep[3],
           f"BLE: spojení se mezi čtením a zápisem drží, visící připojení skončí chybou {keep}")
+    ro = ev("""(async()=>{const l={open: async()=>{throw new Error('BLE: connect timeout')}, close: async()=>{}};
+        return JSON.parse(await state.kw.read_radio.callPromising('Baofeng_UV-5R_Mini_Open-UV5R-Mini', l, ()=>{}, true));})()""")
+    check(ro.get("ok") is False and ro.get("error") == "Error: BLE: connect timeout", f"BLE: chyba spojení bez výpisu zásobníku {ro}")
     na = ev("[bleNoAnswer('Error: BLE: connect timeout'), bleNoAnswer('NetworkError: Connection attempt failed.'), bleNoAnswer('Radio did not respond'), !!T('ble.no_answer') && T('ble.no_answer') !== 'ble.no_answer']")
     check(na == [True, True, False, True], f"BLE: rada při nenavázaném spojení {na}")
     ev("Object.defineProperty(navigator, 'bluetooth', {value: {}, configurable: true}); localStorage.setItem('kreeket.model', 'Quansheng_UV-K10_Pro_F4WAT'); state.dirty=false; openRw('read')")

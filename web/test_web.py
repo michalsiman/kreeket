@@ -734,6 +734,8 @@ try:
     })()""")
     check(keep[0] == 0 and keep[1] == 2 and keep[2] == 2 and "timeout" in keep[3],
           f"BLE: spojení se mezi čtením a zápisem drží, visící připojení skončí chybou {keep}")
+    na = ev("[bleNoAnswer('Error: BLE: connect timeout'), bleNoAnswer('NetworkError: Connection attempt failed.'), bleNoAnswer('Radio did not respond'), !!T('ble.no_answer') && T('ble.no_answer') !== 'ble.no_answer']")
+    check(na == [True, True, False, True], f"BLE: rada při nenavázaném spojení {na}")
     ev("Object.defineProperty(navigator, 'bluetooth', {value: {}, configurable: true}); localStorage.setItem('kreeket.model', 'Quansheng_UV-K10_Pro_F4WAT'); state.dirty=false; openRw('read')")
     time.sleep(0.3)
     via = ev("[!document.querySelector('#rw-via').hidden, document.querySelector('#rw-hint').textContent.slice(0, 20)]")

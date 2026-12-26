@@ -248,6 +248,11 @@ function bleSupported() {
   return !!(navigator.bluetooth && typeof WebAssembly.Suspending === "function");
 }
 
+// spojení se vůbec nenavázalo (limit, nebo hlášky Chromu) → poradit přepnutí BT v rádiu
+function bleNoAnswer(err) {
+  return /connect timeout|connection attempt failed|connection failed|unsupported device|no longer in range/i.test(err || "");
+}
+
 async function bleRequestDevice() {
   return navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BLE_SERVICES });
 }

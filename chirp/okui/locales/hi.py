@@ -188,6 +188,7 @@ STRINGS = {
     "conn.ble_close": "बंद करें",
     "conn.ble_rescan": "नई खोज",
     "conn.ble_noname": "(कोई नाम नहीं)",
+    "conn.ble_connected": "सिस्टम से जुड़ा",
     "conn.ble_services": "सेवाएँ",
     "conn.ble_gatt_btn": "BLE सेवाएँ दिखाएँ (GATT)",
     "conn.ble_copy_list": "सूची कॉपी करें",

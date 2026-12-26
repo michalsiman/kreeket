@@ -188,6 +188,7 @@ STRINGS = {
     "conn.ble_close": "Закрыть",
     "conn.ble_rescan": "Искать снова",
     "conn.ble_noname": "(без имени)",
+    "conn.ble_connected": "подключено к системе",
     "conn.ble_services": "сервисы",
     "conn.ble_gatt_btn": "Показать BLE-сервисы (GATT)",
     "conn.ble_copy_list": "Копировать список",

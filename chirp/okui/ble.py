@@ -100,6 +100,42 @@ def available() -> bool:
         return False
 
 
+# služby, podle kterých se hledají zařízení už připojená k systému: připojené
+# rádio přestane vysílat ohlašování, takže ho sken nevidí (např. když ho
+# správce Bluetooth po spárování rovnou připojí)
+_CONNECTED_SVC = [NUS_SERVICE, "1800", "1801", "ffe0", "ff12", "fff0"]
+
+
+async def _connected_devices() -> list:
+    """BLE zařízení připojená k systému (bez skenu). Když to platforma
+    neumí, prázdný seznam."""
+    try:
+        import bleak
+        adapter = await bleak.BleakAdapter.get()
+        return list(await adapter.get_connected_devices(_CONNECTED_SVC))
+    except Exception as exc:  # noqa: BLE001
+        LOG.debug("BLE připojená zařízení nelze zjistit: %s", exc)
+        return []
+
+
+def _device_uuids(dev) -> list:
+    details = getattr(dev, "details", None)
+    if isinstance(details, dict):
+        return list((details.get("props") or {}).get("UUIDs") or [])
+    return []
+
+
+async def _target(address: str):
+    """Co předat BleakClientu: je-li zařízení už připojené k systému, jeho
+    BLEDevice (napojí se na existující spojení bez skenu), jinak adresu."""
+    for dev in await _connected_devices():
+        if str(dev.address).upper() == str(address).upper():
+            LOG.info("BLE: %s je už připojené k systému, použije se "
+                     "existující spojení", address)
+            return dev
+    return address
+
+
 async def _scan(seconds: float) -> list[dict]:
     from bleak import BleakScanner
     seen: dict[str, tuple] = {}
@@ -123,11 +159,19 @@ async def _scan(seconds: float) -> list[dict]:
         except asyncio.TimeoutError:
             pass
 
+    connected = {}
+    for dev in await _connected_devices():
+        connected[dev.address] = dev
+        if dev.address not in seen:
+            seen[dev.address] = (dev, None)
+
     out: list[dict] = []
     for addr, (dev, adv) in seen.items():
         name = dev.name or (getattr(adv, "local_name", None)) or ""
         rssi = getattr(adv, "rssi", None)
         uuids = list(adv.service_uuids) if (adv and adv.service_uuids) else []
+        if not uuids and addr in connected:
+            uuids = _device_uuids(dev)
         uuids_low = [str(u).lower() for u in uuids]
         has_nus = NUS_SERVICE in uuids_low
         # pravděpodobné rádio: shoda názvu NEBO sériová služba NEBO velmi
@@ -137,7 +181,8 @@ async def _scan(seconds: float) -> list[dict]:
         out.append({
             "name": name, "address": addr, "rssi": rssi, "uuids": uuids,
             "services_named": service_names(uuids),
-            "vendor": oui_vendor(addr), "has_nus": has_nus, "likely": likely})
+            "vendor": oui_vendor(addr), "has_nus": has_nus, "likely": likely,
+            "connected": addr in connected})
     # nejdřív pravděpodobná rádia, pak podle síly signálu (nejsilnější nahoře)
     out.sort(key=lambda r: (not r["likely"],
                             -(r["rssi"] if r["rssi"] is not None else -999)))
@@ -149,9 +194,10 @@ def scan(seconds: float = 8.0) -> list[dict]:
     devs = asyncio.run(_scan(seconds))
     LOG.info("BLE sken: nalezeno %d zařízení", len(devs))
     for d in devs:
-        LOG.info("  %s  %s  RSSI=%s%s  služby=%s",
+        LOG.info("  %s  %s  RSSI=%s%s%s  služby=%s",
                  d["name"], d["address"], d["rssi"],
                  "  (možná rádio)" if d["likely"] else "",
+                 "  (připojeno k systému)" if d.get("connected") else "",
                  ",".join(d["uuids"]) or "-")
     return devs
 
@@ -159,7 +205,7 @@ def scan(seconds: float = 8.0) -> list[dict]:
 async def _dump(address: str) -> str:
     from bleak import BleakClient
     lines: list[str] = []
-    async with BleakClient(address, timeout=20.0) as client:
+    async with BleakClient(await _target(address), timeout=20.0) as client:
         lines.append(f"GATT {address}  (připojeno={client.is_connected})")
         for s in client.services:
             lines.append(f"Služba {s.uuid}  ({s.description})")
@@ -221,7 +267,7 @@ def _pairs_from_services(services):
 async def _serial_pairs(address):
     from bleak import BleakClient
     found = []
-    async with BleakClient(address, timeout=20.0) as client:
+    async with BleakClient(await _target(address), timeout=20.0) as client:
         found = _pairs_from_services(client.services)
     return found
 
@@ -289,7 +335,8 @@ class BlePipe:
 
     async def _aconnect(self, connect_timeout):
         from bleak import BleakClient
-        self._client = BleakClient(self._address, timeout=connect_timeout)
+        self._client = BleakClient(await _target(self._address),
+                                   timeout=connect_timeout)
         await self._client.connect()
         # vyjednej skutečné MTU – jinak bleak hlásí 23 a zbytečně dělí rámce
         # na kusy po 20 B; rádio pak na půlený CONN rámec neodpoví

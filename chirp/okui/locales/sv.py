@@ -188,6 +188,7 @@ STRINGS = {
     "conn.ble_close": "Stäng",
     "conn.ble_rescan": "Ny sökning",
     "conn.ble_noname": "(inget namn)",
+    "conn.ble_connected": "ansluten till systemet",
     "conn.ble_services": "tjänster",
     "conn.ble_gatt_btn": "Visa BLE-tjänster (GATT)",
     "conn.ble_copy_list": "Kopiera lista",

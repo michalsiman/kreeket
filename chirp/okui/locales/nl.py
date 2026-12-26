@@ -188,6 +188,7 @@ STRINGS = {
     "conn.ble_close": "Sluiten",
     "conn.ble_rescan": "Opnieuw zoeken",
     "conn.ble_noname": "(geen naam)",
+    "conn.ble_connected": "verbonden met het systeem",
     "conn.ble_services": "services",
     "conn.ble_gatt_btn": "BLE-services tonen (GATT)",
     "conn.ble_copy_list": "Lijst kopiëren",

@@ -3234,6 +3234,10 @@ class KreeketWindow(QMainWindow):
             sig = QLabel(f"{self._rssi_bars(d['rssi'])}  {d['rssi']} dBm")
             sig.setObjectName("dim")
             top.addWidget(sig)
+        elif d.get("connected"):
+            sig = QLabel(t("conn.ble_connected"))
+            sig.setObjectName("dim")
+            top.addWidget(sig)
         v.addLayout(top)
 
         meta = d["address"]

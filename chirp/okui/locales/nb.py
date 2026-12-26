@@ -188,6 +188,7 @@ STRINGS = {
     "conn.ble_close": "Lukk",
     "conn.ble_rescan": "Nytt søk",
     "conn.ble_noname": "(uten navn)",
+    "conn.ble_connected": "koblet til systemet",
     "conn.ble_services": "tjenester",
     "conn.ble_gatt_btn": "Vis BLE-tjenester (GATT)",
     "conn.ble_copy_list": "Kopier liste",

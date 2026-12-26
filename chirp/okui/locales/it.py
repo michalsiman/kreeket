@@ -188,6 +188,7 @@ STRINGS = {
     "conn.ble_close": "Chiudi",
     "conn.ble_rescan": "Nuova ricerca",
     "conn.ble_noname": "(senza nome)",
+    "conn.ble_connected": "connesso al sistema",
     "conn.ble_services": "servizi",
     "conn.ble_gatt_btn": "Mostra servizi BLE (GATT)",
     "conn.ble_copy_list": "Copia elenco",

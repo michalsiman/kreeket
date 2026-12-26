@@ -1475,3 +1475,40 @@ def test_radio_settings_flushed_on_leave(monkeypatch):
     assert w._flush_radio_settings() is True and not w._rs_pending
     w._dirty = False
     w.close()
+
+
+def test_ble_scan_lists_system_connected_device(monkeypatch):
+    """Rádio připojené k systému (např. správcem Bluetooth po spárování)
+    nevysílá ohlašování – sken ho přesto musí ukázat a připojení musí jít
+    přes existující spojení, ne přes adresu (bleak by ho hledal skenem)."""
+    import asyncio
+    import types
+    from chirp.okui import ble
+
+    dev = types.SimpleNamespace(
+        address="DB:29:22:B7:6C:83", name="TINY DUCK 26",
+        details={"props": {"UUIDs": [ble.NUS_SERVICE]}})
+
+    async def connected():
+        return [dev]
+
+    class FakeScanner:
+        def __init__(self, cb):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+    import bleak
+    monkeypatch.setattr(bleak, "BleakScanner", FakeScanner)
+    monkeypatch.setattr(ble, "_connected_devices", connected)
+    out = asyncio.run(ble._scan(0.05))
+    assert len(out) == 1
+    d = out[0]
+    assert d["connected"] and d["likely"] and d["has_nus"]
+    assert d["rssi"] is None and d["name"] == "TINY DUCK 26"
+    assert asyncio.run(ble._target("db:29:22:b7:6c:83")) is dev
+    assert asyncio.run(ble._target("AA:BB:CC:DD:EE:FF")) == "AA:BB:CC:DD:EE:FF"

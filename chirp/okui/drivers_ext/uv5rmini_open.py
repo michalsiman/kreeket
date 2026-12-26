@@ -30,7 +30,7 @@ MODEL zůstává „UV-5R Mini“, aby platily všechny modelové větve ovlada�
 import logging
 import time
 
-from chirp import directory, errors
+from chirp import chirp_common, directory, errors
 from chirp.drivers import baofeng_common as bfc
 from chirp.drivers import baofeng_uv17Pro as bf
 from chirp.okui import zones
@@ -51,7 +51,31 @@ class UV5RMiniOpen(bf.UV5RMini):
     HAS_ZONES = True
 
     def download_function(self):
-        data = bf._download(self)
+        try:
+            return self._download_all()
+        finally:
+            self._end_session()
+
+    def upload_function(self):
+        try:
+            data = bf.UV5RMini._upload(self)
+            want = zones.get(self)
+            if want is not None:
+                self._write_zones(want)
+            return data
+        finally:
+            self._end_session()
+
+    def _end_session(self):
+        """Příkaz „konec“. Bez něj rádio čeká v programování ještě 3 s
+        a další čtení nebo zápis v té době skončí chybou."""
+        try:
+            bfc._rawsend(self, b"E")
+        except Exception as exc:
+            LOG.debug("konec programování: %s", exc)
+
+    def _download_all(self):
+        data = self._read_memory()
         # hned za kanály: po 3 s ticha rádio programování ukončí
         try:
             table = self._read_zone_table()
@@ -65,18 +89,40 @@ class UV5RMiniOpen(bf.UV5RMini):
             zones.put(self, found)
         return data
 
-    def upload_function(self):
-        data = bf.UV5RMini._upload(self)
-        want = zones.get(self)
-        if want is not None:
-            self._write_zones(want)
+    def _read_memory(self):
+        """Jako CHIRPové ``_download``, ale s kontrolou každé odpovědi."""
+        bf._do_ident(self)
+        status = chirp_common.Status()
+        status.msg = "Cloning from radio..."
+        status.cur, status.max = 0, self.MEM_TOTAL // self.BLOCK_SIZE
+        self.status_fn(status)
+        data = b""
+        for start, size in zip(self.MEM_STARTS, self.MEM_SIZES):
+            for addr in range(start, start + size, self.BLOCK_SIZE):
+                data += self._read_block(addr)
+                status.cur = len(data) // self.BLOCK_SIZE
+                self.status_fn(status)
         return data
 
     def _read_block(self, addr):
+        """Blok paměti; odpověď musí patřit k dotazu (R, adresa, délka).
+
+        Když je k rádiu přes Bluetooth připojený i jiný program, odpovědi
+        se pomíchají a bez kontroly by vznikl tiše poškozený obraz."""
         size = self.BLOCK_SIZE
-        bfc._rawsend(self, self._make_read_frame(addr, size))
-        raw = bfc._rawrecv(self, size + 4)
-        return bf._crypt(self._encrsym, raw[4:])
+        frame = self._make_read_frame(addr, size)
+        for attempt in range(3):
+            if attempt:
+                time.sleep(0.5)
+                self.pipe.reset_input_buffer()
+            bfc._rawsend(self, frame)
+            raw = bfc._rawrecv(self, size + 4)
+            if raw[:4] == frame:
+                return bf._crypt(self._encrsym, raw[4:])
+            LOG.warning("blok %04x: cizí odpověď %s", addr, raw[:8].hex(" "))
+        raise errors.RadioError(
+            "Unexpected reply from the radio (block %04x). Is another "
+            "program connected to it?" % addr)
 
     def _read_zone_table(self):
         table = self._read_block(ZONES_ADDR)

@@ -1765,13 +1765,16 @@ class _ZoneRadioPipe:
     def __init__(self, old_fw=False, fail_at=None):
         self.mem = bytearray(b"\xff" * 0x10000)
         self.old_fw, self.fail_at = old_fw, fail_at
-        self.out, self.writes = b"", []
+        self.out, self.writes, self.ended = b"", [], 0
 
     def log(self, *a):
         pass
 
     def write(self, f):
         from chirp.drivers import baofeng_uv17Pro as bf
+        if f == b"E":
+            self.ended += 1
+            return
         addr, n = f[1] << 8 | f[2], f[3]
         if f[:1] == b"R":
             self.out += bytes(f[:4]) + bf._crypt(1, bytes(self.mem[addr:addr + n]))
@@ -1789,6 +1792,9 @@ class _ZoneRadioPipe:
     def read(self, n):
         got, self.out = self.out[:n], self.out[n:]
         return got
+
+    def reset_input_buffer(self):
+        self.out = b""
 
 
 def _zone_radio(monkeypatch, pipe=None):
@@ -1846,8 +1852,9 @@ def test_zones_read_write_radio(monkeypatch):
     pipe.mem[0xC000:0xD000] = zones.encode([["Doma", [1, 2]]], 999)
     r = _zone_radio(monkeypatch, pipe)
     r.sync_in()
-    assert zones.get(r) == [["Doma", [1, 2]]]
+    assert zones.get(r) == [["Doma", [1, 2]]] and pipe.ended == 1
     r.sync_out()
+    assert pipe.ended == 2               # konec programování i po zápisu
     assert not [a for a in pipe.writes if a >= 0xC000]     # beze změny
     zones.add(r, "Letiště")
     zones.assign(r, "Letiste", [3])
@@ -2039,3 +2046,30 @@ def test_ble_connects_while_scanning(monkeypatch):
     monkeypatch.setattr(sys, "platform", "win32")
     asyncio.run(ble._open_client("aa:bb"))
     assert log == ["aa:bb", "connect"]
+
+
+def test_open_mini_rejects_mixed_replies(monkeypatch):
+    """Odpovědi pomíchané druhým programem: jednorázově se čtení zopakuje,
+    trvale skončí chybou – nikdy ne tiše poškozeným obrazem."""
+    from chirp import errors
+    pipe = _ZoneRadioPipe()
+    r = _zone_radio(monkeypatch, pipe)
+    r.sync_in()
+    good = r.get_mmap().get_packed()
+    orig, hit = pipe.write, []
+
+    def once(f):
+        orig(f)
+        if f[:3] == b"R\x10\x00" and not hit:
+            hit.append(1)
+            pipe.out = b"\x52\x00\x00\x40" + pipe.out
+    pipe.write = once
+    r.sync_in()
+    assert hit and r.get_mmap().get_packed() == good
+
+    def always(f):
+        orig(f)
+        pipe.out = pipe.out[4:8] + pipe.out
+    pipe.write = always
+    with pytest.raises(errors.RadioError, match="another program"):
+        r.sync_in()

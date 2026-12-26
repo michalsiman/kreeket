@@ -15,6 +15,17 @@ from chirp.okui import APP_VERSION
 
 # (verze, [body změn])
 ENTRIES: list[tuple[str, list[str]]] = [
+    ("0.2.0-beta.9", [
+        "Nový vzhled, stejný na počítači, na webu i v Androidu: zaoblené "
+        "karty, přepínače, jednotné ikony a přehlednější horní lišta. Pod "
+        "názvem sekce je rádio a upozornění na neuložené změny.",
+        "Úpravy kanálů jsou v jedné liště nad tabulkou. Při výběru řádků se "
+        "podbarví a ukáže jejich počet, v užším okně zůstanou jen ikony.",
+        "Nastavení rádia je v rozbalovacích skupinách; program si pamatuje, "
+        "které jste otevřeli, do zavření.",
+        "Úprava kanálu a „Upravit vybrané…“ mají dva sloupce, takže se "
+        "okno vejde i na menší obrazovku.",
+    ]),
     ("0.2.0-beta.8", [
         "UV-5R Mini s firmwarem Open-UV5R-Mini: vlastní squelch, krok ladění "
         "a modulace (AUTO, FM, AM, USB) u každého kanálu – v úpravě kanálu, "

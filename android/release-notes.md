@@ -1,4 +1,13 @@
-**KREEKET pro Android – zkušební verze 22**
+**KREEKET pro Android – zkušební verze 23**
+
+- **Nový vzhled.** Každý kanál má dva řádky, nic se neposouvá do stran. Klepnutím kanál upravíte, podržením (nebo klepnutím na číslo) vyberete a dole se ukáže lišta s úpravami. Nový kanál přidáte tlačítkem **+**, méně časté věci jsou v nabídce ⋮.
+- **Nastavení rádia** je v rozbalovacích skupinách, knihovna bloků ukazuje nejdřív seznam a po klepnutí detail.
+- **Bluetooth:** při čekání na rádio aplikace průběžně ukazuje, co se děje.
+- **Oprava:** po přepnutí jazyka zůstávaly popisky dalších údajů v původním jazyce.
+
+Vyzkoušeno v emulátoru, na telefonu s rádiem zatím ne – mějte prosím zálohu rádia.
+
+Z verze 22:
 
 - **Squelch, krok ladění a modulace u každého kanálu** pro UV-5R Mini s firmwarem Open-UV5R-Mini: v úpravě kanálu, v „Upravit vybrané…“ i v dalších sloupcích. „—“ znamená podle rádia. AM a USB jsou v tomto firmwaru jen pro příjem. Na počítači vyzkoušeno na skutečném rádiu, na telefonu zatím ne – mějte prosím zálohu rádia.
 - **Oprava:** úprava kanálu tyto hodnoty nastavené v rádiu mazala, teď zůstávají.

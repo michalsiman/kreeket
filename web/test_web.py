@@ -947,6 +947,14 @@ try:
     dk = ev("""(()=>{showPage('mem'); return [$$('.m-only').every(m=>m.offsetWidth===0), $$('.actions span[data-t]').every(m=>m.offsetWidth>0),
         document.querySelector('#mem-table thead').offsetHeight>0, $$('.toolbar.d-only button').some(b=>b.offsetWidth>0),
         !document.querySelector('#mem-table .mr')];})()""")
+    # společný vzhled i na počítači: lišta výběru na jednom řádku, skupiny nastavení se rozbalují
+    lk = ev("""(()=>{const a=document.querySelector('#mem-main .act'), h0=a.offsetHeight, r=[!a.classList.contains('on')];
+        grids.mem.sel=new Set([1]); renderSel(grids.mem); r.push(a.classList.contains('on'), a.offsetHeight===h0, h0<60, document.querySelector('#mem-clearsel').offsetWidth>0);
+        grids.mem.sel.clear(); renderSel(grids.mem); const pg=document.querySelector('#page-mem'); r.push(document.querySelector('#mem-clearsel').offsetWidth===0, document.documentElement.scrollWidth<=innerWidth, pg.scrollWidth<=pg.clientWidth);
+        showPage('radio'); const c=$$('.rcfg-card').find(x=>!x.classList.contains('open')); if (c) { c.querySelector('h3').click(); r.push(c.classList.contains('open') && c.querySelector('.rcfg-item').offsetHeight>0); }
+        showPage('mem'); return r;})()""")
+    shot("25-desktop-look.png")
+    check(all(lk), f"desktop: lišta výběru a rozbalování skupin {lk}")
     check(all(dk), f"desktop: po rozšíření okna zpět tabulka, lišta a plné popisky, nic mobilního {dk}")
     errs = [l for l in logs if l.startswith(("[error]", "[exception]"))]
     check(not errs, "žádné chyby v konzoli")

@@ -248,20 +248,9 @@ function showPage(p) {
   mobSel();
 }
 function renderTitle() {
-  let t;
-  if (state.page === "mem") {
-    if (state.info) {
-      const f = state.info.features;
-      const used = state.info.channels.filter((c) => !c.empty).length;
-      t = T("ch.title", { radio: `${f.vendor} ${f.model}`, n: used });
-    } else t = T("nav.channels");
-  } else if (state.page === "blocks") t = T("blk.title");
-  else if (state.page === "models") t = T("web.new_nav");
-  else if (state.page === "settings") t = T("nav.settings");
-  else if (state.page === "scr") t = T("temp.title");
-  else if (state.page === "radio") t = T("nav.radio_cfg") + (state.info ? ` – ${state.info.features.vendor} ${state.info.features.model}` : "");
-  else t = T("nav.about");
-  $("#title").textContent = t + (state.dirty ? " •" : "");
+  const key = { mem: "nav.channels", radio: "nav.radio_cfg", blocks: "blk.title", models: "web.new_nav",
+    settings: "nav.settings", scr: "temp.title" }[state.page] || "nav.settings";
+  $("#title").textContent = T(key);
   $("#save-btn").disabled = !state.info;
   $("#write-btn").disabled = !state.info;
   mobTitle();
@@ -430,7 +419,9 @@ function renderSettings() {
   msg.hidden = true;
   const box = $("#rcfg-groups");
   box.innerHTML = "";
-  if (res.groups.length < 3) res.groups.forEach((g) => state.rcfgOpen.add(g.label));   // na mobilu rozbalené
+  if (res.groups.length < 3) res.groups.forEach((g) => state.rcfgOpen.add(g.label));   // málo skupin = rozbalené
+  else if (!isMob() && !state.rcfgInit) state.rcfgOpen.add(res.groups[0].label);       // na počítači první
+  state.rcfgInit = true;
   res.groups.forEach((g) => box.appendChild(settingsGroup(g, false)));
   body.hidden = false;
 }

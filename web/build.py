@@ -44,7 +44,7 @@ BLOCKS_URL = ("https://github.com/michalsiman/kreeket-blocks/archive/"
               "refs/heads/main.zip")
 
 # co z balíčku chirp do prohlížeče nepatří
-EXCLUDE = re.compile(r"^chirp/(wxui/|locale/|share/|okui/assets/|okui/qt_app\.py$)")
+EXCLUDE = re.compile(r"^chirp/(wxui/|locale/|share/|okui/assets/|okui/qt_\w+\.py$)")
 
 
 def _download(url: str) -> bytes:
@@ -180,7 +180,7 @@ def build_blankable(out: str) -> None:
 # soubory aplikace, které dostanou ?v=<otisk buildu>: GitHub Pages dovolí
 # prohlížeči držet soubory 10 minut, bez otisku by se po nasazení mohla
 # smíchat nová stránka se starým jádrem (nebo naopak)
-VERSIONED = ["app.css", "themes.css", "mobile.css", "mobile.js", "themes.json", "web_strings.js", "compat.js", "serial.js", "app.js",
+VERSIONED = ["app.css", "themes.css", "mobile.css", "desktop.css", "mobile.js", "themes.json", "web_strings.js", "compat.js", "serial.js", "app.js",
              "kreeket_web.py", "chirp.whl", "blocks.zip", "version.json", "blankable.json"]
 
 
@@ -195,7 +195,7 @@ def stamp_build(out: str) -> str:
     path = os.path.join(out, "index.html")
     with open(path, encoding="utf-8") as f:
         html = f.read()
-    for name in ("app.css", "themes.css", "mobile.css", "mobile.js", "web_strings.js", "compat.js", "serial.js", "app.js"):
+    for name in ("app.css", "themes.css", "mobile.css", "desktop.css", "mobile.js", "web_strings.js", "compat.js", "serial.js", "app.js"):
         for attr in ("href", "src"):
             html = html.replace(f'{attr}="{name}"', f'{attr}="{name}?v={build}"')
     html = html.replace("<head>", f'<head>\n<meta name="kreeket-build" content="{build}">', 1)

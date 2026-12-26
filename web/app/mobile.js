@@ -51,6 +51,8 @@ function mobSel() {
   $("#m-fab").hidden = !(state.page === "mem" && state.info) || n > 0;
   $("#page-mem").classList.toggle("has-fab", !$("#m-fab").hidden);
   $("#page-scr").classList.toggle("none", !state.scr.length);
+  // počítač: lišta úprav se při výběru podbarví
+  if (g) $(g.info).closest(".act").classList.toggle("on", g.sel.size > 0);
 }
 function mobSelAll() { const g = mobGrid(); g.sel = new Set(visibleNums(g)); renderSel(g); }
 
@@ -58,10 +60,9 @@ function mobSelAll() { const g = mobGrid(); g.sel = new Set(visibleNums(g)); ren
 function mobTitle() {
   const p = state.page, f = state.info && state.info.features;
   const onImage = p === "mem" || p === "radio";
-  if (isMob()) $("#title").textContent = onImage ? T(p === "mem" ? "nav.channels" : "nav.radio_cfg") : $("#title").textContent.replace(/ •$/, "");
   $("#subtitle").innerHTML = onImage && f
     ? `<span>${esc(`${f.vendor} ${f.model}`.trim())}</span>`
-      + (state.dirty ? `<span> · </span><span class="unsaved">${esc(T("web.m_unsaved"))}</span>` : "") : "";
+      + (state.dirty ? `<span> · </span><span class="unsaved">${esc(T("app.unsaved"))}</span>` : "") : "";
   $("#save-btn").classList.toggle("unsaved", !!state.dirty);
   $("#top").classList.toggle("no-image", !state.info);
   $("#top").classList.toggle("no-sub", !(onImage && f));
@@ -121,9 +122,12 @@ function mobWire() {
   });
   $("#rcfg-groups").addEventListener("click", (e) => {
     const h = e.target.closest(".rcfg-card > h3");
-    if (!h || !isMob()) return;
+    if (!h) return;
     const open = h.parentElement.classList.toggle("open");
     if (open) state.rcfgOpen.add(h.textContent); else state.rcfgOpen.delete(h.textContent);
+  });
+  $("#rcfg-groups").addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches(".rcfg-card > h3")) { e.preventDefault(); e.target.click(); }
   });
   // otočení / rozdělená obrazovka: přepnout rozložení
   mobMq.addEventListener("change", () => {

@@ -146,6 +146,7 @@ STRINGS = {
     "ch.col.ctcss": "CTCSS",
     "ch.col.note": "Commento",
     "ch.skip": "Salta durante la scansione",
+    "app.unsaved": "non salvato",
     "ch.skip_short": "Salta",
     "bulk.title": "Modifica selezionati ({n} canali)",
     "bulk.info": "Spunta cosa cambiare. Tutti i canali selezionati ricevono i valori spuntati, il resto non cambia.",

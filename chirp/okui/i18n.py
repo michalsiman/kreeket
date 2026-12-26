@@ -545,6 +545,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "sk": "Kanály sú zapísané, ale zóny sa nezapísali správne. Skúste zápis zopakovať.",
         "en": "The channels were written, but the zones were not written correctly. Please write again."},
     "ch.skip": {"cs": "Přeskočit při skenování", "sk": "Preskočiť pri skenovaní", "en": "Skip when scanning"},
+    "app.unsaved": {"cs": "neuloženo", "sk": "neuložené", "en": "not saved"},
     "ch.skip_short": {"cs": "Přeskočit", "sk": "Preskočiť", "en": "Skip"},
     "ch.show_empty": {"cs": "Zobrazit prázdné paměti",
                       "sk": "Zobraziť prázdne pamäte",

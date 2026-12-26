@@ -497,8 +497,9 @@ def test_recent_models_remember_connection(monkeypatch):
     for i in others:
         w._conn_pick_ident(i, i)
     assert len(w._recent_models()) == 3 and uv not in [r["ident"] for r in w._recent_models()]
-    texts = [b.text() for b in w.recent_w.findChildren(QPushButton)]
-    assert len(texts) == 3 and all("🔌" in x for x in texts)
+    btns = w.recent_w.findChildren(QPushButton)
+    assert len(btns) == 3 and all(b.text().endswith("USB")
+                                  and not b.icon().isNull() for b in btns)
 
 
 # ------------------- nový obraz pro vybraný model -------------------
@@ -2117,3 +2118,77 @@ def test_open_mini_channel_options(monkeypatch):
     from chirp.okui.rcfg_names import RCFG_TR
     from chirp.okui import qt_app
     assert "Channel squelch" in RCFG_TR and "ow_squelch" in qt_app.EXTRA_COL_SHORT
+
+
+# ------------------- společný vzhled s Androidem -------------------
+def test_look_bars_shrink_and_selection(monkeypatch):
+    """Lišty se při nedostatku místa smrsknou na ikony, výběr je podbarví
+    a neuložené změny zvýrazní tlačítko Uložit."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication
+    from chirp.okui import qt_app
+    app = QApplication.instance() or QApplication([])
+    w = qt_app.KreeketWindow()
+    monkeypatch.setattr(w, "_autosave", lambda *a, **k: None)
+    w.radio = backend.open_image(_mini_img())
+    w.channels, w.features = backend.read_channels(w.radio)
+    w._select_nav(qt_app.NAV_KANALY)
+    w.resize(1700, 700)
+    w.show()
+    app.processEvents()
+    new, bar = w.top_actions[0], w.sel_bar
+    assert new.text() and not bar.property("on") and not w.sel_label.isVisible()
+    w.model.set_checked({1, 2})
+    assert bar.property("on") and w.sel_label.isVisible() and not bar.hint.isVisible()
+    w.resize(900, 600)
+    app.processEvents()
+    assert w.width() == 900                        # texty okno neroztáhnou
+    assert not new.text() and new.toolTip()        # jen ikona s bublinou
+    assert w.top_actions[3].text() == i18n.t("rw.read")
+    w._dirty = True
+    assert w.top_actions[2].property("unsaved") and i18n.t("app.unsaved") in w.subtitle.text()
+    w._dirty = False
+    assert not w.top_actions[2].property("unsaved")
+    w.close()
+
+
+def test_look_radio_settings_folds(monkeypatch):
+    """Skupiny nastavení rádia se rozbalují a program si to pamatuje."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication
+    from chirp.okui import qt_app
+    QApplication.instance() or QApplication([])
+    w = qt_app.KreeketWindow()
+    monkeypatch.setattr(w, "_autosave", lambda *a, **k: None)
+    w.radio = backend.open_image(_mini_img())
+    w.channels, w.features = backend.read_channels(w.radio)
+
+    def folds():
+        w._select_nav(qt_app.NAV_RADIO_CFG)
+        return w.body.findChildren(qt_app.Fold)
+
+    cards = folds()
+    assert len(cards) > 1
+    assert [c.head.isChecked() for c in cards] == [True] + [False] * (len(cards) - 1)
+    cards[1].head.click()
+    assert [c.head.isChecked() for c in folds()][:2] == [True, True]
+
+
+@pytest.mark.parametrize("name", list(theme.THEMES))
+def test_look_qss_all_themes(name):
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    pytest.importorskip("PySide6")
+    from PySide6.QtWidgets import QApplication
+    from chirp.okui import qt_look
+    QApplication.instance() or QApplication([])
+    theme.apply(name)
+    try:
+        css = qt_look.qss()
+        assert "{T." not in css and css.count("{") == css.count("}")
+        assert "check-" in css                     # obrázek háčku se podařil
+        # text hlavního tlačítka musí být čitelný
+        assert _contrast(theme.BG, theme.ACCENT) >= 3
+    finally:
+        theme.apply("dark")

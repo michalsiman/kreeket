@@ -146,6 +146,7 @@ STRINGS = {
     "ch.col.ctcss": "CTCSS",
     "ch.col.note": "Comentario",
     "ch.skip": "Omitir al escanear",
+    "app.unsaved": "sin guardar",
     "ch.skip_short": "Omitir",
     "bulk.title": "Editar selección ({n} canales)",
     "bulk.info": "Marque lo que quiere cambiar. Todos los canales seleccionados reciben los valores marcados; lo demás no cambia.",

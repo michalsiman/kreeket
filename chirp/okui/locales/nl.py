@@ -146,6 +146,7 @@ STRINGS = {
     "ch.col.ctcss": "CTCSS",
     "ch.col.note": "Opmerking",
     "ch.skip": "Overslaan bij scannen",
+    "app.unsaved": "niet opgeslagen",
     "ch.skip_short": "Overslaan",
     "bulk.title": "Selectie bewerken ({n} kanalen)",
     "bulk.info": "Vink aan wat moet veranderen. Alle geselecteerde kanalen krijgen de aangevinkte waarden, de rest blijft.",

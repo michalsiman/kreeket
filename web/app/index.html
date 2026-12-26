@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="themes.css">
 <link rel="stylesheet" href="mobile.css" media="(max-width: 760px)">
+<link rel="stylesheet" href="desktop.css" media="(min-width: 760.02px)">
 </head>
 <body>
 <svg id="icons" width="0" height="0" aria-hidden="true">
@@ -30,6 +31,9 @@
   <symbol id="i-mup" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
   <symbol id="i-mdown" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 12a1.500 1.500 0 0 0 1.500 1.500h6.400a1.500 1.500 0 0 0 1.500-1.500l.8-12M10 11v5.500M14 11v5.500"/></symbol>
+  <symbol id="i-insert" viewBox="0 0 24 24"><path d="M4 5h16M4 19h16M12 8.5v7M8.5 12h7"/></symbol>
+  <symbol id="i-erase" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2.5"/><path d="M9.5 9.5l5 5M14.5 9.5l-5 5"/></symbol>
+  <symbol id="i-zones" viewBox="0 0 24 24"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></symbol>
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.500"/></symbol>
 </svg>
@@ -68,11 +72,11 @@
     <header id="top">
       <button id="m-back" class="m-only ib" data-t-title="radios.back" hidden><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button>
       <h1 id="title"></h1>
-      <div id="subtitle" class="m-only"></div>
+      <div id="subtitle"></div>
       <div class="actions">
-        <button id="new-btn"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></span> <span data-t="web.new_nav"></span></button>
-        <button id="open-btn"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg></span> <span data-t="app.open_image"></span></button>
-        <button id="save-btn" class="primary" disabled><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-save"/></svg></span> <span data-t="app.save_image"></span></button>
+        <button id="new-btn" data-t-title="web.new_nav"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></span> <span data-t="web.new_nav"></span></button>
+        <button id="open-btn" data-t-title="app.open_image"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg></span> <span data-t="app.open_image"></span></button>
+        <button id="save-btn" class="primary" disabled data-t-title="app.save_image"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-save"/></svg></span> <span data-t="app.save_image"></span></button>
         <div class="rw-pair">
           <button id="read-btn" class="rw-read"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg></span> <span data-t="rw.read"></span></button>
           <button id="write-btn" class="rw-write" disabled><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-up"/></svg></span> <span data-t="rw.write"></span></button>
@@ -87,7 +91,7 @@
     <!-- Paměti -->
     <section id="page-mem" class="page">
       <div id="mem-empty" class="empty">
-        <img src="icon.png" alt="" class="m-only">
+        <img src="icon.png" alt="">
         <p data-t="web.start"></p>
         <div class="row">
           <button id="empty-open" class="primary"><span class="ico"><svg class="i" aria-hidden="true"><use href="#i-folder"/></svg></span> <span data-t="app.open_image"></span></button>
@@ -107,16 +111,16 @@
           <span id="extra-why" class="faint"></span>
           <span class="faint m-only" data-t="web.m_hint"></span>
         </div>
-        <div class="toolbar d-only">
-          <button id="mem-edit" data-t="ed.edit"></button>
-          <button id="mem-up">↑ <span data-t="ed.move_up"></span></button>
-          <button id="mem-down">↓ <span data-t="ed.move_down"></span></button>
-          <button id="mem-insert" data-t="ed.insert"></button>
-          <button id="mem-delshift" data-t="ed.delete_shift"></button>
-          <button id="mem-erase" data-t="ed.erase"></button>
-          <button id="mem-zones" data-t="zone.btn" hidden></button>
+        <div class="toolbar act d-only">
+          <button id="mem-edit" data-t-title="ed.edit"><svg class="i" aria-hidden="true"><use href="#i-edit"/></svg><span data-t="ed.edit"></span></button>
+          <button id="mem-up" data-t-title="ed.move_up"><svg class="i" aria-hidden="true"><use href="#i-mup"/></svg><span data-t="ed.move_up"></span></button>
+          <button id="mem-down" data-t-title="ed.move_down"><svg class="i" aria-hidden="true"><use href="#i-mdown"/></svg><span data-t="ed.move_down"></span></button>
+          <button id="mem-insert" data-t-title="ed.insert"><svg class="i" aria-hidden="true"><use href="#i-insert"/></svg><span data-t="ed.insert"></span></button>
+          <button id="mem-delshift" data-t-title="ed.delete_shift"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg><span data-t="ed.delete_shift"></span></button>
+          <button id="mem-erase" data-t-title="ed.erase"><svg class="i" aria-hidden="true"><use href="#i-erase"/></svg><span data-t="ed.erase"></span></button>
+          <button id="mem-zones" hidden data-t-title="zone.btn"><svg class="i" aria-hidden="true"><use href="#i-zones"/></svg><span data-t="zone.btn"></span></button>
           <span id="sel-info" class="faint sel-info"></span>
-          <button id="mem-clearsel" data-t="ed.clear_sel"></button>
+          <button id="mem-clearsel" class="clearsel" data-t-title="ed.clear_sel"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg><span data-t="ed.clear_sel"></span></button>
         </div>
         <div class="table-wrap" id="mem-wrap">
           <table id="mem-table">
@@ -148,14 +152,14 @@
         <button id="scr-insert" class="primary" data-t="temp.insert_btn"></button>
       </div>
       <p id="scr-need-main" class="warn" data-t="temp.need_main"></p>
-      <div class="toolbar d-only">
-        <button id="scr-edit" data-t="ed.edit"></button>
-        <button id="scr-up">↑ <span data-t="ed.move_up"></span></button>
-        <button id="scr-down">↓ <span data-t="ed.move_down"></span></button>
-        <button id="scr-del" data-t="ed.delete"></button>
-        <button id="scr-clear" class="danger" data-t="temp.clear"></button>
+      <div class="toolbar act d-only">
+        <button id="scr-edit" data-t-title="ed.edit"><svg class="i" aria-hidden="true"><use href="#i-edit"/></svg><span data-t="ed.edit"></span></button>
+        <button id="scr-up" data-t-title="ed.move_up"><svg class="i" aria-hidden="true"><use href="#i-mup"/></svg><span data-t="ed.move_up"></span></button>
+        <button id="scr-down" data-t-title="ed.move_down"><svg class="i" aria-hidden="true"><use href="#i-mdown"/></svg><span data-t="ed.move_down"></span></button>
+        <button id="scr-del" data-t-title="ed.delete"><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg><span data-t="ed.delete"></span></button>
+        <button id="scr-clear" data-t-title="temp.clear"><svg class="i" aria-hidden="true"><use href="#i-erase"/></svg><span data-t="temp.clear"></span></button>
         <span id="scr-sel-info" class="faint sel-info"></span>
-        <button id="scr-clearsel" data-t="ed.clear_sel"></button>
+        <button id="scr-clearsel" class="clearsel" data-t-title="ed.clear_sel"><svg class="i" aria-hidden="true"><use href="#i-close"/></svg><span data-t="ed.clear_sel"></span></button>
       </div>
       <div class="table-wrap" id="scr-wrap">
         <table id="scr-table">

@@ -146,6 +146,7 @@ STRINGS = {
     "ch.col.ctcss": "CTCSS",
     "ch.col.note": "Kommentar",
     "ch.skip": "Hopp over ved skanning",
+    "app.unsaved": "ikke lagret",
     "ch.skip_short": "Hopp over",
     "bulk.title": "Rediger valgte ({n} kanaler)",
     "bulk.info": "Kryss av for det som skal endres. Alle valgte kanaler får de avkryssede verdiene, resten forblir uendret.",

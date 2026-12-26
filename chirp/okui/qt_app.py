@@ -27,7 +27,7 @@ from PySide6.QtCore import (Qt, QAbstractTableModel, QModelIndex, QObject,
                             QSize, QPoint, QPointF, QRect, QRectF, QTimer,
                             QUrl, QEvent)
 from PySide6.QtGui import (QAction, QBrush, QColor, QFont, QIcon, QPixmap,
-                           QPainter, QPen, QPolygonF, QKeySequence,
+                           QPainter, QPalette, QPen, QKeySequence,
                            QDesktopServices)
 from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
                                QHBoxLayout, QLabel, QPushButton, QToolButton,
@@ -44,8 +44,11 @@ from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
 from chirp.okui import (APP_NAME, APP_VERSION, backend, blocks, updater,
                         i18n, zones)
 from chirp.okui import blockformat, paths
+from chirp.okui import qt_look as look
 from chirp.okui import theme as T
+from chirp.okui.qt_look import ActBar, Chip, Fold, Switch, qss
 from chirp.okui.i18n import t
+from chirp.okui.rcfg_names import RCFG_TR, rcfg_tr  # noqa: F401
 from chirp import chirp_common
 
 # Standardní CTCSS tóny (Hz) – CTCSS je pevná sada, ne libovolná hodnota.
@@ -202,7 +205,7 @@ CFG_BLK_COUNTRY = "kreeket_blk_country"   # poslední filtr země v knihovně bl
 (COL_NUM, COL_NAME, COL_RX, COL_DUP, COL_OFF, COL_MODE, COL_TONE, COL_CTC,
  COL_POWER, COL_ZONES, COL_COMMENT) = range(11)
 CH_COLS = [
-    ("ch.col.num", "right", True, 74),
+    ("ch.col.num", "right", True, 92),
     ("ch.col.name", "left", False, None),   # None = roztáhnout
     ("ch.col.rx", "right", True, 104),
     ("ch.col.duptx", "center", False, 64),
@@ -221,7 +224,7 @@ COMBO_COLS = {
     COL_TONE: ["", "Tone", "TSQL"],
     COL_CTC: CTCSS_OPTS,
 }
-ROW_H = 30
+ROW_H = 38
 
 _DUP_KEYS = {"": "dup.none", "+": "dup.plus", "-": "dup.minus",
              "tx": "dup.tx", "split": "dup.split", "off": "dup.off"}
@@ -277,494 +280,6 @@ def _parse_mhz(s):
     if not s:
         return None
     return int(round(float(s) * 1_000_000))
-
-
-def _glyph_icon(ch, color=None, px=18):
-    """Vyrenderuje znak do průhledné ikony; monochromatické glyfy obarví."""
-    pm = QPixmap(px, px)
-    pm.fill(Qt.transparent)
-    p = QPainter(pm)
-    if color:
-        p.setPen(QColor(color))
-    f = QFont()
-    f.setPixelSize(int(px * 0.82))
-    p.setFont(f)
-    p.drawText(pm.rect(), Qt.AlignCenter, ch)
-    p.end()
-    return QIcon(pm)
-
-
-def _db_icon(color, px=18):
-    """Válec databáze – metafora trvale uložených pamětí."""
-    pm = QPixmap(px, px)
-    pm.fill(Qt.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.Antialiasing, True)
-    pen = QPen(QColor(color), max(1.3, px * 0.075))
-    pen.setJoinStyle(Qt.RoundJoin)
-    pen.setCapStyle(Qt.RoundCap)
-    p.setPen(pen)
-    w = px * 0.56
-    x = (px - w) / 2.0
-    eh = px * 0.22                      # výška elipsy (víčka)
-    top = px * 0.14
-    bot = px * 0.86
-    body_h = bot - top - eh
-    ymid = top + eh / 2.0
-    p.drawEllipse(QRectF(x, top, w, eh))                       # horní víčko
-    p.drawLine(QPointF(x, ymid), QPointF(x, ymid + body_h))    # levý bok
-    p.drawLine(QPointF(x + w, ymid), QPointF(x + w, ymid + body_h))  # pravý bok
-    p.drawArc(QRectF(x, top + body_h, w, eh), 180 * 16, 180 * 16)    # dno
-    p.drawArc(QRectF(x, top + body_h / 2.0, w, eh),
-              180 * 16, 180 * 16)                              # prostřední pásek
-    p.end()
-    return QIcon(pm)
-
-
-def _clock_icon(color, px=18):
-    """Hodiny – metafora dočasného (přechodného) seznamu."""
-    pm = QPixmap(px, px)
-    pm.fill(Qt.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.Antialiasing, True)
-    pen = QPen(QColor(color), max(1.3, px * 0.075))
-    pen.setCapStyle(Qt.RoundCap)
-    pen.setJoinStyle(Qt.RoundJoin)
-    p.setPen(pen)
-    m = px * 0.15
-    p.drawEllipse(QRectF(m, m, px - 2 * m, px - 2 * m))        # ciferník
-    cx, cy = px / 2.0, px / 2.0
-    p.drawLine(QPointF(cx, cy), QPointF(cx, cy - px * 0.24))   # velká ručička
-    p.drawLine(QPointF(cx, cy), QPointF(cx + px * 0.18, cy + px * 0.07))  # malá
-    p.end()
-    return QIcon(pm)
-
-
-def _radio_icon(color, px=18):
-    """Ruční radiostanice (vysílačka) s anténou – sekce Rádio."""
-    pm = QPixmap(px, px)
-    pm.fill(Qt.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.Antialiasing, True)
-    # celá ikona o 10 % větší (zvětšení kolem středu)
-    p.translate(px / 2.0, px / 2.0)
-    p.scale(1.10, 1.10)
-    p.translate(-px / 2.0, -px / 2.0)
-    pen = QPen(QColor(color), max(1.3, px * 0.075))
-    pen.setJoinStyle(Qt.RoundJoin)
-    pen.setCapStyle(Qt.RoundCap)
-    p.setPen(pen)
-    bx0, bx1 = px * 0.34, px * 0.68          # tělo
-    by0, by1 = px * 0.36, px * 0.90
-    rad = px * 0.08
-    p.drawRoundedRect(QRectF(bx0, by0, bx1 - bx0, by1 - by0), rad, rad)
-    # anténa – rovná, svisle vzhůru (ruční vysílačky mají rovnou anténu)
-    ax = px * 0.58
-    p.drawLine(QPointF(ax, by0), QPointF(ax, px * 0.10))
-    # displej
-    dpad = px * 0.05
-    p.drawRoundedRect(QRectF(bx0 + dpad, by0 + dpad,
-                             bx1 - bx0 - 2 * dpad, px * 0.14),
-                      px * 0.02, px * 0.02)
-    # reproduktor / tlačítka (dvě krátké čárky)
-    gy = by0 + px * 0.30
-    for k in range(2):
-        y = gy + k * px * 0.12
-        p.drawLine(QPointF(bx0 + dpad * 1.4, y),
-                   QPointF(bx1 - dpad * 1.4, y))
-    p.end()
-    return QIcon(pm)
-
-
-def _gear_icon(color, px=18):
-    """Ozubené kolo – sekce Nastavení."""
-    import math
-    pm = QPixmap(px, px)
-    pm.fill(Qt.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.Antialiasing, True)
-    pen = QPen(QColor(color), max(1.3, px * 0.072))
-    pen.setJoinStyle(Qt.RoundJoin)
-    p.setPen(pen)
-    cx = cy = px / 2.0
-    R = px * 0.46          # špička zubu
-    r = px * 0.34          # dno mezery
-    n = 8
-    step = 2 * math.pi / n
-    pts = []
-    for i in range(n):
-        a = i * step - math.pi / 2.0
-        for frac, rad in ((0.10, R), (0.40, R), (0.50, r), (1.00, r)):
-            ang = a + frac * step
-            pts.append(QPointF(cx + rad * math.cos(ang),
-                               cy + rad * math.sin(ang)))
-    p.drawPolygon(QPolygonF(pts))
-    hole = px * 0.14
-    p.drawEllipse(QRectF(cx - hole, cy - hole, 2 * hole, 2 * hole))
-    p.end()
-    return QIcon(pm)
-
-
-def _sliders_icon(color, px=18):
-    """Posuvníky – sekce Nastavení rádia (volby stanice)."""
-    pm = QPixmap(px, px)
-    pm.fill(Qt.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.Antialiasing, True)
-    pen = QPen(QColor(color), max(1.3, px * 0.075))
-    pen.setCapStyle(Qt.RoundCap)
-    p.setPen(pen)
-    rows = (px * 0.28, px * 0.5, px * 0.72)   # tři vodorovné linky
-    knobs = (px * 0.68, px * 0.36, px * 0.6)  # pozice jezdce na každé
-    left, right = px * 0.16, px * 0.84
-    kr = px * 0.11
-    for y, kx in zip(rows, knobs):
-        p.drawLine(QPointF(left, y), QPointF(right, y))
-        p.setBrush(QColor(color))
-        p.drawEllipse(QPointF(kx, y), kr, kr)
-        p.setBrush(Qt.NoBrush)
-    p.end()
-    return QIcon(pm)
-
-
-def _menu_toggle_icon(collapsed, color, px=22):
-    """Ikona tlačítka menu: čtyři vodorovné čárky a malá šipka v rohu."""
-    pm = QPixmap(px, px)
-    pm.fill(Qt.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.Antialiasing, True)
-    col = QColor(color)
-    pen = QPen(col, max(1.4, px * 0.085))
-    pen.setCapStyle(Qt.RoundCap)
-    p.setPen(pen)
-    n = 4
-    left, right = px * 0.16, px * 0.84
-    for i in range(n):
-        y = px * 0.20 + i * (px * 0.60 / (n - 1))
-        p.drawLine(QPointF(left, y), QPointF(right, y))
-    # malá vyplněná šipka v pravém dolním rohu (přes čárky)
-    p.setPen(Qt.NoPen)
-    p.setBrush(col)
-    cx, cy, s = px * 0.80, px * 0.80, px * 0.30
-    if collapsed:   # rozbalit → šipka doprava
-        tri = QPolygonF([QPointF(cx - s * 0.4, cy - s * 0.55),
-                         QPointF(cx + s * 0.55, cy),
-                         QPointF(cx - s * 0.4, cy + s * 0.55)])
-    else:           # sbalit → šipka doleva
-        tri = QPolygonF([QPointF(cx + s * 0.4, cy - s * 0.55),
-                         QPointF(cx - s * 0.55, cy),
-                         QPointF(cx + s * 0.4, cy + s * 0.55)])
-    p.drawPolygon(tri)
-    p.end()
-    return QIcon(pm)
-
-
-def _doc_plus_icon(color, px=18):
-    """Ikona 'nový seznam': list papíru s ohnutým rohem a plus."""
-    pm = QPixmap(px, px)
-    pm.fill(Qt.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.Antialiasing, True)
-    pen = QPen(QColor(color), max(1.2, px * 0.08))
-    pen.setJoinStyle(Qt.RoundJoin)
-    pen.setCapStyle(Qt.RoundCap)
-    p.setPen(pen)
-    p.setBrush(Qt.NoBrush)
-    x0, y0, w, h = px * 0.22, px * 0.13, px * 0.46, px * 0.62
-    fold = px * 0.16
-    poly = QPolygonF([QPointF(x0, y0), QPointF(x0 + w - fold, y0),
-                      QPointF(x0 + w, y0 + fold), QPointF(x0 + w, y0 + h),
-                      QPointF(x0, y0 + h)])
-    p.drawPolygon(poly)
-    p.drawLine(QPointF(x0 + w - fold, y0), QPointF(x0 + w - fold, y0 + fold))
-    p.drawLine(QPointF(x0 + w - fold, y0 + fold), QPointF(x0 + w, y0 + fold))
-    cx, cy, s = px * 0.75, px * 0.75, px * 0.15
-    p.drawLine(QPointF(cx - s, cy), QPointF(cx + s, cy))
-    p.drawLine(QPointF(cx, cy - s), QPointF(cx, cy + s))
-    p.end()
-    return QIcon(pm)
-
-
-def _folder_icon(color, px=18):
-    """Ikona 'otevřít': složka."""
-    pm = QPixmap(px, px)
-    pm.fill(Qt.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.Antialiasing, True)
-    pen = QPen(QColor(color), max(1.2, px * 0.08))
-    pen.setJoinStyle(Qt.RoundJoin)
-    p.setPen(pen)
-    p.setBrush(Qt.NoBrush)
-    x0, y0, w, h = px * 0.15, px * 0.30, px * 0.70, px * 0.46
-    tab = px * 0.28
-    poly = QPolygonF([QPointF(x0, y0), QPointF(x0 + tab * 0.45, y0 - px * 0.11),
-                      QPointF(x0 + tab, y0), QPointF(x0 + w, y0),
-                      QPointF(x0 + w, y0 + h), QPointF(x0, y0 + h)])
-    p.drawPolygon(poly)
-    p.end()
-    return QIcon(pm)
-
-
-def _save_icon(color, px=18):
-    """Ikona 'uložit': disketa (šipka dolů patří čtení z rádia)."""
-    pm = QPixmap(px, px)
-    pm.fill(Qt.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.Antialiasing, True)
-    pen = QPen(QColor(color), max(1.2, px * 0.08))
-    pen.setJoinStyle(Qt.RoundJoin)
-    pen.setCapStyle(Qt.RoundCap)
-    p.setPen(pen)
-    p.setBrush(Qt.NoBrush)
-    # obrys se seříznutým pravým horním rohem
-    p.drawPolygon(QPolygonF([QPointF(px * 0.16, px * 0.16),
-                             QPointF(px * 0.70, px * 0.16),
-                             QPointF(px * 0.84, px * 0.30),
-                             QPointF(px * 0.84, px * 0.84),
-                             QPointF(px * 0.16, px * 0.84)]))
-    # kovová závěrka nahoře
-    p.drawPolyline(QPolygonF([QPointF(px * 0.32, px * 0.16),
-                              QPointF(px * 0.32, px * 0.36),
-                              QPointF(px * 0.62, px * 0.36),
-                              QPointF(px * 0.62, px * 0.16)]))
-    # štítek dole
-    p.drawPolyline(QPolygonF([QPointF(px * 0.28, px * 0.84),
-                              QPointF(px * 0.28, px * 0.58),
-                              QPointF(px * 0.72, px * 0.58),
-                              QPointF(px * 0.72, px * 0.84)]))
-    p.end()
-    return QIcon(pm)
-
-
-def _arrow_icon(color, px=18, up=False):
-    """Šipka do/ze zařízení: dolů = z rádia, nahoru = do rádia."""
-    pm = QPixmap(px, px)
-    pm.fill(Qt.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.Antialiasing, True)
-    pen = QPen(QColor(color), max(1.3, px * 0.09))
-    pen.setJoinStyle(Qt.RoundJoin)
-    pen.setCapStyle(Qt.RoundCap)
-    p.setPen(pen)
-    cx = px * 0.5
-    if up:
-        p.drawLine(QPointF(cx, px * 0.80), QPointF(cx, px * 0.28))
-        p.drawPolyline(QPolygonF([QPointF(px * 0.30, px * 0.46),
-                                  QPointF(cx, px * 0.24),
-                                  QPointF(px * 0.70, px * 0.46)]))
-    else:
-        p.drawLine(QPointF(cx, px * 0.20), QPointF(cx, px * 0.72))
-        p.drawPolyline(QPolygonF([QPointF(px * 0.30, px * 0.54),
-                                  QPointF(cx, px * 0.76),
-                                  QPointF(px * 0.70, px * 0.54)]))
-    p.end()
-    return QIcon(pm)
-
-
-def _down_icon(color, px=18):
-    return _arrow_icon(color, px, up=False)
-
-
-def _up_icon(color, px=18):
-    return _arrow_icon(color, px, up=True)
-
-
-# ikony položek levého menu (pořadí: Paměti, Rádio, Dočasný, Nastavení,
-# O programu). První čtyři mají vlastní vektorové ikony
-# (_db_icon, _radio_icon, _clock_icon, _gear_icon); jen „O programu" je glyf
-# ⓘ – první glyfy zde se už nepoužívají.
-NAV_GLYPHS = ["▤", "◉", "▦", "⚙", "ⓘ"]
-
-
-# ======================= stylesheet (QSS z palety) =======================
-
-from chirp.okui.rcfg_names import RCFG_TR, rcfg_tr  # noqa: E402,F401
-
-
-def qss() -> str:
-    def _rgba(h, a):
-        h = h.lstrip("#")
-        r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
-        return f"rgba({r}, {g}, {b}, {a})"
-    read_bg, read_bg_h = _rgba(T.OK, 0.13), _rgba(T.OK, 0.22)
-    write_bg, write_bg_h = _rgba(T.ERROR, 0.12), _rgba(T.ERROR, 0.20)
-    return f"""
-    QWidget {{ background: {T.BG}; color: {T.TEXT};
-               font-size: 13px; }}
-    QLabel {{ background: transparent; }}
-    QLabel#title {{ font-size: 15px; font-weight: 600; color: {T.TEXT}; }}
-    QLabel#dim {{ color: {T.DIM}; }}
-    QLabel#faint {{ color: {T.FAINT}; font-size: 11px; }}
-    QLabel#mark {{ font-weight: 700; color: {T.TEXT}; }}
-    QLabel#ver {{ color: {T.FAINT}; font-size: 10px; }}
-    QLabel#warn {{ color: {T.WARNING}; }}
-
-    QFrame#sidebar {{ background: {T.PANEL};
-                      border-right: 1px solid {T.LINE}; }}
-    QFrame#topbar {{ background: {T.HEADER};
-                     border-bottom: 1px solid {T.LINE}; }}
-    QFrame#titlebar {{ border-bottom: 1px solid {T.LINE}; }}
-    QFrame#hsep {{ background: {T.LINE}; border: none; }}
-    QDialog#framed {{ border: 1px solid {T.LINE}; }}
-
-    QListWidget#nav {{ background: {T.PANEL}; border: none; outline: 0; }}
-    QListWidget#nav::item {{ padding: 10px 12px; color: {T.DIM};
-                             border-left: 3px solid transparent; }}
-    QListWidget#nav::item:hover {{ background: {T.HOVER}; color: {T.TEXT}; }}
-    QListWidget#nav::item:selected {{ background: {T.ACCENT_BG};
-                                      color: {T.TEXT};
-                                      border-left: 3px solid {T.ACCENT}; }}
-
-    QPushButton#settab {{ background: transparent; border: none;
-                          border-bottom: 2px solid transparent;
-                          border-radius: 0; padding: 6px 14px; color: {T.DIM}; }}
-    QPushButton#settab:hover {{ color: {T.TEXT}; }}
-    QPushButton#settab:checked {{ color: {T.TEXT};
-                                  border-bottom: 2px solid {T.ACCENT}; }}
-
-    QTableView {{ background: {T.PANEL}; color: {T.TEXT};
-                  gridline-color: {T.LINE_SOFT};
-                  border: 1px solid {T.LINE}; border-radius: {T.RADIUS}px;
-                  alternate-background-color: {T.LINE_SOFT};
-                  selection-background-color: {T.ACCENT_BG};
-                  selection-color: {T.TEXT};
-                  outline: 0; }}
-    QTableView::item {{ padding: 0px 6px; }}
-    QHeaderView::section {{ background: {T.HEADER}; color: {T.DIM};
-                            border: none; border-bottom: 1px solid {T.LINE};
-                            padding: 4px 6px; font-size: 11px;
-                            font-weight: 600; }}
-    QTableCornerButton::section {{ background: {T.HEADER};
-                                   border: none; }}
-
-    QListWidget#list {{ background: {T.PANEL}; border: 1px solid {T.LINE};
-                        border-radius: {T.RADIUS}px; outline: 0; }}
-    QListWidget#list::item {{ padding: 7px 12px; color: {T.TEXT}; }}
-    QListWidget#list::item:alternate {{ background: {T.LINE_SOFT}; }}
-    QListWidget#list::item:hover {{ background: {T.HOVER}; }}
-
-    QListWidget#blelist {{ background: {T.PANEL}; border: 1px solid {T.LINE};
-                           border-radius: {T.RADIUS}px; outline: 0;
-                           padding: 4px; }}
-    QListWidget#blelist::item {{ border-radius: {T.RADIUS}px; }}
-    QListWidget#blelist::item:selected {{ background: {T.ACCENT_BG}; }}
-    QListWidget#blelist::item:hover {{ background: {T.HOVER}; }}
-    QFrame#blecard {{ background: transparent;
-                      border: 1px solid {T.LINE};
-                      border-radius: {T.RADIUS}px; }}
-
-    QPushButton {{ background: {T.ELEV}; color: {T.TEXT};
-                   border: 1px solid {T.LINE}; border-radius: {T.RADIUS}px;
-                   padding: 6px 12px; }}
-    QPushButton:hover {{ border-color: {T.ACCENT}; color: {T.TEXT}; }}
-    QPushButton#primary {{ background: {T.ACCENT_BG}; color: {T.ACCENT};
-                           border: 1px solid {T.ACCENT}; }}
-
-    QLineEdit, QComboBox {{ background: {T.PANEL}; color: {T.TEXT};
-                            border: 1px solid {T.LINE};
-                            border-radius: {T.RADIUS}px; padding: 4px 6px;
-                            selection-background-color: {T.ACCENT_BG};
-                            selection-color: {T.TEXT}; }}
-    QLineEdit:focus, QComboBox:focus {{ border-color: {T.ACCENT}; }}
-    QComboBox QAbstractItemView {{ background: {T.PANEL}; color: {T.TEXT};
-                                   border: 1px solid {T.LINE};
-                                   selection-background-color: {T.ACCENT_BG};
-                                   selection-color: {T.TEXT};
-                                   outline: 0; padding: 2px; }}
-    QComboBox::drop-down {{ subcontrol-origin: padding;
-                            subcontrol-position: center right;
-                            width: 20px; border: 0;
-                            border-left: 1px solid {T.LINE}; }}
-    QComboBox::down-arrow {{ width: 0; height: 0;
-                             border-left: 4px solid transparent;
-                             border-right: 4px solid transparent;
-                             border-top: 5px solid {T.DIM};
-                             margin-right: 6px; }}
-    QComboBox::down-arrow:on {{ border-top: 0;
-                               border-bottom: 5px solid {T.ACCENT}; }}
-
-    QFrame#card {{ background: {T.PANEL}; border: 1px solid {T.LINE};
-                   border-radius: {T.RADIUS}px; padding: 4px 8px; }}
-    QFrame#hline {{ border: 0; border-top: 1px solid {T.LINE};
-                    max-height: 1px; }}
-
-    QPushButton#cancelbtn {{ background: {T.HOVER}; color: {T.TEXT};
-                             border: 1px solid {T.LINE};
-                             border-radius: {T.RADIUS}px; padding: 6px 14px; }}
-    QPushButton#cancelbtn:hover {{ background: {T.LINE};
-                                   border-color: {T.DIM}; }}
-    QPushButton#cancelbtn:pressed {{ background: {T.ELEV}; }}
-
-    QCheckBox {{ color: {T.DIM}; spacing: 6px; }}
-    QCheckBox::indicator {{ width: 15px; height: 15px;
-                            border: 1px solid {T.LINE};
-                            border-radius: {T.RADIUS}px;
-                            background: {T.PANEL}; }}
-    QCheckBox::indicator:checked {{ background: {T.ACCENT};
-                                    border-color: {T.ACCENT}; }}
-
-    QToolButton {{ color: {T.DIM}; padding: 6px 8px;
-                   border-radius: {T.RADIUS}px; border: none;
-                   background: transparent; }}
-    QToolButton:hover {{ background: {T.HOVER}; color: {T.TEXT}; }}
-    QToolButton::menu-indicator {{ image: none; }}
-    QToolButton#topaction {{ color: {T.TEXT}; border: 1px solid {T.LINE};
-        border-radius: {T.RADIUS}px; padding: 5px 10px; margin: 0 2px; }}
-    QToolButton#topaction:hover {{ background: {T.HOVER};
-        border-color: {T.ACCENT}; }}
-    /* jemný nádech: čtení z rádia = zelená, zápis = červená */
-    QToolButton#topaction[tint="read"] {{ background: {read_bg};
-        border-color: {T.OK}; }}
-    QToolButton#topaction[tint="read"]:hover {{ background: {read_bg_h};
-        border-color: {T.OK}; }}
-    QToolButton#topaction[tint="write"] {{ background: {write_bg};
-        border-color: {T.ERROR}; }}
-    QToolButton#topaction[tint="write"]:hover {{ background: {write_bg_h};
-        border-color: {T.ERROR}; }}
-    QToolButton#navtoggle {{ font-size: 16px; padding: 4px 8px; }}
-    QToolButton#winctrl, QToolButton#winclose {{ color: {T.DIM};
-        padding: 6px 11px; font-size: 13px; }}
-    QToolButton#winctrl:hover {{ background: {T.HOVER}; color: {T.TEXT}; }}
-    QToolButton#winclose:hover {{ background: {T.ERROR}; color: #ffffff; }}
-
-    QMenu {{ background: {T.PANEL}; color: {T.TEXT};
-             border: 1px solid {T.LINE}; border-radius: {T.RADIUS}px; }}
-    QMenu::item {{ padding: 6px 18px; }}
-    QMenu::item:selected {{ background: {T.ACCENT_BG}; }}
-
-    QStatusBar {{ background: {T.HEADER}; color: {T.DIM};
-                  border-top: 1px solid {T.LINE}; }}
-    QStatusBar QLabel {{ color: {T.DIM}; font-size: 12px; }}
-    QStatusBar::item {{ border: none; }}
-
-    QScrollBar:vertical {{ background: {T.PANEL}; width: 12px; margin: 0; }}
-    QScrollBar::handle:vertical {{ background: {T.LINE};
-                                   border-radius: 4px; min-height: 24px; }}
-    QScrollBar::handle:vertical:hover {{ background: {T.ACCENT}; }}
-    QScrollBar:horizontal {{ background: {T.PANEL}; height: 12px; margin: 0; }}
-    QScrollBar::handle:horizontal {{ background: {T.LINE};
-                                     border-radius: 4px; min-width: 24px; }}
-    QScrollBar::handle:horizontal:hover {{ background: {T.ACCENT}; }}
-    QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; width: 0; }}
-    QScrollBar::add-page, QScrollBar::sub-page {{ background: none; }}
-
-    /* ukazatel probíhající komunikace – rostoucí čára podle procent */
-    QProgressBar#commbar {{ background: {T.LINE}; border: 1px solid {T.ACCENT};
-                            border-radius: 7px; }}
-    QProgressBar#commbar::chunk {{ border-radius: 6px; margin: 1px;
-        background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
-            stop:0 {T.ACCENT_BG}, stop:0.5 {T.ACCENT}, stop:1 {T.ACCENT}); }}
-    /* neurčitá fáze (handshake): posuvný blok, ne plná výplň */
-    QProgressBar#commbar[busy="true"]::chunk {{ width: 36px; }}
-    QLabel#commbusy {{ color: {T.ACCENT}; font-size: 12px; font-weight: 700; }}
-
-    /* Nastavení rádia – bloky (karty) a jejich hlavičky */
-    QFrame#rcfgcard {{ background: {T.PANEL}; border: 1px solid {T.LINE};
-                       border-radius: {T.RADIUS}px; }}
-    QLabel#rcfghdr {{ font-size: 14px; font-weight: 700; color: {T.ACCENT};
-                      padding-bottom: 2px; }}
-    QLabel#rcfgsub {{ font-weight: 600; color: {T.TEXT}; margin-top: 4px; }}
-    """
 
 
 # ======================= model tabulky kanálů =======================
@@ -918,6 +433,8 @@ class ChannelModel(QAbstractTableModel):
             return None
         if role == Qt.DisplayRole:
             return t(CH_COLS[section][0])
+        if role == Qt.TextAlignmentRole and section != COL_NUM:
+            return _QT_ALIGN[CH_COLS[section][1]]
         return None
 
     def _display(self, c, col):
@@ -1213,7 +730,7 @@ class ChannelModel(QAbstractTableModel):
 class CheckHeader(QHeaderView):
     """Hlavička tabulky kanálů s políčkem „označit vše“ v prvním sloupci.
     Klik mimo políčko dál řadí a tažení přesouvá sloupce."""
-    BOX = 14
+    BOX = 16
 
     def __init__(self, parent=None):
         super().__init__(Qt.Horizontal, parent)
@@ -1241,14 +758,14 @@ class CheckHeader(QHeaderView):
         painter.save()
         painter.setRenderHint(QPainter.Antialiasing)
         full = state == Qt.Checked
-        painter.setPen(QPen(QColor(T.ACCENT if full else T.DIM), 1))
+        painter.setPen(QPen(QColor(T.ACCENT if full else T.FAINT), 1.5))
         painter.setBrush(QColor(T.ACCENT if full else T.PANEL))
-        painter.drawRoundedRect(r, 3, 3)
+        painter.drawRoundedRect(r, 5, 5)
         if full:
             painter.setPen(QPen(QColor(T.PANEL), 2))
-            painter.drawPolyline([r.topLeft() + QPoint(3, 7),
-                                  r.topLeft() + QPoint(6, 10),
-                                  r.topLeft() + QPoint(11, 4)])
+            painter.drawPolyline([r.topLeft() + QPoint(4, 8),
+                                  r.topLeft() + QPoint(7, 11),
+                                  r.topLeft() + QPoint(12, 5)])
         elif state == Qt.PartiallyChecked:
             painter.setPen(QPen(QColor(T.ACCENT), 2))
             painter.drawLine(r.left() + 3, r.center().y() + 1,
@@ -1307,34 +824,6 @@ class ChannelView(QTableView):
             e.accept()
             return
         super().keyPressEvent(e)
-
-    def paintEvent(self, e):
-        super().paintEvent(e)
-        # v dočasném seznamu dokresli prázdné linkované řádky pod posledním
-        # záznamem (vzhled jako sešit – je jasné, kam přibývají řádky)
-        m = self.model()
-        if not (isinstance(m, ChannelModel) and m.inplace):
-            return
-        vp = self.viewport()
-        rh = self.verticalHeader().defaultSectionSize() or ROW_H
-        if rh <= 0:
-            return
-        rows = m.rowCount()
-        if rows > 0:
-            y = self.rowViewportPosition(rows - 1) + self.rowHeight(rows - 1)
-        else:
-            y = 0
-        h = vp.height()
-        if y >= h:
-            return
-        p = QPainter(vp)
-        p.setPen(QPen(QColor(T.LINE)))
-        w = vp.width()
-        yy = y + rh
-        while yy <= h:
-            p.drawLine(0, int(yy), w, int(yy))
-            yy += rh
-        p.end()
 
     def leaveEvent(self, e):
         m = self.model()
@@ -1458,6 +947,17 @@ class ChannelView(QTableView):
         menu.exec(e.globalPos())
 
 
+class LineDelegate(QStyledItemDelegate):
+    """Jemná linka pod každým řádkem místo mřížky."""
+
+    def paint(self, p, option, index):
+        super().paint(p, option, index)
+        p.save()
+        p.setPen(QPen(QColor(T.LINE_SOFT), 1))
+        p.drawLine(option.rect.bottomLeft(), option.rect.bottomRight())
+        p.restore()
+
+
 class ComboDelegate(QStyledItemDelegate):
     """Rozbalovací editor pro sloupce duplex / mód / tón."""
 
@@ -1474,6 +974,53 @@ class ComboDelegate(QStyledItemDelegate):
         if col == COL_POWER:
             return power_options(self.app.features) or None
         return None
+
+    def paint(self, p, option, index):
+        m = index.model()
+        if index.column() == COL_NUM and isinstance(m, ChannelModel):
+            self._paint_num(p, option.rect, m, index)
+        else:
+            super().paint(p, option, index)
+        p.save()
+        p.setPen(QPen(QColor(T.LINE_SOFT), 1))
+        p.drawLine(option.rect.bottomLeft(), option.rect.bottomRight())
+        p.restore()
+
+    @staticmethod
+    def _paint_num(p, rect, m, index):
+        """Políčko výběru a číslo paměti v dlaždici (jako na telefonu)."""
+        c = m.channel_at(index.row())
+        on = c.number in m.checked
+        p.save()
+        bg = index.data(Qt.BackgroundRole)
+        if bg is not None:
+            p.fillRect(rect, bg)
+        p.setRenderHint(QPainter.Antialiasing)
+        b = CheckHeader.BOX
+        r = QRectF(rect.x() + 9.5, rect.center().y() - b / 2 + 0.5, b - 1, b - 1)
+        p.setPen(QPen(QColor(T.ACCENT if on else T.FAINT), 1.5))
+        p.setBrush(QColor(T.ACCENT) if on else Qt.NoBrush)
+        p.drawRoundedRect(r, 5, 5)
+        if on:
+            p.setPen(QPen(QColor(T.BG), 2, Qt.SolidLine, Qt.RoundCap,
+                          Qt.RoundJoin))
+            p.drawPolyline([r.topLeft() + QPointF(3.6, 7.8),
+                            r.topLeft() + QPointF(6.4, 10.6),
+                            r.topLeft() + QPointF(11.4, 4.8)])
+        tile = QRectF(rect.right() - 53, rect.y() + 5, 46, rect.height() - 11)
+        p.setPen(Qt.NoPen)
+        if c.empty:
+            p.setPen(QPen(QColor(T.LINE), 1, Qt.DashLine))
+            p.setBrush(Qt.NoBrush)
+        else:
+            p.setBrush(QColor(T.ACCENT if on else look.tile()))
+        p.drawRoundedRect(tile, 9, 9)
+        f = QFont(p.font())
+        f.setBold(True)
+        p.setFont(f)
+        p.setPen(QColor(T.FAINT if c.empty else T.BG if on else T.ACCENT))
+        p.drawText(tile, Qt.AlignCenter, str(c.number))
+        p.restore()
 
     @staticmethod
     def _extra_meta(index):
@@ -1686,8 +1233,19 @@ class ChannelEditDialog(FramedDialog):
         super().__init__(parent, resizable=False)
         self.app = app
         self.setWindowTitle(t("edit.title", n=channel.number))
-        self.setMinimumWidth(360)
-        form = QFormLayout(self.body)
+        self.setMinimumWidth(420)
+        outer = QVBoxLayout(self.body)
+        outer.setContentsMargins(20, 12, 20, 18)
+        outer.setSpacing(14)
+        cols = QHBoxLayout()
+        cols.setSpacing(28)
+        outer.addLayout(cols, 1)
+        form, side = QFormLayout(), QFormLayout()   # základní | další volby
+        for f in (form, side):
+            f.setHorizontalSpacing(16)
+            f.setVerticalSpacing(9)
+            f.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        cols.addLayout(form, 1)
 
         modes = list(getattr(app.features, "valid_modes", None)
                      or ["FM", "NFM", "AM"])
@@ -1757,27 +1315,30 @@ class ChannelEditDialog(FramedDialog):
         if have:
             self.e_zones = QListWidget()
             self.e_zones.setObjectName("list")
-            self.e_zones.setMaximumHeight(min(28 * len(have) + 8, 120))
+            self.e_zones.setMaximumHeight(min(34 * len(have) + 14, 150))
             for name, members in have:
                 it = QListWidgetItem(name)
                 it.setFlags(Qt.ItemIsEnabled | Qt.ItemIsUserCheckable)
                 it.setCheckState(Qt.Checked if channel.number in members
                                  else Qt.Unchecked)
                 self.e_zones.addItem(it)
-            form.addRow(t("zone.col"), self.e_zones)
+            side.addRow(t("zone.col"), self.e_zones)
 
         # per-kanálové „extra" volby ovladače (APRS, scan-list, scrambler…)
         self.e_extra = {}
         if getattr(channel, "extra", None):
             hdr = QLabel(t("edit.extra_title"))
             hdr.setObjectName("rcfgsub")
-            form.addRow(hdr)
+            side.addRow(hdr)
             for item in channel.extra:
                 w = self._make_extra_editor(item)
                 if w is None:
                     continue
                 self.e_extra[item["name"]] = (w, item)
-                form.addRow(extra_label(item.get("label", item["name"])), w)
+                side.addRow(extra_label(item.get("label", item["name"])), w)
+        if side.rowCount():
+            cols.addLayout(side, 1)
+            self.setMinimumWidth(800)
 
         bb = QHBoxLayout()
         bb.addStretch(1)
@@ -1790,7 +1351,7 @@ class ChannelEditDialog(FramedDialog):
         cancel.clicked.connect(self.reject)
         bb.addWidget(save)
         bb.addWidget(cancel)
-        form.addRow(bb)
+        outer.addLayout(bb)
 
         self.e_dup.currentIndexChanged.connect(self._on_dup_change)
         self.e_freq.textChanged.connect(self._update_dup_ui)
@@ -1855,7 +1416,7 @@ class ChannelEditDialog(FramedDialog):
         kind = item.get("kind")
         val = item.get("value")
         if kind == "bool":
-            w = QCheckBox()
+            w = Switch()
             w.setChecked(bool(val))
             return w
         if kind == "list":
@@ -1952,13 +1513,16 @@ class ZonesDialog(FramedDialog):
         self.radio, self.changed = radio, False
         self._chans = [c for c in channels if not c.empty]
         self.setWindowTitle(t("zone.title"))
-        self.resize(640, 480)
+        self.resize(720, 540)
         lay = QVBoxLayout(self.body)
+        lay.setContentsMargins(20, 12, 20, 18)
+        lay.setSpacing(12)
         info = QLabel(t("zone.info", n=zones.MAX_ZONES, len=zones.NAME_LEN))
         info.setObjectName("dim")
         info.setWordWrap(True)
         lay.addWidget(info)
         cols = QHBoxLayout()
+        cols.setSpacing(16)
         lay.addLayout(cols, 1)
         left = QVBoxLayout()
         cols.addLayout(left, 2)
@@ -1975,6 +1539,7 @@ class ZonesDialog(FramedDialog):
         self.b_add = QPushButton(t("zone.add"))
         self.b_ren = QPushButton(t("zone.rename"))
         self.b_del = QPushButton(t("zone.delete"))
+        self.b_del.setObjectName("danger")
         for b, cb in ((self.b_add, self._add), (self.b_ren, self._rename),
                       (self.b_del, self._delete)):
             b.setAutoDefault(False)
@@ -2079,14 +1644,20 @@ class BulkEditDialog(FramedDialog):
     def __init__(self, parent, app, channels, extra_cols):
         super().__init__(parent, resizable=False)
         self.setWindowTitle(t("bulk.title", n=len(channels)))
-        self.setMinimumWidth(420)
+        self.setMinimumWidth(820)
         lay = QVBoxLayout(self.body)
+        lay.setContentsMargins(20, 12, 20, 18)
+        lay.setSpacing(12)
         info = QLabel(t("bulk.info"))
         info.setObjectName("dim")
         info.setWordWrap(True)
         lay.addWidget(info)
         grid = QGridLayout()
+        grid.setHorizontalSpacing(16)
+        grid.setVerticalSpacing(8)
         grid.setColumnStretch(1, 1)
+        grid.setColumnStretch(4, 1)
+        grid.setColumnMinimumWidth(2, 14)
         lay.addLayout(grid)
         self._rows = []          # (checkbox, key, widget, meta)
         first = channels[0] if channels else None
@@ -2095,9 +1666,9 @@ class BulkEditDialog(FramedDialog):
             cb = QCheckBox(label)
             widget.setEnabled(False)
             cb.toggled.connect(widget.setEnabled)
-            r = grid.rowCount()
-            grid.addWidget(cb, r, 0)
-            grid.addWidget(widget, r, 1)
+            r, c = divmod(len(self._rows), 2)
+            grid.addWidget(cb, r, 3 * c)
+            grid.addWidget(widget, r, 3 * c + 1)
             self._rows.append((cb, key, widget, meta))
 
         def combo(opts, labels=None, cur=None):
@@ -2132,7 +1703,7 @@ class BulkEditDialog(FramedDialog):
                 if e.get("name") == meta["name"]:
                     cur = e.get("value")
             if kind == "bool":
-                w = QCheckBox()
+                w = Switch()
                 w.setChecked(bool(cur))
             elif kind == "list":
                 w = combo(list(meta.get("choices") or []),
@@ -2319,10 +1890,11 @@ class KreeketWindow(QMainWindow):
         self._ble_address: str | None = None  # naposledy použité BLE rádio
         self._conn_is_ble = False            # poslední čtení proběhlo přes BLE
         self._load_conn_state()              # obnov poslední spojení z konfigurace
+        self._rcfg_open: set | None = None   # rozbalené skupiny nastavení
         self._show_empty = True
         self._show_extra_cols = False
         self._is_new = False
-        self._dirty = False          # neuložené změny v sekci Paměti
+        self._dirty_flag = False     # neuložené změny v sekci Paměti
         self._nav = NAV_KANALY
         self._update = None
         self.model: ChannelModel | None = None
@@ -2343,7 +1915,7 @@ class KreeketWindow(QMainWindow):
         if os.path.exists(icon_path):
             self.setWindowIcon(QIcon(icon_path))
         self.setMinimumSize(900, 560)
-        self.resize(1120, 680)
+        self.resize(1180, 740)
 
         self._build_ui()
         self._apply_theme()
@@ -2377,51 +1949,51 @@ class KreeketWindow(QMainWindow):
         rlay.setContentsMargins(0, 0, 0, 0)
         rlay.setSpacing(0)
 
-        titlebar = QFrame()
-        titlebar.setObjectName("titlebar")
+        titlebar = ActBar("titlebar")
+        self.titlebar = titlebar
         tlay = QHBoxLayout(titlebar)
-        tlay.setContentsMargins(12, 10, 16, 8)
+        tlay.setContentsMargins(12, 6, 18, 6)
+        tlay.setSpacing(8)
         self.nav_toggle_btn = QToolButton()
         self.nav_toggle_btn.setObjectName("navtoggle")
-        self.nav_toggle_btn.setIconSize(QSize(22, 22))
+        self.nav_toggle_btn.setIconSize(QSize(20, 20))
         self.nav_toggle_btn.setIcon(
-            _menu_toggle_icon(self._nav_collapsed, T.TEXT))
+            look.icon("side", T.DIM, 20))
         self.nav_toggle_btn.setToolTip(t("app.toggle_menu"))
         self.nav_toggle_btn.clicked.connect(self._toggle_nav)
         tlay.addWidget(self.nav_toggle_btn)
-        tlay.addSpacing(8)
-        self.title = ElidedLabel("")          # dlouhý název rádia se zkrátí,
+        names = QWidget()
+        nlay = QVBoxLayout(names)
+        nlay.setContentsMargins(0, 0, 0, 0)
+        nlay.setSpacing(0)
+        self.title = ElidedLabel("")          # dlouhý název se zkrátí,
         self.title.setObjectName("title")     # tlačítka vpravo ne
-        tlay.addWidget(self.title, 1)
+        nlay.addWidget(self.title)
+        self.subtitle = ElidedLabel("")       # rádio · neuloženo
+        self.subtitle.setObjectName("subtitle")
+        self.subtitle.setTextFormat(Qt.PlainText)
+        nlay.addWidget(self.subtitle)
+        titlebar.add_soft(names, 130)
         # obraz + komunikace s rádiem nahoře: v Pamětech i v Rádiu (do rádia
         # se zapisuje i jen změněné nastavení), v ostatních sekcích skryté
-        self.top_actions = QWidget()
-        rr = QHBoxLayout(self.top_actions)
-        rr.setContentsMargins(0, 0, 0, 0)
-        rr.setSpacing(6)
-        rr.addWidget(self._toolbtn(t("app.new"), self._new_list,
-                                   _doc_plus_icon(T.TEXT), name="topaction"))
-        rr.addWidget(self._toolbtn(t("app.open_image"), self._pick_file,
-                                   _folder_icon(T.TEXT), name="topaction"))
-        rr.addWidget(self._toolbtn(t("app.save_image"), self._save_image,
-                                   _save_icon(T.TEXT), name="topaction"))
-        rr.addSpacing(16)
-        read_btn = self._toolbtn(t("rw.read"), self._radio_read_flow,
-                                 _down_icon(T.TEXT), name="topaction")
-        read_btn.setProperty("tint", "read")
-        rr.addWidget(read_btn)
-        write_btn = self._toolbtn(t("rw.write"), self._radio_write_flow,
-                                  _up_icon(T.TEXT), name="topaction")
-        write_btn.setProperty("tint", "write")
-        rr.addWidget(write_btn)
-        self.top_actions.setSizePolicy(QSizePolicy.Policy.Fixed,
-                                       QSizePolicy.Policy.Preferred)
-        tlay.addWidget(self.top_actions)
+        self.top_actions = [
+            titlebar.add_btn(self._toolbtn(text, cb, ic, name="topaction"))
+            for text, cb, ic in (
+                (t("app.new"), self._new_list, "plus"),
+                (t("app.open_image"), self._pick_file, "folder"),
+                (t("app.save_image"), self._save_image, "save"))]
+        for text, cb, ic, col, tint in (
+                (t("rw.read"), self._radio_read_flow, "down", T.OK, "read"),
+                (t("rw.write"), self._radio_write_flow, "up", T.ERROR, "write")):
+            b = self._toolbtn(text, cb, ic, name="topaction", color=col)
+            b.setProperty("tint", tint)
+            tlay.addWidget(b)            # čtení a zápis vždy celým popiskem
+            self.top_actions.append(b)
         rlay.addWidget(titlebar)
 
         self.body = QWidget()
         self.body_lay = QVBoxLayout(self.body)
-        self.body_lay.setContentsMargins(16, 12, 16, 12)
+        self.body_lay.setContentsMargins(18, 6, 18, 10)
         self.body_lay.setSpacing(0)
         rlay.addWidget(self.body, 1)
 
@@ -2445,7 +2017,7 @@ class KreeketWindow(QMainWindow):
         self.comm_bar.setRange(0, 0)          # neurčitý (animovaný) průběh
         self.comm_bar.setTextVisible(False)
         self.comm_bar.setFixedWidth(180)
-        self.comm_bar.setFixedHeight(16)
+        self.comm_bar.setFixedHeight(8)
         self.comm_bar.setVisible(False)
         sb.addPermanentWidget(self.comm_busy_lbl)
         sb.addPermanentWidget(self.comm_bar)
@@ -2456,7 +2028,7 @@ class KreeketWindow(QMainWindow):
     def _topbar(self):
         bar = TitleBar(self)
         bar.setObjectName("topbar")
-        bar.setFixedHeight(44)
+        bar.setFixedHeight(40)
         lay = QHBoxLayout(bar)
         lay.setContentsMargins(12, 0, 6, 0)
         lay.setSpacing(2)
@@ -2502,14 +2074,13 @@ class KreeketWindow(QMainWindow):
         else:
             self.showMaximized()
 
-    def _toolbtn(self, text, cb, icon=None, name=None):
+    def _toolbtn(self, text, cb, icon=None, name=None, color=None):
         b = QToolButton()
         b.setText(text)
         if name:
             b.setObjectName(name)
         if icon is not None:
-            b.setIcon(icon)
-            b.setIconSize(QSize(18, 18))
+            look.set_icon(b, icon, color)
             b.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         b.clicked.connect(lambda: cb())
         return b
@@ -2525,7 +2096,7 @@ class KreeketWindow(QMainWindow):
         self.nav = QListWidget()
         self.nav.setObjectName("nav")
         self.nav.setFrameShape(QFrame.NoFrame)
-        self.nav.setIconSize(QSize(18, 18))
+        self.nav.setIconSize(QSize(20, 20))
         # menu se nikdy neroluje do strany – šířka se přizpůsobí textům
         self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.nav.setTextElideMode(Qt.ElideRight)
@@ -2533,17 +2104,14 @@ class KreeketWindow(QMainWindow):
         self._nav_labels = [t("nav.channels"), t("nav.radio_cfg"),
                             t("nav.temp"), t("nav.settings"), t("nav.about")]
         self._nav_items = []
-        # Paměti a Dočasný seznam mají vlastní vektorové ikony (dřív si byly
-        # podobné glyfy ▤/▦ k nerozeznání); zbytek jsou glyfy z NAV_GLYPHS.
-        nav_icons = [_db_icon(T.DIM), _radio_icon(T.DIM),
-                     _clock_icon(T.DIM), _gear_icon(T.DIM)] + [
-            _glyph_icon(g, T.DIM) for g in NAV_GLYPHS[4:]]
+        nav_icons = [look.icon(n, T.DIM, 20, selected=T.ACCENT)
+                     for n in ("mem", "radio", "stack", "gear")]
         # dole, odděleně od práce s rádiem: Nastavení programu (O programu je
         # jeho záložka) – položky NAV_SETTINGS i NAV_ABOUT sdílí jeden řádek
         self.nav_bottom = QListWidget()
         self.nav_bottom.setObjectName("nav")
         self.nav_bottom.setFrameShape(QFrame.NoFrame)
-        self.nav_bottom.setIconSize(QSize(18, 18))
+        self.nav_bottom.setIconSize(QSize(20, 20))
         self.nav_bottom.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.nav_bottom.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.nav_bottom.setTextElideMode(Qt.ElideRight)
@@ -2576,11 +2144,11 @@ class KreeketWindow(QMainWindow):
         return frame
 
     def _fit_nav_bottom(self):
-        """Výška spodního menu na jednu položku (padding 10 px z QSS)."""
+        """Výška spodního menu na jednu položku (okraje z QSS)."""
         try:
             fm = self.nav_bottom.fontMetrics()
             h = max(self.nav_bottom.sizeHintForRow(0),
-                    max(fm.height(), 18) + 20)
+                    max(fm.height(), 20) + 24)
         except RuntimeError:
             return
         self.nav_bottom.setFixedHeight(h + 2 * self.nav_bottom.frameWidth() + 4)
@@ -2633,7 +2201,7 @@ class KreeketWindow(QMainWindow):
         if getattr(self, "sidebar_frame", None) is None:
             return
         if self._nav_collapsed:
-            self.sidebar_frame.setFixedWidth(52)
+            self.sidebar_frame.setFixedWidth(62)
             return
         try:
             need = max(self.nav.sizeHintForColumn(0),
@@ -2653,8 +2221,6 @@ class KreeketWindow(QMainWindow):
             it.setText("" if collapsed else self._nav_text(i))
         self._fit_nav_bottom()
         self._fit_sidebar_width()
-        if getattr(self, "nav_toggle_btn", None) is not None:
-            self.nav_toggle_btn.setIcon(_menu_toggle_icon(collapsed, T.TEXT))
 
     def _toggle_nav(self):
         self._nav_collapsed = not self._nav_collapsed
@@ -2674,6 +2240,10 @@ class KreeketWindow(QMainWindow):
     def _apply_theme(self):
         app = QApplication.instance()
         if app is not None:
+            pal = app.palette()          # odkazy v textech barvou tématu
+            pal.setColor(QPalette.Link, QColor(T.ACCENT))
+            pal.setColor(QPalette.LinkVisited, QColor(T.ACCENT))
+            app.setPalette(pal)
             app.setStyleSheet(qss())
 
     @staticmethod
@@ -2725,6 +2295,40 @@ class KreeketWindow(QMainWindow):
                 0, lambda v=old_scroll, a=new: a.verticalScrollBar().setValue(v))
 
     # ---- pomocné ----
+    @property
+    def _dirty(self):
+        return self._dirty_flag
+
+    @_dirty.setter
+    def _dirty(self, value):
+        self._dirty_flag = bool(value)
+        self._update_subtitle()
+
+    def _update_subtitle(self):
+        """Pod názvem sekce: rádio · neuloženo (i zvýrazněné tlačítko)."""
+        lbl = getattr(self, "subtitle", None)
+        if lbl is None:
+            return
+        parts = []
+        if (self.radio is not None
+                and self._nav in (NAV_KANALY, NAV_RADIO_CFG)):
+            if self._is_new and self._nav == NAV_KANALY:
+                parts.append(t("ch.new_title", n=len(self.channels)))
+            else:
+                parts.append(f"{self.radio.VENDOR} {self.radio.MODEL}")
+            if self._dirty_flag:
+                parts.append(t("app.unsaved"))
+        try:
+            lbl.setText("  ·  ".join(parts))
+            lbl.setVisible(bool(parts))
+            save = self.top_actions[2]
+            if save.property("unsaved") != self._dirty_flag:
+                save.setProperty("unsaved", self._dirty_flag)
+                save.style().unpolish(save)
+                save.style().polish(save)
+        except RuntimeError:             # okno se právě přestavuje
+            pass
+
     def _autosave(self):
         """Uloží aktuální stav do pracovního souboru a označí, že od posledního
         vědomého *Uložit obraz* existují změny (kvůli dotazu při zavírání)."""
@@ -2857,6 +2461,35 @@ class KreeketWindow(QMainWindow):
         b.clicked.connect(lambda: cb())
         return b
 
+    def _act_btn(self, text, ic, cb):
+        b = self._btn(text, cb)
+        b.setObjectName("act")
+        look.set_icon(b, ic, T.ACCENT)
+        b.setToolTip(text)
+        return b
+
+    def _act_bar(self, actions):
+        """Lišta úprav nad tabulkou: ikony s popiskem, vpravo nápověda."""
+        bar = ActBar("selbar")
+        bl = QHBoxLayout(bar)
+        bl.setContentsMargins(5, 4, 8, 4)
+        bl.setSpacing(2)
+        for text, ic, cb in actions:
+            bar.add_btn(self._act_btn(text, ic, cb))
+        bar.hint = ElidedLabel(t("ed.hint_qt"))
+        bar.hint.setAlignment(Qt.AlignmentFlag.AlignRight)
+        bl.addSpacing(10)
+        bar.add_soft(bar.hint)
+        bl.addStretch(0)
+        return bar
+
+    @staticmethod
+    def _style_search(edit):
+        """Hledací pole s lupou, zaoblené."""
+        edit.setObjectName("search")
+        edit.setClearButtonEnabled(True)
+        edit.addAction(look.icon("search", T.DIM), QLineEdit.LeadingPosition)
+
     def _cancel_btn(self, text, cb):
         """Tlačítko Zrušit – podbarvené a určené k umístění jako poslední."""
         b = QPushButton(text)
@@ -2923,8 +2556,8 @@ class KreeketWindow(QMainWindow):
         self._save_view_state()
         self._nav = index
         self._sync_nav_rows(index)
-        if getattr(self, "top_actions", None) is not None:
-            self.top_actions.setVisible(index in (NAV_KANALY, NAV_RADIO_CFG))
+        for b in self.top_actions:
+            b.setVisible(index in (NAV_KANALY, NAV_RADIO_CFG))
         if index == NAV_KANALY:
             self._show_channels()
         elif index == NAV_RADIO_CFG:
@@ -2937,6 +2570,8 @@ class KreeketWindow(QMainWindow):
             self._show_about()
         self._update_status_right()
         self._update_nav_counts()
+        self._update_subtitle()
+        self.titlebar.fit()
 
     # ================= obrazovka: Kanály =================
     def _show_channels(self):
@@ -2945,29 +2580,41 @@ class KreeketWindow(QMainWindow):
             w = QWidget()
             lay = QVBoxLayout(w)
             lay.setContentsMargins(0, 0, 0, 0)
+            lay.addStretch(2)
+            col = QVBoxLayout()
+            col.setSpacing(12)
+            logo = QLabel()
+            logo.setPixmap(QIcon(os.path.join(
+                os.path.dirname(__file__), "assets", "icon_256.png")).pixmap(
+                    QSize(88, 88), self.devicePixelRatioF()))
+            logo.setAlignment(Qt.AlignCenter)
+            col.addWidget(logo)
             lbl = QLabel(t("ch.none_loaded"))
-            lbl.setObjectName("dim")
-            lay.addWidget(lbl)
-            lay.addSpacing(12)
-            row = QHBoxLayout()
-            row.addWidget(self._primary_btn(t("app.open_image"),
-                                            self._pick_file))
-            row.addWidget(self._btn(t("app.new"), self._new_list))
-            row.addStretch(1)
-            lay.addLayout(row)
-            lay.addStretch(1)
+            lbl.setObjectName("hello")
+            lbl.setAlignment(Qt.AlignCenter)
+            lbl.setWordWrap(True)
+            col.addWidget(lbl)
+            col.addSpacing(8)
+            for text, cb, ic, main in (
+                    (t("rw.read"), self._radio_read_flow, "down", True),
+                    (t("app.open_image"), self._pick_file, "folder", False),
+                    (t("app.new"), self._new_list, "plus", False)):
+                b = self._btn(text, cb)
+                b.setObjectName("heromain" if main else "hero")
+                look.set_icon(b, ic, T.BG if main else T.ACCENT, 22)
+                b.setCursor(Qt.PointingHandCursor)
+                col.addWidget(b)
+            box = QWidget()
+            box.setLayout(col)
+            box.setFixedWidth(440)
+            lay.addWidget(box, 0, Qt.AlignHCenter)
+            lay.addStretch(3)
             self._set_body(w)
             self.model = None
             self.table = None
             return
 
-        used = [c for c in self.channels if not c.empty]
-        if self._is_new:
-            self.title.setText(t("ch.new_title", n=len(self.channels)))
-        else:
-            self.title.setText(t(
-                "ch.title", radio=f"{self.radio.VENDOR} {self.radio.MODEL}",
-                n=len(used)))
+        self.title.setText(t("nav.channels"))
 
         w = QWidget()
         lay = QVBoxLayout(w)
@@ -2977,7 +2624,7 @@ class KreeketWindow(QMainWindow):
         top = QHBoxLayout()
         self.ch_filter = QLineEdit()
         self.ch_filter.setPlaceholderText(t("ch.filter_hint"))
-        self.ch_filter.setClearButtonEnabled(True)
+        self._style_search(self.ch_filter)
         self.ch_filter.textChanged.connect(
             lambda s: self.model.set_filter(s) if self.model else None)
         need = (self.ch_filter.fontMetrics().horizontalAdvance(
@@ -2985,42 +2632,34 @@ class KreeketWindow(QMainWindow):
         self.ch_filter.setMinimumWidth(min(max(190, need), 360))
         self.ch_filter.setMaximumWidth(min(max(320, need), 420))
         top.addWidget(self.ch_filter, 1)
-        self.hide_empty_cb = QCheckBox(t("ch.hide_empty"))
+        self.hide_empty_cb = Chip(t("ch.hide_empty"))
         self.hide_empty_cb.setChecked(not self._show_empty)
         self.hide_empty_cb.toggled.connect(
             lambda hide: self._on_toggle_empty(not hide))
         top.addWidget(self.hide_empty_cb)
-        self.show_extra_cb = QCheckBox(t("ch.show_extra"))
+        self.show_extra_cb = Chip(t("ch.show_extra"))
         self.show_extra_cb.setChecked(getattr(self, "_show_extra_cols", False))
         self.show_extra_cb.toggled.connect(self._on_toggle_extra)
         top.addWidget(self.show_extra_cb)
         top.addStretch(1)
-        hint = ElidedLabel(t("ed.hint_qt"))
-        hint.setAlignment(Qt.AlignmentFlag.AlignRight)
-        hint.setObjectName("faint")
-        top.addWidget(hint)
         lay.addLayout(top)
 
-
-        tb = QHBoxLayout()
-        tb.setSpacing(4)
-        for text, cb in [
-            (t("ed.edit"), self._edit_selected),
-            ("↑ " + t("ed.move_up"), lambda: self._move_sel(-1)),
-            ("↓ " + t("ed.move_down"), lambda: self._move_sel(1)),
-            (t("ed.insert"), self._insert_sel),
-            (t("ed.delete_shift"), self._delete_sel),
-            (t("ed.erase"), self._erase_sel),
-        ]:
-            tb.addWidget(self._btn(text, cb))
-        if zones.supported(self.radio):
-            tb.addWidget(self._btn(t("zone.btn"), self._edit_zones))
-        tb.addStretch(1)
+        bar = self._act_bar([
+            (t("ed.edit"), "edit", self._edit_selected),
+            (t("ed.move_up"), "mup", lambda: self._move_sel(-1)),
+            (t("ed.move_down"), "mdown", lambda: self._move_sel(1)),
+            (t("ed.insert"), "insert", self._insert_sel),
+            (t("ed.delete_shift"), "trash", self._delete_sel),
+            (t("ed.erase"), "erase", self._erase_sel),
+        ] + ([(t("zone.btn"), "zones", self._edit_zones)]
+             if zones.supported(self.radio) else []))
         self.sel_label = QLabel(t("ed.selected", n=0))
-        self.sel_label.setObjectName("dim")
-        tb.addWidget(self.sel_label)
-        tb.addWidget(self._btn(t("ed.clear_sel"), self._clear_sel))
-        lay.addLayout(tb)
+        bar.layout().addWidget(self.sel_label)
+        self.clear_sel_btn = self._act_btn(t("ed.clear_sel"), "close",
+                                           self._clear_sel)
+        bar.layout().addWidget(self.clear_sel_btn)
+        self.sel_bar = bar
+        lay.addWidget(bar)
 
         self.model = ChannelModel(self, self.channels)
         # obnov zaškrtnuté přepínače (jinak checkbox zůstane zaškrtnutý, ale
@@ -3039,8 +2678,9 @@ class KreeketWindow(QMainWindow):
     def _configure_table(self, view):
         view.setSelectionBehavior(QAbstractItemView.SelectRows)
         view.setSelectionMode(QAbstractItemView.NoSelection)
-        view.setAlternatingRowColors(True)
-        view.setShowGrid(True)
+        view.setAlternatingRowColors(False)
+        view.setShowGrid(False)
+        view.setFrameShape(QFrame.NoFrame)
         view.setWordWrap(False)
         view.setCornerButtonEnabled(False)
         view.setEditTriggers(QAbstractItemView.DoubleClicked |
@@ -3053,7 +2693,7 @@ class KreeketWindow(QMainWindow):
         vh.setSectionResizeMode(QHeaderView.Fixed)
         hh = view.horizontalHeader()
         hh.setHighlightSections(False)
-        hh.setFixedHeight(32)
+        hh.setFixedHeight(36)
         hh.setDefaultSectionSize(92)      # výchozí šířka i pro extra sloupce
         hh.setSectionsMovable(True)       # přesouvání sloupců tažením hlavičky
         hh.setSectionsClickable(True)     # klik na hlavičku = řazení
@@ -3071,7 +2711,7 @@ class KreeketWindow(QMainWindow):
         # i přehazuje pořadí. Roztahovací (None) sloupce dostanou rozumnou
         # výchozí šířku; poslední volné místo vyplní poslední sloupec.
         hh.setStretchLastSection(True)
-        default_w = {COL_NAME: 200, COL_COMMENT: 180}
+        default_w = {COL_NAME: 170, COL_COMMENT: 180}
         for col, spec in enumerate(CH_COLS):
             hh.setSectionResizeMode(col, QHeaderView.Interactive)
             width = spec[3]
@@ -3109,8 +2749,13 @@ class KreeketWindow(QMainWindow):
     def _update_sel_label(self):
         if hasattr(self, "sel_label") and self.model is not None:
             try:
-                self.sel_label.setText(t("ed.selected",
-                                         n=len(self.model.checked)))
+                n = len(self.model.checked)
+                self.sel_label.setText(t("ed.selected", n=n))
+                self.sel_label.setVisible(n > 0)
+                self.clear_sel_btn.setVisible(n > 0)
+                self.sel_bar.hint.setVisible(n == 0)
+                self.sel_bar.set_on(n > 0)
+                self.sel_bar.fit()
             except RuntimeError:
                 pass    # widget už byl nahrazen (jiná obrazovka)
         # počet přenášených z dočasného seznamu reaguje na označení
@@ -3225,11 +2870,7 @@ class KreeketWindow(QMainWindow):
             self._select_numbers(select or set())
         self._update_sel_label()
         self._update_nav_counts()
-        used = [c for c in self.channels if not c.empty]
-        if not self._is_new:
-            self.title.setText(t(
-                "ch.title", radio=f"{self.radio.VENDOR} {self.radio.MODEL}",
-                n=len(used)))
+        self._update_subtitle()
 
     def _move_sel(self, delta):
         if not self._require_sel():
@@ -3601,6 +3242,7 @@ class KreeketWindow(QMainWindow):
         from chirp.okui import ble
         dlg = FramedDialog(self, t("conn.ble_title"))
         lay = QVBoxLayout(dlg.body)
+        lay.setContentsMargins(20, 12, 20, 18)
         lay.setSpacing(10)
         info = QLabel(t("conn.ble_found", n=len(devs)))
         info.setObjectName("dim")
@@ -3804,6 +3446,7 @@ class KreeketWindow(QMainWindow):
         self.notify(t("conn.ble_done"))
         dlg = FramedDialog(self, t("conn.ble_gatt"))
         lay = QVBoxLayout(dlg.body)
+        lay.setContentsMargins(20, 12, 20, 18)
         info = QLabel(t("conn.ble_gatt_hint"))
         info.setWordWrap(True)
         lay.addWidget(info)
@@ -3830,10 +3473,11 @@ class KreeketWindow(QMainWindow):
         box = QFrame()
         box.setObjectName("card")
         v = QVBoxLayout(box)
-        v.setSpacing(6)
+        v.setContentsMargins(16, 12, 16, 12)
+        v.setSpacing(10)
 
         head = QLabel(t("conn.heading"))
-        head.setStyleSheet("font-weight:600;")
+        head.setObjectName("cardhead")
         v.addWidget(head)
 
         # řádek: port + obnovit + automaticky identifikovat
@@ -3873,7 +3517,8 @@ class KreeketWindow(QMainWindow):
         self.ble_row_w = QWidget()
         rowb = QHBoxLayout(self.ble_row_w)
         rowb.setContentsMargins(0, 0, 0, 0)
-        self.ble_btn = self._btn("🔵 " + t("conn.ble_scan"), self._ble_scan)
+        self.ble_btn = self._btn(t("conn.ble_scan"), self._ble_scan)
+        look.set_icon(self.ble_btn, "bt", T.ACCENT)
         rowb.addWidget(self.ble_btn)
         bhint = QLabel(t("conn.ble_hint"))
         bhint.setObjectName("faint")
@@ -3984,12 +3629,14 @@ class KreeketWindow(QMainWindow):
         if not lst:
             return
         lbl = QLabel(t("radios.recent").rstrip(" :"))
-        lbl.setStyleSheet("font-weight:600;")
+        lbl.setObjectName("sechead")
         lay.addWidget(lbl)
         for x in lst:
-            via = "ᛒ  Bluetooth" if x.get("via") == "ble" else "🔌  USB"
+            ble = x.get("via") == "ble"
+            via = "Bluetooth" if ble else "USB"
             b = QPushButton(f"{x.get('label') or x['ident']}      {via}")
-            b.setStyleSheet("text-align:left; padding:6px 12px;")
+            b.setObjectName("recent")
+            look.set_icon(b, "bt" if ble else "usb", T.ACCENT)
             b.setMaximumWidth(460)
             b.setCursor(Qt.PointingHandCursor)
             b.setToolTip(t("conn.model") + " " + (x.get("label") or x["ident"]))
@@ -4205,37 +3852,27 @@ class KreeketWindow(QMainWindow):
         self._select_nav(NAV_KANALY)
 
     # ======= sekce připojení k rádiu (vestavěná do Nastavení) =======
-    def _build_conn_section(self):
-        """Postaví widget s připojením k rádiu a výběrem modelu.
-        Dřív to byla samostatná položka menu „Rádio"; teď je součástí
-        Nastavení. Vrací widget (nemontuje ho sám)."""
-        w = QWidget()
-        lay = QVBoxLayout(w)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(6)
-
-        # --- panel připojeného rádia ---
+    def _build_conn_section(self, lay):
+        """Do stránky Nastavení přidá připojení k rádiu, naposledy použité
+        modely a výběr modelu."""
+        head = QLabel(t("settings.connection"))
+        head.setObjectName("sechead")
+        lay.addWidget(head)
         lay.addWidget(self._conn_panel())
-        line = QFrame()
-        line.setObjectName("hline")
-        line.setFrameShape(QFrame.HLine)
-        lay.addWidget(line)
+        lay.addSpacing(12)
 
         # naposledy použité modely – jedním klikem (i s kabel / Bluetooth)
         self.recent_w = QWidget()
         self.recent_lay = QVBoxLayout(self.recent_w)
-        self.recent_lay.setContentsMargins(0, 0, 0, 8)
-        self.recent_lay.setSpacing(4)
+        self.recent_lay.setContentsMargins(0, 0, 0, 12)
+        self.recent_lay.setSpacing(6)
         lay.addWidget(self.recent_w)
         self._render_recent()
 
-        mh = QLabel(t("radios.models_heading"))
-        mh.setStyleSheet("font-weight:600;")
-        lay.addWidget(mh)
-
+        lay = self._section(lay, t("radios.models_heading"))
         self.radio_search = QLineEdit()
         self.radio_search.setPlaceholderText(t("radios.search_hint"))
-        self.radio_search.setClearButtonEnabled(True)
+        self._style_search(self.radio_search)
         self.radio_search.setText(self._radio_filter)
         self.radio_search.setMaximumWidth(360)
         self.radio_search.textChanged.connect(self._on_radio_search)
@@ -4254,7 +3891,6 @@ class KreeketWindow(QMainWindow):
             self._load_models_async()
         else:
             self._render_radios_view()
-        return w
 
     def _load_models_async(self):
         worker = _Worker(lambda sig: backend.list_radio_models())
@@ -4353,7 +3989,7 @@ class KreeketWindow(QMainWindow):
             hb = QHBoxLayout()
             hb.addWidget(self._btn("←  " + t("radios.back"), self._radio_back))
             head = QLabel(self._radio_vendor)
-            head.setStyleSheet("font-weight:600;")
+            head.setObjectName("cardhead")
             hb.addWidget(head)
             hb.addStretch(1)
             self.radio_holder_lay.addLayout(hb)
@@ -4378,7 +4014,6 @@ class KreeketWindow(QMainWindow):
     def _models_list(self, models):
         lst = QListWidget()
         lst.setObjectName("list")
-        lst.setAlternatingRowColors(True)
         blank = self._blankable_idents or set()
         for m in models:
             can_blank = m.ident in blank
@@ -4408,6 +4043,7 @@ class KreeketWindow(QMainWindow):
         cols = 4
         for i, v in enumerate(vendors):
             b = QPushButton(v)
+            b.setObjectName("brand")
             b.setCursor(Qt.PointingHandCursor)
             b.clicked.connect(lambda _=False, vv=v: self._radio_pick_vendor(vv))
             grid.addWidget(b, i // cols, i % cols)
@@ -4443,13 +4079,15 @@ class KreeketWindow(QMainWindow):
         lay.addWidget(intro)
 
         load = QHBoxLayout()
-        load.setSpacing(4)
+        load.setSpacing(8)
         load_btn = QToolButton()
-        load_btn.setText("＋  " + t("temp.load_menu"))
+        load_btn.setText(t("temp.load_menu"))
+        look.set_icon(load_btn, "plus", T.ACCENT)
+        load_btn.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         load_btn.setObjectName("topaction")
         load_btn.setPopupMode(QToolButton.InstantPopup)
         lmenu = QMenu(load_btn)
-        lib_act = lmenu.addAction("▦  " + t("blk.library"))
+        lib_act = lmenu.addAction(t("blk.library"))
         lib_act.triggered.connect(lambda _=False: self._blocks_dialog())
         file_act = lmenu.addAction(t("blk.from_file"))
         file_act.triggered.connect(lambda _=False: self._blocks_dialog(
@@ -4457,13 +4095,13 @@ class KreeketWindow(QMainWindow):
         load_btn.setMenu(lmenu)
         load.addWidget(load_btn)
         import_btn = self._toolbtn(t("temp.import"), self._scratch_import,
-                                   _folder_icon(T.TEXT), name="topaction")
+                                   "folder", name="topaction", color=T.ACCENT)
         load.addWidget(import_btn)
         load.addSpacing(12)
         # fulltextový filtr – filtruje sám od SCRATCH_FILTER_MIN znaků
         self.scratch_filter = QLineEdit()
         self.scratch_filter.setPlaceholderText(t("temp.filter_hint"))
-        self.scratch_filter.setClearButtonEnabled(True)
+        self._style_search(self.scratch_filter)
         # šířka podle zástupného textu (překlady jsou různě dlouhé)
         need = (self.scratch_filter.fontMetrics().horizontalAdvance(
             t("temp.filter_hint")) + 48)
@@ -4514,21 +4152,13 @@ class KreeketWindow(QMainWindow):
         lay.addLayout(ins)
 
         # lišta úprav dočasného seznamu
-        tb = QHBoxLayout()
-        tb.setSpacing(4)
-        tb.addWidget(self._btn(t("ed.edit"), self._scratch_edit))
-        tb.addWidget(self._btn("↑ " + t("ed.move_up"),
-                               lambda: self._scratch_move(-1)))
-        tb.addWidget(self._btn("↓ " + t("ed.move_down"),
-                               lambda: self._scratch_move(1)))
-        tb.addWidget(self._btn(t("ed.delete"), self._scratch_delete))
-        tb.addWidget(self._btn(t("temp.clear"), self._scratch_clear))
-        tb.addStretch(1)
-        hint = ElidedLabel(t("ed.hint_qt"))
-        hint.setAlignment(Qt.AlignmentFlag.AlignRight)
-        hint.setObjectName("faint")
-        tb.addWidget(hint)
-        lay.addLayout(tb)
+        self.scratch_bar = self._act_bar([
+            (t("ed.edit"), "edit", self._scratch_edit),
+            (t("ed.move_up"), "mup", lambda: self._scratch_move(-1)),
+            (t("ed.move_down"), "mdown", lambda: self._scratch_move(1)),
+            (t("ed.delete"), "trash", self._scratch_delete),
+            (t("temp.clear"), "erase", self._scratch_clear)])
+        lay.addWidget(self.scratch_bar)
 
         self.scratch_model = ChannelModel(self, self.scratch, inplace=True)
         self.scratch_model.set_filter(
@@ -4661,19 +4291,21 @@ class KreeketWindow(QMainWindow):
         dlg = FramedDialog(self, t("blk.title"))
         dlg.resize(1080, 700)
         root = QVBoxLayout(dlg.body)
-        root.setSpacing(8)
+        root.setContentsMargins(18, 10, 18, 16)
+        root.setSpacing(10)
 
         # --- horní lišta: hledání, země, kategorie, aktualizace ---
         top = QHBoxLayout()
         search = QLineEdit()
         search.setPlaceholderText(t("blk.search_ph"))
-        search.setClearButtonEnabled(True)
+        self._style_search(search)
         top.addWidget(search, 1)
         country = QComboBox()
         category = QComboBox()
         top.addWidget(country)
         top.addWidget(category)
-        upd_btn = self._primary_btn("⟳  " + t("blk.update"), lambda: None)
+        upd_btn = self._btn(t("blk.update"), lambda: None)
+        look.set_icon(upd_btn, "refresh", T.ACCENT)
         top.addWidget(upd_btn)
         root.addLayout(top)
 
@@ -4684,18 +4316,18 @@ class KreeketWindow(QMainWindow):
 
         # --- seznam bloků | detail ---
         body = QHBoxLayout()
+        body.setSpacing(18)
         lst = QListWidget()
         lst.setObjectName("list")
         lst.setMinimumWidth(330)
         lst.setMaximumWidth(420)
-        lst.setAlternatingRowColors(True)
         lst.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         lst.setTextElideMode(Qt.ElideRight)
         lst.setWordWrap(False)
         body.addWidget(lst)
         right = QVBoxLayout()
         d_title = QLabel("")
-        d_title.setStyleSheet("font-weight:700; font-size:15px;")
+        d_title.setObjectName("bighead")
         d_title.setWordWrap(True)
         d_desc = QLabel("")
         d_desc.setWordWrap(True)
@@ -4716,7 +4348,9 @@ class KreeketWindow(QMainWindow):
         table.verticalHeader().setVisible(False)
         table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         table.setSelectionMode(QAbstractItemView.NoSelection)
-        table.setAlternatingRowColors(True)
+        table.setShowGrid(False)
+        table.setItemDelegate(LineDelegate(table))
+        table.verticalHeader().setDefaultSectionSize(34)
         hh = table.horizontalHeader()
         hh.setSectionResizeMode(QHeaderView.Interactive)
         hh.setStretchLastSection(True)
@@ -5135,6 +4769,12 @@ class KreeketWindow(QMainWindow):
 
     def _update_scratch_insert_label(self):
         """Do věty „vložit od pozice" promítne počet přenášených kanálů."""
+        bar = getattr(self, "scratch_bar", None)
+        if bar is not None and self.scratch_model is not None:
+            try:
+                bar.set_on(bool(self.scratch_model.checked))
+            except RuntimeError:
+                pass
         lbl = getattr(self, "scratch_insert_lbl", None)
         if lbl is None:
             return
@@ -5270,7 +4910,7 @@ class KreeketWindow(QMainWindow):
         intro.setWordWrap(True)
         outer.addWidget(intro)
         warn = QLabel("⚠  " + t("rcfg.warn"))
-        warn.setObjectName("warn")
+        warn.setObjectName("warnbox")
         warn.setWordWrap(True)
         outer.addWidget(warn)
 
@@ -5281,6 +4921,10 @@ class KreeketWindow(QMainWindow):
         lay = QVBoxLayout(inner)
         lay.setContentsMargins(0, 0, 8, 0)
         lay.setSpacing(10)
+        # rozbalené skupiny si program pamatuje; poprvé je otevřená první
+        if self._rcfg_open is None:
+            first = next(iter(self._radio_settings), None)
+            self._rcfg_open = {first.get_name()} if first is not None else set()
         for group in self._radio_settings:
             self._render_settings_card(lay, group)
         lay.addStretch(1)
@@ -5297,15 +4941,13 @@ class KreeketWindow(QMainWindow):
     def _render_settings_card(self, parent_lay, group):
         """Vykreslí skupinu nastavení jako blok (kartu) s dvousloupcovými položkami."""
         name = group.get_shortname() or group.get_name()
-        card = QFrame()
-        card.setObjectName("rcfgcard")
-        cl = QVBoxLayout(card)
-        cl.setContentsMargins(14, 10, 14, 12)
-        cl.setSpacing(8)
-        head = QLabel(rcfg_tr(name))
-        head.setObjectName("rcfghdr")
-        cl.addWidget(head)
-        self._render_settings_items(cl, group)
+        key = group.get_name()
+
+        def toggled(on):
+            (self._rcfg_open.add if on else self._rcfg_open.discard)(key)
+
+        card = Fold(rcfg_tr(name), key in self._rcfg_open, toggled)
+        self._render_settings_items(card.items, group)
         parent_lay.addWidget(card)
 
     def _render_settings_items(self, cl, group):
@@ -5396,8 +5038,8 @@ class KreeketWindow(QMainWindow):
         grid = QGridLayout()
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setHorizontalSpacing(16)
-        grid.setVerticalSpacing(6)
-        grid.setColumnMinimumWidth(2, 12)   # mezera mezi sloupci
+        grid.setVerticalSpacing(8)
+        grid.setColumnMinimumWidth(2, 20)   # mezera mezi sloupci
         for i, (lbl, editor) in enumerate(pairs):
             row, col = divmod(i, 2)
             if col == 0:
@@ -5505,7 +5147,7 @@ class KreeketWindow(QMainWindow):
         except Exception:
             pass
         if isinstance(v, cs.RadioSettingValueBoolean):
-            cb = QCheckBox()
+            cb = Switch()
             cb.setChecked(bool(v.get_value()))
             cb.toggled.connect(lambda on, vv=v: self._set_rs(vv, bool(on)))
             cb.setEnabled(mutable)
@@ -5617,9 +5259,15 @@ class KreeketWindow(QMainWindow):
     def _settings_tabs(self, active):
         """Záložky stránky Nastavení: Nastavení programu | O programu."""
         box = QWidget()
-        hl = QHBoxLayout(box)
-        hl.setContentsMargins(0, 0, 0, 10)
-        hl.setSpacing(4)
+        outer = QHBoxLayout(box)
+        outer.setContentsMargins(0, 0, 0, 12)
+        seg = QFrame()
+        seg.setObjectName("segbox")
+        outer.addWidget(seg)
+        outer.addStretch(1)
+        hl = QHBoxLayout(seg)
+        hl.setContentsMargins(3, 3, 3, 3)
+        hl.setSpacing(2)
         for nav, key in ((NAV_SETTINGS, "nav.settings"), (NAV_ABOUT, "nav.about")):
             b = QPushButton(t(key))
             b.setObjectName("settab")
@@ -5628,8 +5276,46 @@ class KreeketWindow(QMainWindow):
             b.setCursor(Qt.PointingHandCursor)
             b.clicked.connect(lambda _c=False, n=nav: self._select_nav(n))
             hl.addWidget(b)
-        hl.addStretch(1)
         return box
+
+    def _page_column(self, area, width=880):
+        """Sloupec obsahu omezené šířky v rolovací ploše."""
+        inner = QWidget()
+        row = QHBoxLayout(inner)
+        row.setContentsMargins(0, 0, 8, 0)
+        col = QWidget()
+        col.setMaximumWidth(width)
+        row.addWidget(col, 10)
+        row.addStretch(1)
+        lay = QVBoxLayout(col)
+        lay.setContentsMargins(0, 0, 0, 12)
+        lay.setSpacing(6)
+        area.setWidget(inner)
+        return lay
+
+    def _section(self, lay, title=""):
+        """Nadpis a karta; vrací rozložení uvnitř karty."""
+        if title:
+            head = QLabel(title)
+            head.setObjectName("sechead")
+            lay.addWidget(head)
+        card = QFrame()
+        card.setObjectName("card")
+        cl = QVBoxLayout(card)
+        cl.setContentsMargins(16, 12, 16, 12)
+        cl.setSpacing(10)
+        lay.addWidget(card)
+        lay.addSpacing(12)
+        return cl
+
+    @staticmethod
+    def _row(cl, text, widget):
+        """Řádek karty: popisek vlevo, prvek vpravo."""
+        row = QHBoxLayout()
+        row.addWidget(QLabel(text))
+        row.addStretch(1)
+        row.addWidget(widget)
+        cl.addLayout(row)
 
     def _show_settings(self):
         self.title.setText(t("nav.settings"))
@@ -5642,24 +5328,13 @@ class KreeketWindow(QMainWindow):
         area.setWidgetResizable(True)
         area.setFrameShape(QFrame.NoFrame)
         self._cur_scroll = area        # pro zachování pozice při změně jazyka/motivu
-        inner = QWidget()
-        lay = QVBoxLayout(inner)
-        lay.setContentsMargins(0, 0, 8, 0)
-        lay.setSpacing(18)
+        lay = self._page_column(area)
 
         # --- Připojení k rádiu (dřív samostatná sekce „Rádio") ---
-        lay.addWidget(self._settings_heading(t("settings.connection")))
-        lay.addWidget(self._build_conn_section())
-        sep = QFrame()
-        sep.setObjectName("hline")
-        sep.setFrameShape(QFrame.HLine)
-        lay.addWidget(sep)
+        self._build_conn_section(lay)
 
         # --- Vzhled (světlý/tmavý režim) ---
-        lay.addWidget(self._settings_heading(t("settings.appearance")))
-        theme_row = QHBoxLayout()
-        theme_row.setSpacing(8)
-        theme_row.addWidget(QLabel(t("settings.theme")))
+        cl = self._section(lay, t("settings.appearance"))
         self.theme_combo = QComboBox()
         _theme_names = {
             "auto": t("settings.theme_auto"),
@@ -5672,18 +5347,13 @@ class KreeketWindow(QMainWindow):
             self.theme_combo.addItem(label, _name)
         _tci = T.THEME_ORDER.index(T.pref) if T.pref in T.THEME_ORDER else 0
         self.theme_combo.setCurrentIndex(_tci)
-        self.theme_combo.setFixedWidth(220)
+        self.theme_combo.setFixedWidth(260)
         self.theme_combo.currentIndexChanged.connect(
             lambda i: self._set_theme(self.theme_combo.itemData(i)))
-        theme_row.addWidget(self.theme_combo)
-        theme_row.addStretch(1)
-        lay.addLayout(theme_row)
+        self._row(cl, t("settings.theme"), self.theme_combo)
 
         # --- Jazyk ---
-        lay.addWidget(self._settings_heading(t("settings.language")))
-        lang_row = QHBoxLayout()
-        lang_row.setSpacing(8)
-        lang_row.addWidget(QLabel(t("settings.language")))
+        cl = self._section(lay, t("settings.language"))
         self.lang_combo = QComboBox()
         self.lang_combo.addItem(t("settings.lang_auto"), "auto")
         for code, name in i18n.LANGS.items():
@@ -5693,33 +5363,31 @@ class KreeketWindow(QMainWindow):
             self.lang_combo.setCurrentIndex(0)
         else:
             self.lang_combo.setCurrentIndex(1 + list(i18n.LANGS).index(pref))
-        self.lang_combo.setFixedWidth(220)
+        self.lang_combo.setFixedWidth(260)
         self.lang_combo.currentIndexChanged.connect(
             lambda i: self._set_language(self.lang_combo.itemData(i)))
-        lang_row.addWidget(self.lang_combo)
-        lang_row.addStretch(1)
-        lay.addLayout(lang_row)
+        self._row(cl, t("settings.language"), self.lang_combo)
 
         # --- Rádio ---
-        lay.addWidget(self._settings_heading(t("settings.radio")))
-        self.confirm_rw_cb = QCheckBox(t("settings.confirm_rw"))
+        cl = self._section(lay, t("settings.radio"))
+        self.confirm_rw_cb = Switch(t("settings.confirm_rw"))
         self.confirm_rw_cb.setChecked(get_flag(CFG_CONFIRM_RW, True))
         self.confirm_rw_cb.toggled.connect(
             lambda on: set_flag(CFG_CONFIRM_RW, bool(on)))
-        lay.addWidget(self.confirm_rw_cb)
+        cl.addWidget(self.confirm_rw_cb)
         hint = QLabel(t("settings.confirm_rw_hint"))
         hint.setObjectName("dim")
         hint.setWordWrap(True)
-        lay.addWidget(hint)
+        cl.addWidget(hint)
 
         # --- Převaděče (RepeaterBook) ---
-        lay.addWidget(self._settings_heading(t("settings.repeaters")))
+        cl = self._section(lay, t("settings.repeaters"))
         rbhint = QLabel(t("settings.rb_hint"))
         rbhint.setObjectName("dim")
         rbhint.setWordWrap(True)
         rbhint.setTextFormat(Qt.RichText)
         rbhint.setOpenExternalLinks(True)
-        lay.addWidget(rbhint)
+        cl.addWidget(rbhint)
 
         rb_form = QGridLayout()
         rb_form.setHorizontalSpacing(8)
@@ -5737,21 +5405,15 @@ class KreeketWindow(QMainWindow):
             lambda: set_cfg(CFG_RB_CONTACT, self.rb_contact_edit.text()))
         rb_form.addWidget(self.rb_contact_edit, 1, 1)
         rb_form.setColumnStretch(1, 1)
-        lay.addLayout(rb_form)
+        cl.addLayout(rb_form)
         rbhint2 = QLabel(t("settings.rb_hint2"))
         rbhint2.setObjectName("faint")
         rbhint2.setWordWrap(True)
-        lay.addWidget(rbhint2)
+        cl.addWidget(rbhint2)
 
         lay.addStretch(1)
-        area.setWidget(inner)
         wrap.addWidget(area, 1)
         self._set_body(w)
-
-    def _settings_heading(self, text):
-        lbl = QLabel(text)
-        lbl.setStyleSheet("font-size:14px; font-weight:700;")
-        return lbl
 
     def _set_theme(self, mode):
         if (mode != "auto" and mode not in T.THEMES) or mode == T.pref:
@@ -5773,22 +5435,24 @@ class KreeketWindow(QMainWindow):
         area = QScrollArea()
         area.setWidgetResizable(True)
         area.setFrameShape(QFrame.NoFrame)
-        inner = QWidget()
-        lay = QVBoxLayout(inner)
-        lay.setContentsMargins(0, 0, 8, 0)
-        lay.setSpacing(4)
+        page = self._page_column(area)
+        top = QHBoxLayout()
+        top.setSpacing(18)
+        self._section(page).addLayout(top)
 
         logo_path = os.path.join(os.path.dirname(__file__), "assets",
                                  "icon_256.png")
         if os.path.exists(logo_path):
             logo = QLabel()
             logo.setPixmap(QPixmap(logo_path).scaled(
-                96, 96, Qt.KeepAspectRatio, Qt.SmoothTransformation))
-            lay.addWidget(logo)
-            lay.addSpacing(8)
+                84, 84, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+            top.addWidget(logo, 0, Qt.AlignTop)
+        lay = QVBoxLayout()
+        lay.setSpacing(4)
+        top.addLayout(lay, 1)
 
         head = QLabel(f"{APP_NAME} {APP_VERSION}")
-        head.setStyleSheet("font-size:16px; font-weight:700;")
+        head.setObjectName("bighead")
         lay.addWidget(head)
         tag = QLabel(t("about.tagline"))
         lay.addWidget(tag)
@@ -5804,30 +5468,24 @@ class KreeketWindow(QMainWindow):
         author.setTextFormat(Qt.RichText)
         author.setOpenExternalLinks(True)
         lay.addWidget(author)
-        lay.addSpacing(10)
 
         ver, bullets = changelog.current_entry()
-        whead = QLabel(t("about.whatsnew", v=ver))
-        whead.setStyleSheet("font-weight:600;")
-        lay.addWidget(whead)
+        lay = self._section(page, t("about.whatsnew", v=ver))
         for b in bullets:
             bl = QLabel("•  " + b)
             bl.setObjectName("dim")
             bl.setWordWrap(True)
             lay.addWidget(bl)
-        lay.addSpacing(12)
+        lay = self._section(page)
 
         for key in ("about.fork", "about.license"):
             lbl = QLabel(t(key))
             lbl.setObjectName("faint")
             lbl.setWordWrap(True)
             lay.addWidget(lbl)
-        lay.addSpacing(14)
 
         # --- Log / diagnostika (skrytý; jen zkopírovat / uložit) ------------
-        loghead = QLabel(t("about.log"))
-        loghead.setStyleSheet("font-weight:600;")
-        lay.addWidget(loghead)
+        lay = self._section(page, t("about.log"))
         loghint = QLabel(t("about.log_hint"))
         loghint.setObjectName("dim")
         loghint.setWordWrap(True)
@@ -5840,19 +5498,18 @@ class KreeketWindow(QMainWindow):
         self.log_show_btn = self._btn(t("about.log_show"),
                                       self._toggle_log_view)
         logbtns.addWidget(self.log_show_btn)
-        logbtns.addSpacing(18)
-        dbg_cb = QCheckBox(t("about.log_debug"))
+        logbtns.addStretch(1)
+        lay.addLayout(logbtns)
+        dbg_cb = Switch(t("about.log_debug"))
         dbg_cb.setChecked(get_flag(CFG_DEBUG_LOG, False))
         dbg_cb.toggled.connect(self._toggle_debug_log)
-        logbtns.addWidget(dbg_cb)
+        lay.addWidget(dbg_cb)
         from chirp.okui import applog
-        filelog_cb = QCheckBox(t("about.log_file"))
+        filelog_cb = Switch(t("about.log_file"))
         filelog_cb.setToolTip(t("about.log_file_hint", path=applog.log_path()))
         filelog_cb.setChecked(get_flag(CFG_FILE_LOG, False))
         filelog_cb.toggled.connect(self._toggle_file_log)
-        logbtns.addWidget(filelog_cb)
-        logbtns.addStretch(1)
-        lay.addLayout(logbtns)
+        lay.addWidget(filelog_cb)
 
         # textové pole je skryté, zobrazí se až po „Zobrazit"
         self.log_view = QPlainTextEdit()
@@ -5863,8 +5520,7 @@ class KreeketWindow(QMainWindow):
         self.log_view.setVisible(False)
         lay.addWidget(self.log_view)
 
-        lay.addStretch(1)
-        area.setWidget(inner)
+        page.addStretch(1)
         outer.addWidget(area, 1)
 
         # oddělení spodní lišty od rolovaného obsahu (jinak tlačítka logu
@@ -6131,6 +5787,7 @@ class KreeketWindow(QMainWindow):
         dlg = FramedDialog(self, t("upd.title"))
         dlg.resize(640, 560)
         lay = QVBoxLayout(dlg.body)
+        lay.setContentsMargins(20, 12, 20, 18)
         lay.setSpacing(10)
 
         head = QLabel(t("upd.versions", cur=APP_VERSION, new=info.version))
@@ -6141,7 +5798,9 @@ class KreeketWindow(QMainWindow):
             beta.setObjectName("warn")
             lay.addWidget(beta)
 
-        lay.addWidget(self._settings_heading(t("upd.notes")))
+        nh = QLabel(t("upd.notes"))
+        nh.setObjectName("sechead")
+        lay.addWidget(nh)
         notes = QTextBrowser()
         notes.setOpenExternalLinks(True)
         if info.notes.strip():

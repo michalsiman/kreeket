@@ -15,6 +15,14 @@ from chirp.okui import APP_VERSION
 
 # (verze, [body změn])
 ENTRIES: list[tuple[str, list[str]]] = [
+    ("0.2.0-beta.6", [
+        "Bluetooth LE na Linuxu: k rádiu s firmwarem Open-UV5R-Mini se dá "
+        "připojit opakovaně, i po zavření a otevření programu. Bluetooth "
+        "v rádiu už není potřeba vypínat a zapínat – chyba byla v tom, jak "
+        "se KREEKET připojoval, ne v rádiu.",
+        "Web: stejný způsob připojení, pokud ho prohlížeč umožňuje, "
+        "a srozumitelná chyba, když se spojení nenaváže.",
+    ]),
     ("0.2.0-beta.5", [
         "Bluetooth LE na počítači: KREEKET drží jedno spojení pro Připojit, "
         "Načíst i Zapsat. Rádio s firmwarem Open-UV5R-Mini po odpojení nové "

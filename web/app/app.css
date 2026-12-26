@@ -217,6 +217,13 @@ button.rw-write { border-color: var(--err); color: var(--err); }
 #rw-model-box input { width: 100%; }
 .bar.wide { width: 100%; margin-top: 10px; }
 #rw-bar, #upd-bar { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+#rw-bar-box { overflow: hidden; }
+#rw-bar-box.busy #rw-bar { width: 30% !important; transition: none; animation: rw-busy 1.6s ease-in-out infinite alternate; }
+@keyframes rw-busy { from { transform: translateX(0); } to { transform: translateX(233%); } }
+@media (prefers-reduced-motion: reduce) {
+  #rw-bar-box.busy #rw-bar { width: 100% !important; animation: rw-pulse 2s ease-in-out infinite alternate; }
+  @keyframes rw-pulse { from { opacity: .3; } to { opacity: .8; } }
+}
 #upd-dlg { max-width: 560px; }
 #upd-dlg h4 { margin: 12px 0 6px; }
 .upd-notes { white-space: pre-wrap; max-height: 34vh; overflow: auto; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }

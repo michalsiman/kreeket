@@ -791,6 +791,33 @@ try:
     ev("document.querySelector('input[name=rw-via][value=ble]').click()")
     hint = ev("document.querySelector('#rw-hint').textContent")
     shot("15-rw-ble.png")
+    # čekání na spojení: pohyblivý pruh, sekundy, co se děje, uklidnění; po chybě uklidit
+    ev("""(()=>{ BleLink.connectTimeout = 1300; window.__bleKeep = state.bleDevice;
+        state.bleDevice = {name: 'pomalé', gatt: {connected: false, connect: () => new Promise(() => {}), disconnect() {}}};
+        document.querySelector('#rw-go').click(); })()""")
+    snap = """[document.querySelector('#rw-status').textContent, document.querySelector('#rw-wait').textContent,
+        document.querySelector('#rw-bar-box').classList.contains('busy'), document.querySelector('#rw-err').textContent]"""
+    time.sleep(1.1)
+    w1 = ev(snap)
+    shot("15b-rw-ble-wait.png")
+    time.sleep(1.4)
+    w2 = ev(snap)
+    for _ in range(30):
+        if not ev("rw.busy"):
+            break
+        time.sleep(0.2)
+    w3 = ev(snap)
+    msg = ev("[T('conn.ble_connecting'), T('ble.st_retry'), T('ble.st_talk'), T('ble.st_wait'), T('ble.no_answer')]")
+    check(w1[0].startswith(msg[0]) and w1[0].endswith("1 s") and w1[1] == msg[3] and w1[2]
+          and w2[0].startswith(msg[1]) and w2[2] and w3[:3] == ["", "", False] and w3[3].startswith(msg[4]),
+          f"BLE: průběh čekání na spojení {w1[:1]} → {w2[:1]} → {w3}")
+    ph = ev("""(async()=>{const l=new BleLink(__fakeBle.device), log=[]; l.onPhase=(p)=>log.push(p); await l.open(); await l.close();
+        const d={name:'n', gatt:{connected:false, connect:async()=>__fakeBle.device.gatt, disconnect(){}}};
+        const k=new BleLink(d); k.onPhase=(p)=>log.push(p); await k.open(); await k.close();
+        BleLink.connectTimeout=12000; state.bleDevice=window.__bleKeep;
+        const w=rwWait(); w.phase('talk'); log.push(document.querySelector('#rw-status').textContent.startsWith(T('ble.st_talk'))); w.stop();
+        document.querySelector('#rw-err').textContent=''; return log;})()""")
+    check(ph == ["talk", "connect", "talk", True], f"BLE: fáze spojení {ph}")
     ev("document.querySelector('#rw-dlg').close(); localStorage.removeItem('kreeket.via')")
     check(via[0] and "Bluetooth" in hint, f"dialog čtení: volba kabel / Bluetooth u UV-K10 Pro ({hint[:40]}…)")
     # nekompatibilní prohlížeč (Firefox/Safari: bez kabelu i Bluetooth)

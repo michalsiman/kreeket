@@ -1693,6 +1693,21 @@ function rwReset() {
   $("#rw-status").textContent = "";
   $("#rw-err").textContent = "";
 }
+// Čekání na Bluetooth spojení (může trvat i půl minuty): pohyblivý pruh,
+// co se právě děje, uplynulé sekundy a ujištění, že je to v pořádku.
+function rwWait() {
+  const t0 = Date.now();
+  let key = "conn.ble_connecting";
+  const show = () => { $("#rw-status").textContent = `${T(key)}  ${Math.floor((Date.now() - t0) / 1000)} s`; };
+  $("#rw-bar-box").classList.add("busy");
+  $("#rw-wait").textContent = T("ble.st_wait");
+  show();
+  const timer = setInterval(show, 1000);
+  return {
+    phase(p) { key = { retry: "ble.st_retry", talk: "ble.st_talk" }[p] || "conn.ble_connecting"; show(); },
+    stop() { clearInterval(timer); $("#rw-bar-box").classList.remove("busy"); $("#rw-wait").textContent = ""; $("#rw-status").textContent = ""; },
+  };
+}
 async function choosePort(forcePick) {
   if (ANDROID) return androidChoosePort(forcePick);
   const info = (p) => { try { return p.getInfo(); } catch (e) { return {}; } };
@@ -1813,13 +1828,19 @@ async function runRw(forcePick) {
   rwReset();
   $("#rw-bar-box").hidden = false;
   if (read) { rw.ident = ident; $("#rw-model-name").textContent = modelLabel(ident); showModelPicker(false); }
+  let wait = viaBle ? rwWait() : null;
   const progress = (cur, max) => {
+    if (wait) {
+      if (!max) return;                  // ještě netečou data
+      wait.stop();
+      wait = null;
+    }
     $("#rw-bar").style.width = (max ? Math.min(100, (cur * 100) / max) : 0) + "%";
     $("#rw-status").textContent = T(read ? "conn.read_progress" : "rw.write_progress", { cur, max });
   };
   progress(0, 0);
   let link;
-  if (viaBle) { link = new BleLink(state.bleDevice); link.pairIdx = state.blePair || 0; } else link = new SerialLink(port);
+  if (viaBle) { link = new BleLink(state.bleDevice); link.pairIdx = state.blePair || 0; link.onPhase = (p) => { if (wait) wait.phase(p); }; } else link = new SerialLink(port);
   let res;
   try {
     const out = read
@@ -1833,6 +1854,7 @@ async function runRw(forcePick) {
     res = { ok: false, error: String(e) };
     link.dropOnClose = true;
   } finally {
+    if (wait) { wait.stop(); wait = null; }
     try { await link.close(); } catch (e) { /* nic */ }
     rw.busy = false;
     ["#rw-go", "#rw-cancel", "#rw-change", "#rw-port"].forEach((s) => { $(s).disabled = false; });

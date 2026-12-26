@@ -126,10 +126,12 @@ class BleLink extends SerialLink {
   async open() {
     if (this.opened) return;
     const dev = this.device;
+    const t0 = performance.now();
     let server;
     if (dev.gatt.connected && dev._kreeketPairs) {
       server = dev.gatt;                 // spojení z minula (čtení → zápis) zůstalo
     } else {
+      this._phase("connect");
       const stopWatch = await bleWatch(dev);
       try {
       // Chrome na Androidu po odpojení občas connect() nikdy nedokončí –
@@ -142,6 +144,7 @@ class BleLink extends SerialLink {
         } catch (e) {
           try { dev.gatt.disconnect(); } catch (x) { /* nic */ }
           if (attempt >= 1) throw e;
+          this._phase("retry");
           await new Promise((r) => setTimeout(r, 600));
         }
       }
@@ -153,7 +156,12 @@ class BleLink extends SerialLink {
     if (!this.pairs.length) throw new Error("BLE: no write+notify characteristic pair (serial link) found");
     this.opened = true;
     await this.usePair(Math.min(this.pairIdx, this.pairs.length - 1));
+    console.info(`BLE: spojeno za ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+    this._phase("talk");
   }
+
+  // průběh připojování pro dialog: connect → (retry) → talk
+  _phase(p) { if (this.onPhase) this.onPhase(p); }
 
   pairCount() { return this.pairs.length; }
 

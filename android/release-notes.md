@@ -1,4 +1,9 @@
-**KREEKET pro Android – zkušební verze 21**
+**KREEKET pro Android – zkušební verze 22**
+
+- **Squelch, krok ladění a modulace u každého kanálu** pro UV-5R Mini s firmwarem Open-UV5R-Mini: v úpravě kanálu, v „Upravit vybrané…“ i v dalších sloupcích. „—“ znamená podle rádia. AM a USB jsou v tomto firmwaru jen pro příjem. Na počítači vyzkoušeno na skutečném rádiu, na telefonu zatím ne – mějte prosím zálohu rádia.
+- **Oprava:** úprava kanálu tyto hodnoty nastavené v rádiu mazala, teď zůstávají.
+
+Z verze 21:
 
 - **Zóny kanálů** pro UV-5R Mini s firmwarem Open-UV5R-Mini (od verze 1.0.24): tlačítko „Zóny…“ nad pamětmi, zařazení kanálů i v úpravě kanálu a v „Upravit vybrané…“. Do rádia se zapíšou spolu s kanály, jen když se změnily. Na počítači vyzkoušeno na skutečném rádiu, na telefonu zatím ne – mějte prosím zálohu rádia.
 - **Bezpečnější čtení** (Open-UV5R-Mini): kontroluje se každá odpověď rádia a další zápis nebo čtení jde spustit hned po předchozím.

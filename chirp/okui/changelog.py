@@ -15,6 +15,14 @@ from chirp.okui import APP_VERSION
 
 # (verze, [body změn])
 ENTRIES: list[tuple[str, list[str]]] = [
+    ("0.2.0-beta.8", [
+        "UV-5R Mini s firmwarem Open-UV5R-Mini: vlastní squelch, krok ladění "
+        "a modulace (AUTO, FM, AM, USB) u každého kanálu – v úpravě kanálu, "
+        "hromadně v „Upravit vybrané…“ i v dalších sloupcích. „—“ znamená "
+        "podle rádia.",
+        "Oprava: úprava kanálu v KREEKETu tyto hodnoty nastavené v rádiu "
+        "mazala. Teď zůstávají a při přesunu jdou s kanálem.",
+    ]),
     ("0.2.0-beta.7", [
         "Zóny kanálů pro UV-5R Mini s firmwarem Open-UV5R-Mini (od verze "
         "1.0.24): tlačítko „Zóny…“ nad pamětmi, sloupec Zóny, zařazení "

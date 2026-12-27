@@ -15,13 +15,15 @@ function mobRow(o) {
   return `<div class="mr"><span class="mr-n"><b>${o.n}</b>${icon("check")}</span><div class="mr-b">`
     + (o.name ? `<div class="mr-1"><b>${esc(o.name)}</b><span class="fq">${esc(o.freq)}</span></div>`
       : `<div class="mr-1"><b class="fq">${esc(o.freq)}</b></div>`)
-    + `<div class="mr-2">${meta}${zones}</div>${o.extra ? `<div class="mr-3">${esc(o.extra)}</div>` : ""}</div></div>`;
+    + `<div class="mr-2">${meta}${zones}</div>`
+    // poznámka má vlastní řádek, ať se neláme uprostřed
+    + `${o.note ? `<div class="mr-2 nt">${esc(o.note)}</div>` : ""}${o.extra ? `<div class="mr-3">${esc(o.extra)}</div>` : ""}</div></div>`;
 }
 function mobChan(c, selected, note, extra) {
   const off = c.duplex && c.duplex !== "split" && c.duplex !== "off" && c.offset ? c.duplex + shortMHz(c.offset) : (c.duplex === "split" ? "TX " : "") + dupText(c);
   return `<tr class="${selected ? "sel" : ""}${isChanged(c) ? " chg" : ""}" data-n="${c.number}"><td>`
-    + mobRow({ n: c.number, empty: c.empty, name: c.name, freq: mhz(c.freq), zones: c.zones, extra,
-      meta: c.empty ? [] : [c.mode, off, toneText(c), c.power, note] }) + "</td></tr>";
+    + mobRow({ n: c.number, empty: c.empty, name: c.name, freq: mhz(c.freq), zones: c.zones, extra, note,
+      meta: c.empty ? [] : [c.mode, off, toneText(c), c.power] }) + "</td></tr>";
 }
 // volby ovladače na třetím řádku; vypnuté se neukazují
 function mobExtra(c, cols) {

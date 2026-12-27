@@ -261,7 +261,7 @@ function showPage(p) {
 }
 function renderTitle() {
   const key = { mem: "nav.channels", radio: "nav.radio_cfg", blocks: "blk.title", models: "web.new_nav",
-    settings: "nav.settings", scr: "temp.title" }[state.page] || "nav.settings";
+    settings: "nav.settings", scr: isMob() ? "nav.temp" : "temp.title" }[state.page] || "nav.settings";
   $("#title").textContent = T(key);
   $("#save-btn").disabled = !state.info;
   $("#write-btn").disabled = !state.info;
@@ -1599,7 +1599,7 @@ function showBlock(id) {
     + (b.updated ? ` · ${esc(T("blk.updated_on"))}: ${esc(b.updated)}` : "") + `</div>`
     + insert
     + (isMob() ? (b.channels.length ? `<div class="m-list">${b.channels.map((ch, i) => mobRow({ n: i + 1, name: ch.name, freq: mhz(ch.rx),
-      meta: [ch.mode, ch.rx_only ? T("blk.rx_only") : ch.tx && ch.tx !== ch.rx ? "TX " + mhz(ch.tx) : "", ch.tone, ch.power, ch.place, ch.note] }))
+      meta: [ch.mode, ch.rx_only ? T("blk.rx_only") : ch.tx && ch.tx !== ch.rx ? "TX " + mhz(ch.tx) : "", ch.tone, ch.power], note: [ch.place, ch.note].filter(Boolean).join(" · ") }))
       .map((x) => `<div>${x}</div>`).join("")}</div>` : "")
       : b.channels.length ? `<div class="table-wrap"><table><thead><tr><th>${esc(T("blk.col.name"))}</th>`
       + `<th class="num">${esc(T("blk.col.rx"))}</th><th class="num">${esc(T("blk.col.tx"))}</th>`

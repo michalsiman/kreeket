@@ -28,7 +28,7 @@ main { order: 1; flex: 1; min-height: 0; position: relative; }
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center;
   gap: 0 4px; padding: 8px 8px 10px 16px; background: var(--bg); border-bottom: none;
 }
-#top h1 { grid-area: 1 / 2; font-size: 22px; font-weight: 700; line-height: 1.2; }
+#top h1 { grid-area: 1 / 2; font-size: 22px; font-weight: 700; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; }
 #subtitle { grid-area: 2 / 2; color: var(--dim); font-size: 13px; display: flex; white-space: pre; }
 #subtitle > span:first-child { overflow: hidden; text-overflow: ellipsis; }
 #subtitle:empty { display: none; }
@@ -155,6 +155,7 @@ tr.sel .mr-z { background: var(--panel); }
 .mr-1 b { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
 .mr-1 .fq { flex: none; font-family: "Noto Sans Mono", "Roboto Mono", ui-monospace, monospace; font-size: 15px; }
 .mr-2 { color: var(--dim); font-size: 13px; line-height: 1.35; margin-top: 2px; overflow-wrap: anywhere; }
+.mr-2.nt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mr-3 { color: var(--faint); font-size: 12.5px; line-height: 1.35; margin-top: 2px; }
 .mr-z { display: inline-block; margin: 0 0 0 6px; padding: 0 8px; border-radius: 9px; background: var(--accent-bg); color: var(--accent); font-size: 12px; font-weight: 600; }
 .mr.none { min-height: 52px; padding-top: 5px; padding-bottom: 5px; color: var(--faint); }

@@ -164,6 +164,10 @@ try:
     size(360, 800, True); ev("renderTable()")
     check(ev(CUT) == 0, "dlouhý název a frekvence jsou celé i na telefonu")
     shot("01d-long-phone")
+    nt = ev("""(()=>{const c=state.info.channels.find(c=>c.number===3); c.comment='70 cm FM simplex (IARU R1)'; renderTable();
+        const e=$('#mem-table tr[data-n="3"] .nt'); const r=[e.textContent, e.scrollWidth<=e.clientWidth, e.offsetHeight<24];
+        c.comment=''; renderTable(); return r;})()""")
+    check(nt == ["70 cm FM simplex (IARU R1)", True, True], f"poznámka je na telefonu na jednom vlastním řádku {nt}")
     size(1400, 840)
     ev("""(()=>{state.info.channels.find(c=>c.number===3).name=window.__n; renderTable(); refreshPanel()})()""")
 
@@ -225,6 +229,14 @@ try:
     size(1100, 760)
     check(ev("$('#panel').hidden && $('#l-panel').hidden"), "úzké okno panel nemá")
     shot("06-narrow")
+
+    # --- nadpisy na úzkém telefonu celé ve všech jazycích ---
+    size(320, 700, True)
+    cut = ev("""(()=>{const was=state.lang, bad=[]; for (const l of ['cs','sk','en','de','pl','fr','hr','sr','me','uk','it','es','pt','ru','nl','sv','nb','hi']) { setLang(l);
+        for (const p of ['mem','radio','scr','blocks','settings']) { showPage(p); const h=$('#title');
+          if (h.scrollWidth>h.clientWidth || h.offsetHeight>60) bad.push(l+':'+p+' '+h.textContent); } }
+        setLang(was); showPage('mem'); return bad;})()""")
+    check(not cut, f"nadpisy na telefonu nejsou uříznuté {cut}")
 
     # --- telefon ---
     size(412, 840, True)

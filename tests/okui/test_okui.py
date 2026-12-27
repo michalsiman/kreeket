@@ -2134,7 +2134,7 @@ def test_look_bars_shrink_and_selection(monkeypatch):
     w.radio = backend.open_image(_mini_img())
     w.channels, w.features = backend.read_channels(w.radio)
     w._select_nav(qt_app.NAV_KANALY)
-    w.resize(1700, 700)
+    w.resize(2600, 700)        # testovací Windows nemá písma, text je tam 2× širší
     w.show()
     app.processEvents()
     new, bar = w.top_actions[0], w.sel_bar

@@ -14,6 +14,7 @@ const state = {
   py: null, kw: null, lang: "en", S: {}, info: null, dirty: false,
   page: "mem", models: null, blocksLoaded: false, blockSel: null, editing: null,
   editTarget: "mem", scr: [], scrFeatures: null, rcfgOpen: new Set(),
+  hist: { undo: false, redo: false, on: false, changed: [], set: new Set(), groups: [] }, group: "",
 };
 // dvě tabulky se stejným ovládáním: paměti a dočasný seznam
 const grids = {
@@ -107,14 +108,23 @@ for (const lvl of ["error", "warn"]) {
   const orig = console[lvl].bind(console);
   console[lvl] = (...a) => { jsLogAdd(lvl.toUpperCase(), a); orig(...a); };
 }
-function toast(msg, isError) {
+// undo = přidat do hlášky tlačítko Zpět (vrátí právě provedenou změnu)
+function toast(msg, isError, undo) {
   if (isError) jsLogAdd("TOAST", [msg]);
   const el = $("#toast");
   el.textContent = msg;
+  if (undo && state.hist.undo) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = T("hist.undo");
+    b.addEventListener("click", () => historyStep(-1));
+    el.appendChild(b);
+  }
+  el.classList.toggle("act", !!undo);
   el.classList.toggle("error", !!isError);
   el.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove("show"), isError ? 7000 : 3500);
+  toastTimer = setTimeout(() => el.classList.remove("show"), isError || undo ? 7000 : 3500);
 }
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const mhz = (hz) => (hz ? (hz / 1e6).toFixed(5) : "");
@@ -127,6 +137,7 @@ function fold(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "
 function call(fn, ...args) {
   let out;
   try { out = JSON.parse(state.kw[fn](...args)); } catch (e) { jsLogAdd("ERROR", [`${fn}: ${(e && e.message) || e}`]); throw e; }
+  if (out && out.hist) takeHist(out.hist);
   if (out && out.ok === false && out.error) jsLogAdd("WARNING", [`${fn}: ${out.code || ""} ${out.error}`]);
   return out;
 }
@@ -246,6 +257,7 @@ function showPage(p) {
   if (p !== "blocks" || isMob()) $("#page-blocks").classList.remove("detail");
   renderTitle();
   mobSel();
+  refreshPanel();
 }
 function renderTitle() {
   const key = { mem: "nav.channels", radio: "nav.radio_cfg", blocks: "blk.title", models: "web.new_nav",
@@ -254,6 +266,7 @@ function renderTitle() {
   $("#save-btn").disabled = !state.info;
   $("#write-btn").disabled = !state.info;
   mobTitle();
+  renderHist();
 }
 
 // ---------- nastavení rádia ----------
@@ -453,12 +466,14 @@ function applySettings(quiet) {
   setRcfgPending(false);
   state.dirty = true;
   renderTitle();
-  if (!quiet) toast(T("rcfg.saved"));
+  if (!quiet) toast(T("rcfg.saved"), false, true);
   return true;
 }
 // neuložené změny nastavení rádia → do obrazu (odchod ze stránky, zápis do
 // rádia, uložení obrazu), aby se tiše neztratily; false = uložení selhalo
 function flushSettings() {
+  const a = document.activeElement;            // rozepsané políčko v panelu
+  if (a && a.closest("#panel")) a.blur();
   if (!state.rcfgPending || !state.info) return true;
   return applySettings(true);
 }
@@ -468,6 +483,7 @@ function setInfo(res, msg) {
   if (!res.ok) { toast(T("web.error", { err: res.error || "?" }), true); return false; }
   state.info = res;
   state.dirty = false;
+  state.group = "";
   grids.mem.sel = new Set();
   grids.mem.anchor = null;
   state.scrFeatures = null;       // volby editoru dočasného seznamu podle obrazu
@@ -590,27 +606,43 @@ function renderTable() {
     th.title = x.label;
     head.appendChild(th);
   }
-  const zcell = (c) => (zi.supported ? `<td class="x z">${esc((c.zones || []).join(", "))}</td>` : "");
-  const xcells = (c) => zcell(c) + xcols.map((x) => {
-    const e = (c.extra || []).find((y) => y.name === x.name);
-    const v = !e ? "" : e.kind === "bool" ? (e.value ? "✓" : "") : String(e.value);
-    return `<td class="x">${esc(v)}</td>`;
-  }).join("");
+  renderGroups();
   for (const c of state.info.channels) {
     if (c.empty && hide) continue;
+    if (!inGroup(c)) continue;
     if (q && !fold(`${c.name} ${mhz(c.freq)} ${c.comment} ${(c.zones || []).join(" ")}`).includes(q)) continue;
-    rows.push(chanRow(c, grids.mem.sel.has(c.number), xcols.length + (zi.supported ? 1 : 0), c.comment, isMob() ? mobExtra(c, xcols) : xcells(c)));
+    rows.push(memRow(c, xcols, zi.supported));
   }
   tb.innerHTML = rows.join("");
   trimSel(grids.mem);
   renderTitle();
   renderSel(grids.mem);
 }
+// jeden řádek tabulky pamětí i s dalšími sloupci (zóny, volby ovladače)
+function memRow(c, xcols, hasZones) {
+  if (!xcols) {
+    xcols = showExtra() ? state.info.features.extra_cols : [];
+    hasZones = zonesInfo().supported;
+  }
+  let extra;
+  if (isMob()) extra = mobExtra(c, xcols);
+  else {
+    extra = (hasZones ? `<td class="x z">${esc((c.zones || []).join(", "))}</td>` : "") + xcols.map((x) => {
+      const e = (c.extra || []).find((y) => y.name === x.name);
+      const v = !e ? "" : e.kind === "bool" ? (e.value ? "✓" : "") : String(e.value);
+      return `<td class="x">${esc(v)}</td>`;
+    }).join("");
+  }
+  state.memRows = true;
+  const html = chanRow(c, grids.mem.sel.has(c.number), xcols.length + (hasZones ? 1 : 0), c.comment, extra);
+  state.memRows = false;
+  return html;
+}
 // zaškrtávací pole v 1. sloupci = výběr řádků (jako na desktopu)
 function rowChk(selected) { return `<input type="checkbox" class="rc" tabindex="-1"${selected ? " checked" : ""}>`; }
 function chanRow(c, selected, nx, note, extra) {
   if (isMob()) return mobChan(c, selected, note, extra);
-  const sc = selected ? " sel" : "";
+  const sc = (selected ? " sel" : "") + (isChanged(c) ? " chg" : "");
   if (c.empty) {
     return `<tr class="empty-row${sc}" data-n="${c.number}"><td class="n">${rowChk(selected)}<span class="nn">${c.number}</span></td><td colspan="${8 + nx}">—</td></tr>`;
   }
@@ -666,7 +698,7 @@ function zoneOp(op, name, arg, idx) {
   renderZones(res.zones, idx === undefined ? res.zones.length - 1 : idx);
 }
 function closeZones() {
-  state.info.channels = JSON.parse(state.kw.zones_info(true)).channels;
+  state.info.channels = call("zones_info", true).channels;
   renderTable();
 }
 
@@ -690,6 +722,7 @@ function renderSel(g) {
   const n = g.sel.size;
   $(g.info).textContent = n ? T("ed.selected", { n }) : T("web.hint_rows");
   if (g === grids.scr) renderScrInsert();
+  else refreshPanel();
   mobSel();
 }
 function selectRow(g, num, e) {
@@ -730,7 +763,8 @@ async function memOp(op, delta) {
     if (r !== "yes") return;
     if (ask.checked) localStorage.setItem("kreeket.warn_delshift", "0");
   }
-  const res = call("mem_op", op, JSON.stringify([...g.sel]), delta || 0);
+  const nums = [...g.sel].sort((a, b) => a - b);
+  const res = call("mem_op", op, JSON.stringify(nums), delta || 0);
   if (!res.ok) { toast(T("web.error", { err: res.error || "?" }), true); return; }
   state.info.channels = res.channels;
   g.sel = new Set(res.sel);
@@ -738,6 +772,7 @@ async function memOp(op, delta) {
   state.dirty = true;
   renderTable();
   scrollToSel(g);
+  if (op === "delete_shift" || op === "erase") toast(T("hist.removed") + ": " + numsText(nums), false, true);
 }
 function closeCtx() { const m = $("#ctx-menu"); if (m) m.hidden = true; $("#ctx-scrim").hidden = true; }
 function ctxItems(g, clicked) {
@@ -857,10 +892,23 @@ function scrFeatures() {
   return state.scrFeatures;
 }
 function openEditor(number, target) {
+  if (target !== "scr" && panelOn()) {         // na širokém okně se upravuje v panelu
+    if (!grids.mem.sel.has(number)) selectRow(grids.mem, number);
+    const f = $$("#panel input, #panel select").find((x) => x.offsetParent && !x.disabled);
+    if (f) { f.focus(); if (f.select) f.select(); }
+    return;
+  }
+  $("#edit-dlg").appendChild($("#edit-form"));
+  if (!fillEditor(number, target)) return;
+  $("#edit-dlg").showModal();
+  if (isMob()) { document.activeElement.blur(); $("#edit-dlg").scrollTop = 0; }   // klávesnice až po klepnutí do pole
+  else $("#f-name").focus();
+}
+function fillEditor(number, target) {
   const isScr = target === "scr";
   const f = isScr ? scrFeatures() : state.info.features;
   const c = isScr ? state.scr.find((x) => x.number === number) : state.info.channels.find((x) => x.number === number);
-  if (!c) return;
+  if (!c) return false;
   state.editTarget = isScr ? "scr" : "mem";
   state.editing = number;
   $("#edit-title").textContent = T("edit.title", { n: number });
@@ -900,9 +948,7 @@ function openEditor(number, target) {
   $("#f-zones").replaceChildren(...zi.zones.map((z) => zoneRow(z[0], z[0], (c.zones || []).includes(z[0]))));
   $("#edit-err").textContent = "";
   updateEditorVisibility();
-  $("#edit-dlg").showModal();
-  if (isMob()) { document.activeElement.blur(); $("#edit-dlg").scrollTop = 0; }   // klávesnice až po klepnutí do pole
-  else $("#f-name").focus();
+  return true;
 }
 function updateEditorVisibility() {
   const dup = $("#f-duplex").value, tm = $("#f-tmode").value;
@@ -940,19 +986,17 @@ function onDupChange() {
   state.dupPrev = now;
   updateEditorVisibility();
 }
-function saveEditor(ev) {
-  ev.preventDefault();
+// hodnoty z formuláře; null = chybí nebo je špatně kmitočet
+function editorSpec() {
   const freq = parseMHz($("#f-freq").value);
-  if (!freq) { $("#edit-err").textContent = T("ed.bad_freq"); return; }
+  if (!freq) return null;
   const dup = $("#f-duplex").value;
   let offset = 0;
   if (dup === "+" || dup === "-" || dup === "split" || dup === "tx") {
     offset = parseMHz($("#f-offset").value);
-    if (!offset) { $("#edit-err").textContent = T("ed.bad_freq"); return; }
+    if (!offset) return null;
   }
-  if (dup === "tx") localStorage.setItem(TX_PREF, "tx");
-  else if (dup === "+" || dup === "-") localStorage.setItem(TX_PREF, "ofs");
-  const spec = {
+  return {
     number: state.editing, name: $("#f-name").value, freq, duplex: dup, offset,
     mode: $("#f-mode").value, tmode: $("#f-tmode").value,
     rtone: parseFloat($("#f-rtone").value), ctone: parseFloat($("#f-ctone").value),
@@ -962,6 +1006,17 @@ function saveEditor(ev) {
     zones: $("#f-zones-box").hidden ? null : $$("#f-zones input:checked").map((x) => x.value),
     valid_duplexes: (state.editTarget === "scr" ? scrFeatures() : state.info.features).duplexes,
   };
+}
+function rememberTx(dup) {
+  if (dup === "tx") localStorage.setItem(TX_PREF, "tx");
+  else if (dup === "+" || dup === "-") localStorage.setItem(TX_PREF, "ofs");
+}
+function saveEditor(ev) {
+  ev.preventDefault();
+  if (inPanel()) { panelCommit(); return; }
+  const spec = editorSpec();
+  if (!spec) { $("#edit-err").textContent = T("ed.bad_freq"); return; }
+  rememberTx(spec.duplex);
   let res;
   if (state.editTarget === "scr") {
     try { res = call("scratch_set", state.editing, JSON.stringify(spec)); } catch (e) { res = { ok: false, error: String(e) }; }
@@ -975,7 +1030,7 @@ function saveEditor(ev) {
   if (!res.ok) { $("#edit-err").textContent = res.error || "?"; return; }
   replaceChannel(res.channel);
   $("#edit-dlg").close();
-  toast(T("ed.saved", { n: state.editing }));
+  toast(T("ed.saved", { n: state.editing }), false, true);
 }
 // rozšířené volby kanálu (per-kanálové nastavení ovladače)
 function renderExtraFields(c) {
@@ -1032,6 +1087,7 @@ function clearChannel() {
   if (!res.ok) { $("#edit-err").textContent = res.error || "?"; return; }
   replaceChannel(res.channel);
   $("#edit-dlg").close();
+  toast(T("hist.removed") + ": " + state.editing, false, true);
 }
 function replaceChannel(ch) {
   const i = state.info.channels.findIndex((x) => x.number === ch.number);
@@ -1049,18 +1105,47 @@ function usedSel() {
 function openBulk() {
   const chans = usedSel();
   if (!chans.length) { toast(T("ed.need_sel"), true); return; }
+  if (panelOn()) { openEditor(chans[0].number); return; }
+  bulkFields(chans, $("#bulk-rows"));
+  $("#bulk-title").textContent = T("bulk.title", { n: chans.length });
+  $("#bulk-err").textContent = "";
+  $("#bulk-dlg").showModal();
+}
+// políčka hromadné úpravy; live = panel: bez zaškrtávání, změna platí hned
+// a rozdílné hodnoty vybraných kanálů se ukážou jako „různé“
+function bulkFields(chans, box, live) {
   const f = state.info.features, c0 = chans[0];
-  const box = $("#bulk-rows");
   box.innerHTML = "";
-  state.bulkRows = [];
+  const rows = [];
+  const same = (get) => chans.every((c) => String(get(c)) === String(get(c0)));
   const sel = (opts, labels, cur) => {
     const s = document.createElement("select");
     opts.forEach((o, i) => s.add(new Option(labels ? labels[i] : (o === "" ? "—" : String(o)), String(o))));
     if (cur != null && opts.map(String).includes(String(cur))) s.value = String(cur);
     return s;
   };
-  const row = (label, key, ctl, meta) => {
+  const row = (label, key, ctl, meta, get) => {
     const lab = document.createElement("label");
+    if (live) {
+      const sp = document.createElement("span");
+      sp.textContent = label;
+      lab.append(sp, ctl);
+      box.append(lab);
+      const zone = key.startsWith("zone_"), mixed = zone || !same(get);
+      if (ctl.tagName === "SELECT") {
+        if (mixed || ctl.selectedIndex < 0) {
+          const o = new Option(zone ? "—" : T("panel.mixed"), MIXED, true, true);
+          o.disabled = o.hidden = true;
+          ctl.add(o, 0);
+          ctl.value = MIXED;
+        }
+      } else if (mixed) { ctl.value = ""; ctl.placeholder = T("panel.mixed"); }
+      ctl.dataset.k = key + (meta ? ":" + meta.name : "");
+      const r = { key, ctl, meta };
+      rows.push(r);
+      ctl.addEventListener("change", () => { if (ctl.value !== "" || ctl.tagName === "SELECT") bulkSend([r]); });
+      return;
+    }
     lab.className = "chk";
     const cb = document.createElement("input");
     cb.type = "checkbox";
@@ -1070,15 +1155,15 @@ function openBulk() {
     ctl.disabled = true;
     cb.addEventListener("change", () => { ctl.disabled = !cb.checked; });
     box.append(lab, ctl);
-    state.bulkRows.push({ cb, key, ctl, meta });
+    rows.push({ cb, key, ctl, meta });
   };
-  if (f.powers.length) row(T("blk.col.power"), "power", sel(f.powers, null, c0.power));
-  row(T("ch.col.mode"), "mode", sel(f.modes, null, c0.mode));
+  if (f.powers.length) row(T("blk.col.power"), "power", sel(f.powers, null, c0.power), null, (c) => c.power);
+  row(T("ch.col.mode"), "mode", sel(f.modes, null, c0.mode), null, (c) => c.mode);
   const tms = f.tmodes.includes("") ? f.tmodes : [""].concat(f.tmodes);
-  row(T("web.tone_mode"), "tmode", sel(tms, null, c0.tmode || ""));
-  row(T("ch.col.ctcss"), "rtone", sel(f.tones, null, c0.rtone || 88.5));
+  row(T("web.tone_mode"), "tmode", sel(tms, null, c0.tmode || ""), null, (c) => c.tmode || "");
+  row(T("ch.col.ctcss"), "rtone", sel(f.tones, null, c0.rtone || 88.5), null, (c) => c.rtone || 88.5);
   if (f.tmodes.includes("DTCS")) {
-    row(T("web.dtcs"), "dtcs", sel(f.dtcs_codes, f.dtcs_codes.map((d) => String(d).padStart(3, "0")), c0.dtcs || 23));
+    row(T("web.dtcs"), "dtcs", sel(f.dtcs_codes, f.dtcs_codes.map((d) => String(d).padStart(3, "0")), c0.dtcs || 23), null, (c) => c.dtcs || 23);
   }
   const zn = zonesInfo().zones.map((z) => z[0]);
   if (zn.length) {
@@ -1101,17 +1186,18 @@ function openBulk() {
       }
       ctl.value = cur == null ? "" : cur;
     }
-    row(x.label, "extra", ctl, x);
+    row(x.label, "extra", ctl, x, (c) => ((c.extra || []).find((y) => y.name === x.name) || {}).value);
   }
-  $("#bulk-title").textContent = T("bulk.title", { n: chans.length });
-  $("#bulk-err").textContent = "";
-  $("#bulk-dlg").showModal();
+  if (!live) state.bulkRows = rows;
 }
+const MIXED = "\u0001";
 function applyBulk(ev) {
   ev.preventDefault();
+  bulkSend((state.bulkRows || []).filter((r) => r.cb.checked));
+}
+function bulkSend(rows) {
   const changes = {}, extra = {};
-  for (const r of state.bulkRows || []) {
-    if (!r.cb.checked) continue;
+  for (const r of rows) {
     const v = r.ctl.value;
     if (r.key === "extra") {
       const k = r.meta.kind;
@@ -1127,7 +1213,11 @@ function applyBulk(ev) {
   const nums = usedSel().map((c) => c.number);
   let res;
   try { res = call("bulk_edit", JSON.stringify(nums), JSON.stringify(changes)); } catch (e) { res = { ok: false, error: String(e) }; }
-  if (!res.ok) { $("#bulk-err").textContent = res.error || "?"; return; }
+  if (!res.ok) {
+    if ($("#bulk-dlg").open) $("#bulk-err").textContent = res.error || "?";
+    else toast(res.error || "?", true);
+    return;
+  }
   state.info.channels = res.channels;
   grids.mem.sel = new Set(res.sel);
   state.dirty = true;
@@ -1135,7 +1225,7 @@ function applyBulk(ev) {
   renderTable();
   if (res.warnings.length) {
     toast(T("bulk.done_warn", { n: res.done, w: res.warnings.length, first: res.warnings[0] }), true);
-  } else toast(T("bulk.done", { n: res.done }));
+  } else toast(T("bulk.done", { n: res.done }), false, true);
 }
 
 // ---------- dočasný seznam ----------
@@ -1280,7 +1370,7 @@ async function insertFlow(source, start) {
   renderTable();
   renderScrPositions();
   const msg = T("temp.inserted", { n: res.written, pos: start });
-  toast(res.warnings.length ? msg + " " + res.warnings.slice(0, 3).join(" · ") : msg, res.warnings.length > 0);
+  toast(res.warnings.length ? msg + " " + res.warnings.slice(0, 3).join(" · ") : msg, res.warnings.length > 0, true);
   return true;
 }
 
@@ -1797,6 +1887,7 @@ function openRw(mode, opts) {
   $("#rw-text").textContent = read ? (confirmRead ? T("rw.read_confirm", { n }) : "") : (n ? T("rw.write_confirm", { n }) : T("rw.write_confirm_empty"));
   $("#rw-go").textContent = T(read ? "conn.read" : "rw.write_yes");
   $("#rw-go").className = read ? "primary" : "danger";
+  renderRwChanges(!read);
   rwReset();
   rw.viaFor = undefined;
   syncVia();
@@ -1860,6 +1951,7 @@ async function runRw(forcePick) {
       ? await state.kw.read_radio.callPromising(ident, link, progress, viaBle)
       : await state.kw.write_radio.callPromising(link, progress, viaBle);
     res = JSON.parse(out);
+    if (res.hist) takeHist(res.hist);
     if (viaBle && read && res.ok) state.blePair = res.ble_pair || 0;
     // po zápisu se rádio restartuje → staré BLE spojení je mrtvé, příště znovu připojit
     if (viaBle && (!res.ok || !read)) link.dropOnClose = true;
@@ -1891,7 +1983,7 @@ async function runRw(forcePick) {
     toast(T("conn.read_ok", { n: usedCount(), label: `${f.vendor} ${f.model}` }));
   } else {
     state.dirty = false;          // obsah je teď v rádiu
-    renderTitle();
+    renderTable();
     toast(T("rw.write_ok", { n: res.used }));
   }
 }
@@ -1899,6 +1991,7 @@ async function runRw(forcePick) {
 // ---------- události ----------
 function wire() {
   mobWire();
+  histWire();
   $$("button.nav").forEach((b) => b.addEventListener("click", () => showPage(b.dataset.page)));
   $$(".set-tab").forEach((b) => b.addEventListener("click", () => showPage(b.dataset.tab)));
   $("#lang").addEventListener("change", (e) => setLangPref(e.target.value));
@@ -2024,6 +2117,7 @@ function wire() {
     }
     // klávesy tabulek jen na jejich stránce a mimo pole a dialogy
     if (document.querySelector("dialog[open]")) return;
+    if (histKey(e)) return;
     const g = state.page === "mem" && state.info ? grids.mem : state.page === "scr" ? grids.scr : null;
     if (!g) return;
     const tgt = e.target;

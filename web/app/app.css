@@ -313,3 +313,23 @@ label.chk.off { opacity: .55; }
 .recent-chip .rc-via { color: var(--dim); font-size: 12.5px; white-space: nowrap; }
 /* dlouhý text tlačítka (CSV) se na úzkém displeji zalomí, nepřeteče */
 #new-csv { max-width: 100%; white-space: normal; text-align: left; height: auto; }
+
+/* ---- Zpět, přehled změn, skupiny ---- */
+#toast.act { pointer-events: auto; }
+#toast button { margin: -6px -8px -6px 14px; padding: 5px 12px; min-height: 36px; border: none; background: transparent; color: var(--accent); font-weight: 700; }
+.chg-list { max-height: 42vh; overflow: auto; border: 1px solid var(--line-soft); border-radius: 12px; padding: 4px 14px; }
+.chg-row { padding: 8px 0; border-bottom: 1px solid var(--line-soft); overflow-wrap: anywhere; line-height: 1.4; }
+.chg-row:last-child { border-bottom: none; }
+.chg-row .n { color: var(--accent); }
+.chg-row.new .n { color: var(--ok); }
+.chg-row.removed .n { color: var(--err); }
+#chg-body > p, #rw-changes > p { margin: 8px 0; }
+#rw-changes h4 { margin: 12px 0 4px; color: var(--accent); }
+#rw-changes .chg-list { max-height: 30vh; }
+.groups { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.groups[hidden] { display: none; }
+.groups::-webkit-scrollbar { display: none; }
+.groups .grp { flex: none; padding: 6px 14px; border: 1px solid var(--line); border-radius: 18px; background: transparent; color: var(--dim); white-space: nowrap; }
+.groups .grp span { margin-left: 4px; font-variant-numeric: tabular-nums; }
+.groups .grp.on { background: var(--accent-bg); border-color: transparent; color: var(--accent); font-weight: 600; }
+[data-theme="contrast"] .groups .grp.on { border-color: var(--accent); }

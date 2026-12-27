@@ -19,7 +19,7 @@ function mobRow(o) {
 }
 function mobChan(c, selected, note, extra) {
   const off = c.duplex && c.duplex !== "split" && c.duplex !== "off" && c.offset ? c.duplex + shortMHz(c.offset) : (c.duplex === "split" ? "TX " : "") + dupText(c);
-  return `<tr class="${selected ? "sel" : ""}" data-n="${c.number}"><td>`
+  return `<tr class="${selected ? "sel" : ""}${isChanged(c) ? " chg" : ""}" data-n="${c.number}"><td>`
     + mobRow({ n: c.number, empty: c.empty, name: c.name, freq: mhz(c.freq), zones: c.zones, extra,
       meta: c.empty ? [] : [c.mode, off, toneText(c), c.power, note] }) + "</td></tr>";
 }
@@ -76,6 +76,10 @@ function mobMenu() {
       ["web.new_nav", () => showPage("models")],
       ["app.open_image", () => $("#file-in").click()],
       ["app.save_image", state.info ? saveImage : null],
+      ...(state.hist.undo || state.hist.redo || state.hist.on ? [null,
+        ["hist.undo", state.hist.undo ? () => historyStep(-1) : null],
+        ["hist.redo", state.hist.redo ? () => historyStep(1) : null],
+        ["hist.title", state.hist.on ? openChanges : null]] : []),
       ...(state.page === "mem" && state.info ? [null, ["web.m_selall", mobSelAll],
         ...(zonesInfo().supported ? [["zone.btn", openZones]] : [])] : []),
     ];

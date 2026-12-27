@@ -59,7 +59,7 @@ _serial_stub()
 os.environ.setdefault("CHIRP_TESTENV", "1")
 
 from chirp import chirp_common, directory  # noqa: E402
-from chirp.okui import backend, blocks, i18n, zones  # noqa: E402
+from chirp.okui import backend, blocks, history, i18n, zones  # noqa: E402
 from chirp.okui.rcfg_names import rcfg_tr  # noqa: E402
 from chirp.okui import rgbcolor  # noqa: E402
 from chirp.okui import blockformat as bf  # noqa: E402
@@ -214,15 +214,62 @@ def extra_cols() -> str:
     return _j(_extra_cols(backend.read_channels(radio)[0]))
 
 
-def _info() -> str:
+# --- Zpět / Znovu, přehled změn a skupiny ---------------------------------------
+HIST = history.History()
+
+
+def _hist(chans=None, one=None, commit=True) -> dict:
+    """Stav historie po úpravě pro UI. ``chans`` = všechny kanály po úpravě,
+    ``one`` = jediný změněný (ostatní se znovu nečtou)."""
+    radio = STATE["radio"]
+    if one is not None:
+        STATE["chans"][one.number] = one
+    elif chans is not None:
+        STATE["chans"] = {c.number: c for c in chans}
+    if commit:
+        HIST.commit(radio)
+    chans = [STATE["chans"][n] for n in sorted(STATE["chans"])]
+    changed = sorted(HIST.changed_numbers(chans))
+    return {"undo": HIST.can_undo, "redo": HIST.can_redo, "changed": changed,
+            "on": bool(changed) or HIST.differs(radio),
+            "groups": history.groups(chans)}
+
+
+def history_step(delta: int) -> str:
+    """Zpět (-1) / Znovu (+1)."""
+    if STATE["radio"] is None or not HIST.step(STATE["radio"], int(delta)):
+        return _j({"ok": False})
+    STATE["rs_radio"] = STATE["rs_tree"] = None      # strom patřil starému stavu
+    return _after_op([], commit=False)
+
+
+def changes(limit: int = 300) -> str:
+    """Přehled změn proti otevřenému souboru / rádiu."""
+    if STATE["radio"] is None:
+        return _j({"ok": False})
+    chans = [STATE["chans"][n] for n in sorted(STATE["chans"])]
+    names = {"off": "dup.off", "": "dup.none"}
+    rows = history.rows(HIST.changes(
+        STATE["radio"], chans,
+        lambda attr, v: i18n.t(names[v]) if attr == "duplex" and v in names
+        else v), i18n.t)
+    return _j({"ok": True, "kind": HIST.kind, "rows": rows[:limit],
+               "more": max(len(rows) - limit, 0)})
+
+
+def _info(kind="") -> str:
+    """Celý obraz pro UI; ``kind`` = nový výchozí stav pro přehled změn."""
     radio = STATE["radio"]
     if radio is None:
         return _j({"ok": False})
     chans, _rf = backend.read_channels(radio)
+    if kind:
+        HIST.start(radio, chans, kind)
     feats = _features(radio)
     feats["extra_cols"] = _extra_cols(chans)
     feats["has_settings"] = bool(getattr(radio.get_features(), "has_settings", False))
     return _j({"ok": True, "name": STATE["name"], "features": feats,
+               "hist": _hist(chans, commit=False),
                "channels": [_ch(c) for c in chans]})
 
 
@@ -238,7 +285,7 @@ def open_image(name: str, data) -> str:
     except Exception as exc:
         return _j({"ok": False, "error": str(exc)})
     STATE["name"] = safe
-    return _info()
+    return _info("file")
 
 
 def new_image(ident: str) -> str:
@@ -249,14 +296,14 @@ def new_image(ident: str) -> str:
     STATE["radio"] = radio
     STATE["name"] = "%s_%s.img" % (radio.VENDOR, radio.MODEL)
     STATE["name"] = STATE["name"].replace(" ", "_").replace("/", "-")
-    return _info()
+    return _info("new")
 
 
 def new_list() -> str:
     """Nový univerzální seznam (generic CSV) – jako „Nový" bez modelu."""
     STATE["radio"] = backend.new_csv()
     STATE["name"] = "Untitled.csv"
-    return _info()
+    return _info("new")
 
 
 def channels() -> str:
@@ -285,7 +332,8 @@ def set_channel(number: int, spec_json: str) -> str:
     ok, err = backend.set_channel(radio, int(number), spec)
     if not ok:
         return _j({"ok": False, "error": err})
-    return _j({"ok": True, "channel": _ch(backend.read_one(radio, int(number)))})
+    one = backend.read_one(radio, int(number))
+    return _j({"ok": True, "channel": _ch(one), "hist": _hist(one=one)})
 
 
 def delete_channel(number: int) -> str:
@@ -293,14 +341,15 @@ def delete_channel(number: int) -> str:
         backend.delete_channel(STATE["radio"], int(number))
     except Exception as exc:
         return _j({"ok": False, "error": str(exc)})
-    return _j({"ok": True, "channel": _ch(backend.read_one(STATE["radio"],
-                                                           int(number)))})
+    one = backend.read_one(STATE["radio"], int(number))
+    return _j({"ok": True, "channel": _ch(one), "hist": _hist(one=one)})
 
 
-def _after_op(sel) -> str:
+def _after_op(sel, commit=True) -> str:
     radio = STATE["radio"]
     chans, _rf = backend.read_channels(radio)
     return _j({"ok": True, "sel": sorted(sel),
+               "hist": _hist(chans, commit=commit),
                "channels": [_ch(c) for c in chans]})
 
 
@@ -358,7 +407,8 @@ def zones_info(channels=False) -> str:
            "max": zones.MAX_ZONES, "len": zones.NAME_LEN,
            "zones": (zones.get(radio) or []) if radio is not None else []}
     if channels:
-        out["channels"] = [_ch(c) for c in backend.read_channels(radio)[0]]
+        chans = backend.read_channels(radio)[0]
+        out.update(channels=[_ch(c) for c in chans], hist=_hist(chans))
     return _j(out)
 
 
@@ -507,7 +557,7 @@ def apply_settings() -> str:
         STATE["radio"].set_settings(tree)
     except Exception as exc:
         return _j({"ok": False, "error": str(exc)})
-    return _j({"ok": True})
+    return _j({"ok": True, "hist": _hist()})
 
 
 def save_image():
@@ -832,6 +882,7 @@ def write_radio(link, progress, ble=False) -> str:
         pipe = WebSerialPipe(link, type(radio), ble=ble)
     except Exception as exc:
         return _j({"ok": False, "error": _errtext(exc)})
+    frozen = HIST.freeze(radio, list(STATE["chans"].values()))
     try:
         radio.pipe = pipe
         if ble:
@@ -850,7 +901,8 @@ def write_radio(link, progress, ble=False) -> str:
     finally:
         pipe.close()
     used = sum(1 for c in backend.read_channels(radio)[0] if not c.empty)
-    return _j({"ok": True, "used": used})
+    HIST.mark_written(frozen)
+    return _j({"ok": True, "used": used, "hist": _hist(commit=False)})
 
 
 # --- knihovna bloků ---------------------------------------------------------
@@ -1011,6 +1063,7 @@ def insert_items(source: str, start: int, mode: str, lang: str) -> str:
         return _j({"ok": False, "error": str(exc)})
     chans, _rf = backend.read_channels(radio)
     return _j({"ok": True, "written": written, "warnings": warns[:20],
+               "hist": _hist(chans),
                "channels": [_ch(c) for c in chans]})
 
 

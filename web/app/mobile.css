@@ -365,3 +365,10 @@ input[type=checkbox], input[type=radio] { min-height: 0; accent-color: var(--acc
 #new-ver span { flex: 1; }
 @media (max-width: 340px) { .form { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { dialog[open], #ctx-menu { animation: none; } }
+
+/* změněný kanál: proužek vlevo; skupiny se posouvají do stran */
+#mem-table tr.chg { box-shadow: inset 4px 0 0 var(--warn); }
+.groups { margin: 0 -14px; padding: 0 14px; }
+.groups .grp { min-height: 38px; }
+#toast.act { display: flex; align-items: center; }
+#toast.act button { margin-left: auto; flex: none; }

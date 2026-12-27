@@ -136,6 +136,11 @@ def main() -> None:
         document.querySelector('#f-freq').value='145.5000'; document.querySelector('#f-save').click();})()""")
     ch = ev("state.info.channels.find(c=>c.number===5)")
     check(ch and ch["name"] == "ANDROID" and ch["freq"] == 145500000, f"úprava kanálu {ch and ch['name']}")
+    # Zpět / Znovu a přehled změn (nativní Python, ne Pyodide)
+    hu = ev("""(()=>{const was=()=>state.info.channels.find(c=>c.number===5).name;
+        const txt=changesHtml(), btn=!!$('#toast button'); historyStep(-1); const a=was();
+        historyStep(1); return [btn, txt.includes('ANDROID'), a, was(), $('#panel').offsetParent===null];})()""")
+    check(hu[0] and hu[1] and hu[2] != "ANDROID" and hu[3] == "ANDROID" and hu[4], f"Zpět, Znovu a přehled změn {hu}")
     # podržení prstu na řádku → kontextové menu (dotykový telefon)
     ev("document.querySelector('#hide-empty').checked=true; renderTable && renderTable()")
     r = ev("(()=>{const b=document.querySelector('#mem-table tbody tr').getBoundingClientRect(); return [Math.min(b.x+60, innerWidth-10), b.y+b.height/2];})()")

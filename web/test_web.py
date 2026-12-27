@@ -125,6 +125,8 @@ try:
         raise SystemExit(1)
     shot("01-start.png")
     ev("setLang('cs')")
+    # úpravy v okně; panel vpravo zkouší test_history_web.py
+    ev("localStorage.setItem('kreeket.panel','0')")
     shot("02-start-cs.png")
     # otevřít obraz
     ev("""(async()=>{const b=await (await fetch('test.img')).arrayBuffer();

@@ -213,3 +213,29 @@ dialog h3 { font-size: 18px; }
 #toast { background: var(--tile); border-color: var(--edge); border-radius: 14px; padding: 12px 18px; }
 #new-ver { border-radius: 14px; }
 #compat { background: var(--panel); }
+
+/* přehled změn u názvu, proužek u změněných kanálů, skupiny a panel */
+#top.has-chg { grid-template-columns: auto minmax(0, 1fr) minmax(0, auto); }
+#chg-btn { grid-area: 2 / 2; justify-self: start; align-self: center; padding: 1px 6px; border: none; border-radius: 7px; background: transparent; color: var(--warn); font-size: 12.5px; text-decoration: underline; white-space: nowrap; }
+#top.has-chg h1 { grid-column: 1 / 3; }
+#top.has-chg .actions { grid-column: 3; }
+#mem-table tr.chg td.n { box-shadow: inset 4px 0 0 -0.5px var(--warn); }
+.act .icon-only:disabled { opacity: .35; }
+#mem-main { grid-template-rows: auto auto minmax(0, 1fr); }
+#mem-main.has-groups { grid-template-rows: auto auto auto minmax(0, 1fr); }
+#mem-main > .groups { grid-column: 1 / 3; }
+#mem-main.with-panel { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 340px; }
+#mem-main.with-panel > .act, #mem-main.with-panel > .table-wrap { grid-column: 1 / 3; }
+#mem-main.with-panel .act button:not(.clearsel) > span, #mem-main.with-panel .act .clearsel > span { display: none; }
+#mem-main.with-panel .act button:not(.clearsel) { padding: 7px 13px; }
+#panel { grid-column: 3; grid-row: 1 / -1; min-height: 0; overflow: auto; padding: 16px; border: 1px solid var(--edge); border-radius: 16px; background: var(--panel); }
+#panel h3 { margin: 0 0 6px; font-size: 16px; }
+#panel > p { margin: 0 0 12px; }
+#panel .err:empty { display: none; }
+#panel .err { margin: 0 0 10px; }
+#panel .form { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+#panel .form label { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 2px 10px; align-items: center; }
+#panel .form label[hidden] { display: none; }
+#panel .form label > small { grid-column: 2; }
+#panel .form input:not([type=checkbox]), #panel .form select { min-height: 36px; width: 100%; min-width: 0; padding: 6px 10px; }
+#panel #edit-title, #panel #edit-err, #panel .dlg-btns { display: none; }

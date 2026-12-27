@@ -55,10 +55,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          - os: ubuntu-22.04
+            # schválně nejstarší dostupný systém: balíček běží jen na systémech
+            # se stejnou nebo novější glibc (s ubuntu-latest = 26.04 se
+            # nespustil na Ubuntu 24.04 / Mint 22)
+            glibc: "2.35"
             key: linux-x86_64
             archive: kreeket-linux-x86_64.tar.gz
           - os: ubuntu-24.04-arm
+            glibc: "2.39"
             # Raspberry Pi 3/4/5 a další ARM64 (64bitový Raspberry Pi OS 13
             # „Trixie“ / Ubuntu 24.04+; Qt pro ARM potřebuje glibc ≥ 2.39)
             key: linux-arm64
@@ -105,6 +110,15 @@ jobs:
 
       - name: Build with PyInstaller
         run: pyinstaller packaging/kreeket.spec --noconfirm
+
+      - name: Oldest supported glibc (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          need=$(find dist/kreeket -type f -name '*.so*' -print0 | xargs -0 -n40 objdump -T 2>/dev/null \
+                 | grep -oE 'GLIBC_2\.[0-9]+' | sort -Vu | tail -1 | cut -d_ -f2)
+          echo "balíček potřebuje glibc $need, nejvýš smí ${{ matrix.glibc }}"
+          [ -n "$need" ]
+          [ "$(printf '%s\n' "$need" "${{ matrix.glibc }}" | sort -V | tail -1)" = "${{ matrix.glibc }}" ]
 
       - name: Self-test (Linux)
         if: runner.os == 'Linux'

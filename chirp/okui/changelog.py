@@ -15,6 +15,21 @@ from chirp.okui import APP_VERSION
 
 # (verze, [body změn])
 ENTRIES: list[tuple[str, list[str]]] = [
+    ("0.2.0-beta.10", [
+        "Zpět a Znovu: tlačítka nad tabulkou nebo Ctrl+Z a Ctrl+Y. Vrací "
+        "úpravy kanálů, zóny i nastavení rádia. Dočasný seznam je zatím "
+        "nemá.",
+        "Přehled změn: změněné kanály mají barevný proužek a seznam změn "
+        "se ukáže i před zápisem do rádia.",
+        "Panel úprav vpravo: klepnete na kanál a rovnou ho upravíte, bez "
+        "dalšího okna. Při výběru více kanálů platí změna pro všechny. "
+        "Panel je v širším okně a jde vypnout.",
+        "Skupiny nad tabulkou: záložky s počty kanálů podle zón nebo "
+        "scan-listů.",
+        "Další sloupce jsou vedle panelu hned za frekvencí, aby nezůstaly "
+        "mimo obraz.",
+        "Název kanálu a frekvence se nikde nezkracují.",
+    ]),
     ("0.2.0-beta.9", [
         "Nový vzhled, stejný na počítači, na webu i v Androidu: zaoblené "
         "karty, přepínače, jednotné ikony a přehlednější horní lišta. Pod "

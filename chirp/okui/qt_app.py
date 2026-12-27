@@ -29,8 +29,8 @@ from PySide6.QtCore import (Qt, QAbstractTableModel, QModelIndex, QObject,
 from PySide6.QtGui import (QAction, QBrush, QColor, QFont, QIcon, QPixmap,
                            QPainter, QPalette, QPen, QKeySequence,
                            QDesktopServices,
-                           QShortcut)
-from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
+                           QFontMetrics, QShortcut)
+from PySide6.QtWidgets import (QApplication, QBoxLayout, QMainWindow, QWidget, QVBoxLayout,
                                QHBoxLayout, QLabel, QPushButton, QToolButton,
                                QMenu, QListWidget, QListWidgetItem, QTableView,
                                QHeaderView, QAbstractItemView, QCheckBox,
@@ -972,6 +972,95 @@ class ChannelView(QTableView):
             item(t("ed.clear_sel"), app._clear_sel)
 
         menu.exec(e.globalPos())
+
+
+class _NoCut(QObject):
+    """Hlídá, aby se vybrané sloupce (název, frekvence) nikdy nezkrátily:
+    drží je aspoň tak široké jako nejdelší text, i po úpravě kanálu nebo
+    když uživatel sloupec táhne myší."""
+
+    PAD = 30                                  # okraje buňky ze stylu + linka
+
+    def __init__(self, view, fonts):
+        super().__init__(view)
+        self._view, self._fonts = view, fonts     # {sloupec: písmo | None}
+        self._need = {}
+        m = view.model()
+        m.modelReset.connect(self.refresh)
+        m.layoutChanged.connect(self.refresh)
+        m.dataChanged.connect(self._changed)
+        view.horizontalHeader().sectionResized.connect(self._resized)
+        self.refresh()
+
+    def _width(self, col, rows):
+        m = self._view.model()
+        fm = QFontMetrics(self._fonts[col] or self._view.font())
+        texts = {str(m.index(r, col).data() or "") for r in rows}
+        return max((fm.horizontalAdvance(x) for x in texts), default=0) \
+            + self.PAD
+
+    def refresh(self, *_a):
+        hf = QFont(self._view.horizontalHeader().font())
+        hf.setBold(True)
+        hm, m = QFontMetrics(hf), self._view.model()
+        rows = range(m.rowCount())
+        for col in self._fonts:
+            head = str(m.headerData(col, Qt.Horizontal) or "")
+            self._need[col] = max(hm.horizontalAdvance(head) + 34,
+                                  self._width(col, rows))
+        self._apply()
+
+    def _changed(self, first, last, *_a):
+        rows = range(first.row(), last.row() + 1)
+        for col in self._fonts:
+            if first.column() <= col <= last.column():
+                self._need[col] = max(self._need[col], self._width(col, rows))
+        self._apply()
+
+    def _apply(self):
+        for col, need in self._need.items():
+            if self._view.columnWidth(col) < need:
+                self._view.setColumnWidth(col, need)
+
+    def _resized(self, col, _old, new):
+        if 0 < new < self._need.get(col, 0):      # 0 = skrytý sloupec
+            self._view.setColumnWidth(col, self._need[col])
+
+
+class _WholeRow(QWidget):
+    """Řádek panelu, jehož text se nesmí uříznout: popisek je vedle políčka,
+    a když se text nevejde, přesune se políčko pod něj na celou šířku."""
+
+    def __init__(self, label, edit):
+        super().__init__()
+        self._edit = edit
+        self._lay = QBoxLayout(QBoxLayout.LeftToRight, self)
+        self._lay.setContentsMargins(0, 0, 0, 0)
+        self._lay.setSpacing(10)
+        self._lay.addWidget(label)
+        self._lay.addWidget(edit, 1)
+        edit.textChanged.connect(self._fit)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._fit()
+
+    def _fit(self, *_a):
+        e = self._edit
+        need = e.fontMetrics().horizontalAdvance(e.text()) + 30
+        below = need > self.width() - 112 - 10
+        self._lay.setDirection(QBoxLayout.TopToBottom if below
+                               else QBoxLayout.LeftToRight)
+        self._lay.setSpacing(4 if below else 10)
+
+    @staticmethod
+    def wrap(form, edit):
+        row = form.getWidgetPosition(edit)[0]
+        if row < 0:
+            return
+        label = form.labelForField(edit)
+        form.takeRow(row)
+        form.insertRow(row, _WholeRow(label, edit))
 
 
 class LineDelegate(QStyledItemDelegate):
@@ -1953,6 +2042,9 @@ class PanelHost(QWidget):
         if on == self.panel.isHidden():
             self.panel.setVisible(on)
             self.panel.refresh()
+            self.panel.app._panel_moved()
+        elif on:
+            self.panel.app._panel_moved()
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
@@ -1973,6 +2065,21 @@ class _PanelForm(_ChannelForm, QWidget):
         for i in range(lay.count()):
             if isinstance(lay.itemAt(i).layout(), QFormLayout):
                 _narrow_form(lay.itemAt(i).layout())
+        for e in (self.e_name, self.e_freq):
+            for i in range(lay.count()):
+                fl = lay.itemAt(i).layout()
+                if isinstance(fl, QFormLayout) and fl.indexOf(e) >= 0:
+                    _WholeRow.wrap(fl, e)
+        if not self.e_extra:              # ať je jasné, proč tu volby nejsou
+            hdr = QLabel(t("edit.extra_title"))
+            hdr.setObjectName("rcfgsub")
+            lay.addWidget(hdr)
+            why = QLabel(t("panel.extra_later" if channel.empty and not
+                           isinstance(getattr(app.radio, "memories", None),
+                                      list) else "panel.extra_none"))
+            why.setObjectName("dim")
+            why.setWordWrap(True)
+            lay.addWidget(why)
         lay.setStretch(0, 0)
         lay.addStretch(1)
         self.last = self.result_channel(channel, remember=False)
@@ -1993,6 +2100,7 @@ def _narrow_form(form):
     """Přizpůsobí formulář úzkému panelu: políčka se smí zúžit, dlouhé
     popisky zalomit."""
     form.setHorizontalSpacing(10)
+    form.setVerticalSpacing(6)
     for i in range(form.rowCount()):
         lab = form.itemAt(i, QFormLayout.LabelRole)
         fld = form.itemAt(i, QFormLayout.FieldRole)
@@ -3365,6 +3473,17 @@ class KreeketWindow(QMainWindow):
         self.panel.parentWidget().fit()
         self._panel_refresh()
 
+    def _panel_moved(self):
+        """Panel se ukázal, schoval nebo se změnila šířka okna."""
+        QTimer.singleShot(0, self._fit_later)
+
+    def _fit_later(self):
+        try:
+            if self._nav == NAV_KANALY and self.table is not None:
+                self._apply_col_widths(self.table)
+        except RuntimeError:             # mezitím jiná obrazovka
+            pass
+
     def _panel_refresh(self):
         try:
             if self.panel is not None and self._nav == NAV_KANALY:
@@ -3406,6 +3525,7 @@ class KreeketWindow(QMainWindow):
         # text), takže zahrne i CTCSS a dynamické extra sloupce
         view.setItemDelegate(ComboDelegate(self, view))
         self._apply_col_widths(view)
+        view.nocut = _NoCut(view, {COL_NAME: None, COL_RX: _mono()})
         view.setSortingEnabled(True)
         hh.setSortIndicator(COL_NUM, Qt.AscendingOrder)
         hh.setSortIndicatorShown(True)
@@ -3424,6 +3544,43 @@ class KreeketWindow(QMainWindow):
                                 else default_w.get(col, 140))
         view.setColumnHidden(COL_ZONES, view is not self.table
                              or not zones.supported(self.radio))
+        if view is self.table:
+            self._fit_cols()
+
+    def _fit_cols(self):
+        """Tabulka vedle panelu: sloupce podle obsahu, a když se ani tak
+        nevejdou, další sloupce hned za frekvenci – jinak by zůstaly celé
+        mimo obraz a jejich zapnutí by nebylo vidět."""
+        view, m = self.table, self.model
+        if view is None or m is None or view.model() is not m:
+            return
+        hh = view.horizontalHeader()
+        first = [COL_NUM, COL_NAME, COL_RX]
+        extra = list(range(len(CH_COLS), m.columnCount()))
+        base = [c for c in range(len(CH_COLS)) if c not in first]
+        order = first + base + extra
+        if self.panel is not None and not self.panel.isHidden():
+            fm, mono = view.fontMetrics(), QFontMetrics(_mono())
+            hf = QFont(hh.font())
+            hf.setBold(True)
+            hm = QFontMetrics(hf)
+            used = [c for c in m.all if not c.empty]
+            for col in order[1:]:
+                f = mono if col < len(CH_COLS) and CH_COLS[col][2] else fm
+                head = m.headerData(col, Qt.Horizontal) or ""
+                texts = {m._display(c, col) for c in used}
+                w = max([hm.horizontalAdvance(head) + 20]
+                        + [f.horizontalAdvance(x) + 30 for x in texts])
+                view.setColumnWidth(col, min(max(w, 52), 220))
+            total = sum(view.columnWidth(c) for c in order
+                        if not view.isColumnHidden(c))
+            if extra and total > view.viewport().width():
+                order = first + extra + base
+        else:
+            for col in extra:
+                view.setColumnWidth(col, hh.defaultSectionSize())
+        for pos, col in enumerate(order):
+            hh.moveSection(hh.visualIndex(col), pos)
 
     def _on_toggle_empty(self, value):
         self._show_empty = bool(value)
@@ -5081,6 +5238,7 @@ class KreeketWindow(QMainWindow):
         hh.setStretchLastSection(True)
         for i, wdt in enumerate((130, 90, 90, 60, 110, 60, 160)):
             table.setColumnWidth(i, wdt)
+        table.nocut = _NoCut(table, {0: None, 1: None, 2: None})
         right.addWidget(table, 1)
         empty = QLabel("")
         empty.setWordWrap(True)

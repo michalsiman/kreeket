@@ -235,7 +235,11 @@ dialog h3 { font-size: 18px; }
 #panel .err { margin: 0 0 10px; }
 #panel .form { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 #panel .form label { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 2px 10px; align-items: center; }
+#panel .form label.long { grid-template-columns: minmax(0, 1fr); }
+#panel .form label.long > small { grid-column: 1; }
 #panel .form label[hidden] { display: none; }
 #panel .form label > small { grid-column: 2; }
+#panel #f-extra > p { margin: 0; }
+#mem-main.with-panel #mem-table td.x, #mem-main.with-panel #mem-table th.x { padding-left: 7px; padding-right: 7px; }
 #panel .form input:not([type=checkbox]), #panel .form select { min-height: 36px; width: 100%; min-width: 0; padding: 6px 10px; }
 #panel #edit-title, #panel #edit-err, #panel .dlg-btns { display: none; }

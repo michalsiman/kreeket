@@ -104,6 +104,16 @@ function renderGroups() {
 // ---------- panel úprav ----------
 const panelPref = () => localStorage.getItem("kreeket.panel") !== "0";
 function panelOn() { return panelMq.matches && !isMob() && panelPref() && !!state.info && state.page === "mem"; }
+// název a frekvence se v panelu nesmí uříznout → dlouhý text pod popisek
+function fitNames() {
+  for (const el of [$("#f-name"), $("#f-freq")]) {
+    const l = el.closest("label");
+    l.classList.remove("long");
+    if (inPanel() && el.scrollWidth > el.clientWidth) l.classList.add("long");
+  }
+}
+// vedle panelu se další sloupce nevejdou → jsou hned za frekvencí, ne mimo obraz
+const xFirst = () => panelOn() && window.innerWidth < 1800;
 function inPanel() { return $("#edit-form").parentElement.id === "panel-form"; }
 function refreshPanel(force) {
   const on = panelOn();
@@ -130,6 +140,7 @@ function refreshPanel(force) {
     $("#panel-title").textContent = T("edit.title", { n: chans[0].number });
     $("#panel-form").appendChild($("#edit-form"));
     fillEditor(chans[0].number);
+    fitNames();
     state.panelLast = JSON.stringify(editorSpec());
   } else if (chans.length) {
     $("#panel-title").textContent = T("bulk.title", { n: chans.length });
@@ -184,8 +195,11 @@ function histWire() {
   $("#chg-close").addEventListener("click", () => $("#chg-dlg").close());
   $("#show-panel").addEventListener("change", (e) => {
     localStorage.setItem("kreeket.panel", e.target.checked ? "1" : "0");
-    refreshPanel();
+    if (state.info) renderTable();
   });
-  panelMq.addEventListener("change", () => refreshPanel());
+  for (const mq of [panelMq, matchMedia("(min-width: 1800px)")]) {
+    mq.addEventListener("change", () => { if (state.info) renderTable(); });
+  }
+  for (const i of ["#f-name", "#f-freq"]) $(i).addEventListener("input", fitNames);
   $("#edit-form").addEventListener("change", () => { if (inPanel()) panelCommit(); });
 }

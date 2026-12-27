@@ -152,7 +152,7 @@ tr.sel .mr-z { background: var(--panel); }
 .mr-1 b.fq { flex: 1; font-size: 16px; }
 .mr-b { flex: 1; min-width: 0; }
 .mr-1 { display: flex; align-items: baseline; gap: 10px; }
-.mr-1 b { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mr-1 b { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
 .mr-1 .fq { flex: none; font-family: "Noto Sans Mono", "Roboto Mono", ui-monospace, monospace; font-size: 15px; }
 .mr-2 { color: var(--dim); font-size: 13px; line-height: 1.35; margin-top: 2px; overflow-wrap: anywhere; }
 .mr-3 { color: var(--faint); font-size: 12.5px; line-height: 1.35; margin-top: 2px; }

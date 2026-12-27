@@ -186,6 +186,8 @@ STRINGS = {
     "panel.none": "Fai clic su un canale nella tabella e modificalo qui.",
     "panel.live": "Le modifiche valgono subito. Con Annulla si torna indietro.",
     "panel.mixed": "vari",
+    "panel.extra_later": "Compaiono quando il canale ha una frequenza.",
+    "panel.extra_none": "Questo modello o elenco non ne ha.",
     "zone.close": "Chiudi",
     "zone.none": "Nessuna zona. Scrivi un nome e premi Aggiungi.",
     "zone.members": "Canali nella zona {name}:",

@@ -207,3 +207,66 @@ def test_no_undo_during_transfer(win):
     w._history_step(-1)
     assert _ch(w, 1).empty
     w.body.setEnabled(True)
+
+
+def test_extra_columns_visible_next_to_panel(win):
+    """Další sloupce nesmí vedle panelu zůstat celé mimo obraz."""
+    w = win
+    w.resize(1464, 875)
+    w._on_toggle_extra(True)
+    _pump()
+    _pump()
+    t, first = w.table, len(qt_app.CH_COLS)
+    assert w.panel.isVisible() and w.model.columnCount() > first
+    x = t.columnViewportPosition(first)
+    assert 0 <= x and x + t.columnWidth(first) <= t.viewport().width()
+    w.model.set_checked({2})
+    _pump()
+    assert w.panel.form.e_extra
+    # bez panelu zase obvyklé pořadí
+    w.resize(1000, 800)
+    _pump()
+    _pump()
+    hh = t.horizontalHeader()
+    assert not w.panel.isVisible()
+    assert [hh.visualIndex(c) for c in range(first + 1)] == list(range(first + 1))
+
+
+def test_panel_says_why_no_extra(win):
+    w = win
+    empty = next(c.number for c in w.channels if c.empty)
+    w.model.set_checked({empty})
+    _pump()
+    texts = [x.text() for x in w.panel.findChildren(qt_app.QLabel)]
+    assert (qt_app.t("panel.extra_later") in texts) != bool(w.panel.form.e_extra)
+
+
+def test_name_and_freq_never_cut(win):
+    """Název a frekvence musí být vidět celé, ať je okno jakkoli úzké."""
+    w = win
+    name, rx = qt_app.COL_NAME, qt_app.COL_RX
+
+    def whole():
+        t = w.table
+        return all(t.columnWidth(c) >= t.sizeHintForColumn(c)
+                   for c in (name, rx))
+
+    for width in (2600, 1464, 1000):
+        w.resize(width, 875)
+        _pump()
+        _pump()
+        assert whole(), width
+    w.resize(1464, 875)
+    _pump()
+    ch = _ch(w, 2)
+    ch.name = "W" * 16
+    w.model.beginResetModel()
+    w.model.endResetModel()
+    assert whole()
+    w.table.setColumnWidth(name, 60)        # tažení myší pod délku textu
+    w.table.setColumnWidth(rx, 40)
+    assert whole()
+    w.model.set_checked({2})
+    _pump()
+    for e in (w.panel.form.e_name, w.panel.form.e_freq):
+        assert e.fontMetrics().horizontalAdvance(e.text()) + 20 <= e.width()

@@ -141,6 +141,32 @@ try:
     check(ch(2) == "PMR 2", "Ctrl+Y název zase nastaví")
     undo_all()
 
+    # --- další sloupce vedle panelu ---
+    ev("if(!$('#show-extra').checked) $('#show-extra').click()")
+    vis = ev("""(()=>{const w=$('#mem-table').parentElement.getBoundingClientRect();
+        const h=$$('#mem-table thead th.x'); const r=h[0].getBoundingClientRect();
+        const i=[...h[0].parentElement.children].indexOf(h[0]);
+        const td=$('#mem-table tbody tr[data-n="2"]').children[i];
+        return [h.length, r.right<=w.right, i, td.className, !$('#f-extra-box').hidden];})()""")
+    check(vis[0] > 3 and vis[1] and vis[2] == 3 and "x" in vis[3].split() and vis[4], f"další sloupce jsou vidět i vedle panelu {vis}")
+    shot("01b-extra")
+    # --- název ani frekvence se nesmí zkrátit ---
+    CUT = """(()=>[...document.querySelectorAll('#mem-table tbody tr')].slice(0,40).flatMap(r=>
+        [...r.querySelectorAll('td:nth-child(2),td.freq,.mr-1 b,.mr-1 .fq')])
+        .filter(e=>e.scrollWidth>e.clientWidth+1 && getComputedStyle(e).display!=='inline'
+            || getComputedStyle(e).textOverflow==='ellipsis').length)()"""
+    ev("""(()=>{const c=state.info.channels.find(c=>c.number===3); window.__n=c.name;
+        c.name='WWWWWWWWWWWWWWWW'; renderTable(); state.editing=null; refreshPanel(); openEditor(3)})()""")
+    check(ev(CUT) == 0 and ev("$('#f-name').value.length") == 16
+          and ev("$('#f-name').scrollWidth<=$('#f-name').clientWidth && $('#f-freq').scrollWidth<=$('#f-freq').clientWidth"),
+          "dlouhý název a frekvence jsou celé v tabulce i v panelu")
+    shot("01c-long")
+    size(360, 800, True); ev("renderTable()")
+    check(ev(CUT) == 0, "dlouhý název a frekvence jsou celé i na telefonu")
+    shot("01d-long-phone")
+    size(1400, 840)
+    ev("""(()=>{state.info.channels.find(c=>c.number===3).name=window.__n; renderTable(); refreshPanel()})()""")
+
     # --- víc kanálů ---
     ev("grids.mem.sel=new Set([2,3,4]); renderSel(grids.mem)")
     check(ev("!$('#panel-bulk').hidden && $('#panel-form').hidden"), "víc kanálů = společná políčka")

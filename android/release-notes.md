@@ -1,4 +1,14 @@
-**KREEKET pro Android – zkušební verze 24**
+**KREEKET pro Android – zkušební verze 25**
+
+- **Zpět a Znovu:** v nabídce ⋮, po úpravě nebo smazání kanálu je tlačítko Zpět i přímo v hlášce. Vrací úpravy kanálů, zóny i nastavení rádia. Dočasný seznam je zatím nemá.
+- **Přehled změn:** změněné kanály mají barevný proužek a seznam změn se ukáže i před zápisem do rádia. Zapisuje se dál celý obsah, nejen změny.
+- **Skupiny nad kanály:** záložky s počty podle zón nebo scan-listů, u rádií, která je mají.
+- **Název kanálu a frekvence se nezkracují:** dlouhý název pokračuje na dalším řádku.
+- **Panel úprav** vedle seznamu je jen na hodně široké obrazovce, na telefonu zůstává okno úprav.
+
+Vyzkoušeno v emulátoru, na telefonu s rádiem ne – mějte prosím zálohu rádia.
+
+Z verze 24:
 
 - **Oprava Nastavení:** název modelu a číslo verze se na telefonu smačkaly do sloupce po jednom písmenu. Teď jsou pod popiskem na celou šířku.
 - **Větší písmo v telefonu:** všechny stránky jsou zkontrolované i se zvětšeným písmem a na úzkém displeji.

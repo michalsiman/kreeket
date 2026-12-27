@@ -186,6 +186,8 @@ STRINGS = {
     "panel.none": "Haga clic en un canal de la tabla y edítelo aquí.",
     "panel.live": "Los cambios se aplican al momento. Con Deshacer se revierten.",
     "panel.mixed": "varios",
+    "panel.extra_later": "Aparecen cuando el canal tiene una frecuencia.",
+    "panel.extra_none": "Este modelo o lista no tiene ninguna.",
     "zone.close": "Cerrar",
     "zone.none": "Aún no hay zonas. Escriba un nombre y pulse Añadir.",
     "zone.members": "Canales de la zona {name}:",

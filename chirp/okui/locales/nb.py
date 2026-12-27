@@ -186,6 +186,8 @@ STRINGS = {
     "panel.none": "Klikk på en kanal i tabellen og rediger den her.",
     "panel.live": "Endringer gjelder med en gang. Bruk Angre for å ta dem tilbake.",
     "panel.mixed": "ulike",
+    "panel.extra_later": "De vises når kanalen har en frekvens.",
+    "panel.extra_none": "Denne modellen eller listen har ingen.",
     "zone.close": "Lukk",
     "zone.none": "Ingen soner ennå. Skriv et navn og trykk Legg til.",
     "zone.members": "Kanaler i sone {name}:",

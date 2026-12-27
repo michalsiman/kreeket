@@ -20,7 +20,7 @@
 """KREEKET - moderní nástroj pro programování radiostanic."""
 
 APP_NAME = "KREEKET"
-APP_VERSION = "0.2.0-beta.9"
+APP_VERSION = "0.2.0-beta.10"
 
 
 def _pop_arg(argv, name, has_value=False):

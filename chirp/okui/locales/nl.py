@@ -186,6 +186,8 @@ STRINGS = {
     "panel.none": "Klik op een kanaal in de tabel en bewerk het hier.",
     "panel.live": "Wijzigingen gelden meteen. Met Ongedaan maken draait u ze terug.",
     "panel.mixed": "verschillend",
+    "panel.extra_later": "Ze verschijnen zodra het kanaal een frequentie heeft.",
+    "panel.extra_none": "Dit model of deze lijst heeft er geen.",
     "zone.close": "Sluiten",
     "zone.none": "Nog geen zones. Typ een naam en druk op Toevoegen.",
     "zone.members": "Kanalen in zone {name}:",

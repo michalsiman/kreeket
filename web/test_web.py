@@ -982,8 +982,12 @@ try:
     # prohlížeč, který aplikaci vůbec nespustí (bez WebAssembly) → jasná hláška
     send("Page.addScriptToEvaluateOnNewDocument", source="delete window.WebAssembly; Object.defineProperty(navigator, 'language', {get: () => 'en-US'}); Object.defineProperty(navigator, 'languages', {get: () => ['en-US']}); localStorage.removeItem('kreeket.lang')")
     send("Page.reload")
-    time.sleep(2)
-    fat = ev("[document.querySelector('#load-msg').className, document.querySelector('#load-msg').textContent]")
+    time.sleep(1)
+    for _ in range(40):                 # na zatíženém počítači to trvá déle
+        fat = ev("(()=>{const m=document.querySelector('#load-msg'); return m ? [m.className, m.textContent] : ['', ''];})()")
+        if fat[0] == "fatal":
+            break
+        time.sleep(0.25)
     shot("99-fatal.png")
     check(fat[0] == "fatal" and fat[1].startswith("This browser can't run"), f"nekompatibilní prohlížeč: {fat[1]}")
 finally:

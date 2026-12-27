@@ -186,6 +186,8 @@ STRINGS = {
     "panel.none": "Klicka på en kanal i tabellen och redigera den här.",
     "panel.live": "Ändringar gäller direkt. Med Ångra tar du tillbaka dem.",
     "panel.mixed": "olika",
+    "panel.extra_later": "De visas när kanalen har en frekvens.",
+    "panel.extra_none": "Den här modellen eller listan har inga.",
     "zone.close": "Stäng",
     "zone.none": "Inga zoner än. Skriv ett namn och tryck på Lägg till.",
     "zone.members": "Kanaler i zon {name}:",

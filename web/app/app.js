@@ -604,7 +604,8 @@ function renderTable() {
     th.className = "x";
     th.textContent = x.short || x.label;
     th.title = x.label;
-    head.appendChild(th);
+    if (xFirst()) head.insertBefore(th, head.children[3 + head.querySelectorAll("th.x").length]);
+    else head.appendChild(th);
   }
   renderGroups();
   for (const c of state.info.channels) {
@@ -646,11 +647,12 @@ function chanRow(c, selected, nx, note, extra) {
   if (c.empty) {
     return `<tr class="empty-row${sc}" data-n="${c.number}"><td class="n">${rowChk(selected)}<span class="nn">${c.number}</span></td><td colspan="${8 + nx}">—</td></tr>`;
   }
+  const early = state.memRows && xFirst();
   return `<tr class="${sc.trim()}" data-n="${c.number}"><td class="n">${rowChk(selected)}<span class="nn">${c.number}</span></td><td>${esc(c.name)}</td>`
-    + `<td class="freq">${mhz(c.freq)}</td><td>${esc(dupText(c))}</td>`
+    + `<td class="freq">${mhz(c.freq)}</td>${early ? extra : ""}<td>${esc(dupText(c))}</td>`
     + `<td class="freq">${c.duplex && c.duplex !== "split" && c.duplex !== "off" ? mhz(c.offset) : ""}</td>`
     + `<td>${esc(c.mode)}</td><td>${esc(toneText(c))}</td><td>${esc(c.power)}</td>`
-    + `<td class="note">${esc(note)}</td>${extra || ""}</tr>`;
+    + `<td class="note">${esc(note)}</td>${early ? "" : extra || ""}</tr>`;
 }
 
 // ---------- zóny ----------
@@ -1037,7 +1039,15 @@ function renderExtraFields(c) {
   const box = $("#f-extra");
   box.innerHTML = "";
   const items = c.empty ? [] : (c.extra || []);
-  $("#f-extra-box").hidden = !items.length;
+  // v panelu radši řekne, proč tu volby nejsou
+  const why = !items.length && inPanel();
+  $("#f-extra-box").hidden = !items.length && !why;
+  if (why) {
+    const p = document.createElement("p");
+    p.className = "faint";
+    p.textContent = T(c.empty && !state.info.name.toLowerCase().endsWith(".csv") ? "panel.extra_later" : "panel.extra_none");
+    box.appendChild(p);
+  }
   const cols = items.length && state.info ? state.info.features.extra_cols : [];
   items.forEach((e, i) => {
     const lab = document.createElement("label");

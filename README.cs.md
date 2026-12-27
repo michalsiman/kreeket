@@ -235,7 +235,7 @@ přímém slunci.
 <td width="50%"><img src="docs/screenshots/cs/settings-radios.png" alt="Připojení a modely"><br><sub><b>Připojení</b> (test kabelu, Bluetooth LE) a <b>seznam modelů</b> — ✓ označuje rádia, se kterými lze začít bez čtení</sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/cs/channel-edit.png" alt="Úprava kanálu" width="300"><br><sub><b>Úprava kanálu</b> — všechna pole včetně voleb specifických pro rádio</sub></td>
+<td><img src="docs/screenshots/cs/channel-edit.png" alt="Úprava kanálu"><br><sub><b>Úprava kanálu</b> — všechna pole včetně voleb specifických pro rádio</sub></td>
 <td><img src="docs/screenshots/en/memories.png" alt="Anglické rozhraní"><br><sub>Tentýž seznam pamětí anglicky</sub></td>
 </tr>
 </table>

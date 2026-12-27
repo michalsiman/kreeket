@@ -235,7 +235,7 @@ bright sunlight.
 <td width="50%"><img src="docs/screenshots/en/settings-radios.png" alt="Connection and models"><br><sub><b>Connection</b> (cable test, Bluetooth LE) and the <b>model list</b> — ✓ marks radios you can start without reading them</sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/en/channel-edit.png" alt="Edit channel" width="300"><br><sub><b>Edit channel</b> — every field, including radio-specific extras</sub></td>
+<td><img src="docs/screenshots/en/channel-edit.png" alt="Edit channel"><br><sub><b>Edit channel</b> — every field, including radio-specific extras</sub></td>
 <td><img src="docs/screenshots/cs/memories.png" alt="Czech interface"><br><sub>The same memory list in Czech</sub></td>
 </tr>
 </table>

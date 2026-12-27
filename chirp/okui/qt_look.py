@@ -41,6 +41,10 @@ ICONS = {
     "close": '<path d="M6 6l12 12M18 6L6 18"/>',
     "edit": '<path d="M4 20l1-4.5L16 4.5a1.8 1.8 0 0 1 2.6 0l.9.9a1.8 1.8 0 0 '
             '1 0 2.6L8.5 19z"/><path d="M14 6.5l3.5 3.5"/>',
+    "undo": '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 '
+            '11H11"/>',
+    "redo": '<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 '
+            '11H13"/>',
     "mup": '<path d="M12 19V5M6 11l6-6 6 6"/>',
     "mdown": '<path d="M12 5v14M6 13l6 6 6-6"/>',
     "trash": '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12a1.5 1.5 0 0 0 1.5 '
@@ -231,6 +235,11 @@ class ActBar(QFrame):
         self._soft.append((label, least))
         self.layout().addWidget(label, stretch)
 
+    def set_least(self, label, least):
+        """Změní nejmenší šířku zkracovaného popisku."""
+        self._soft = [(w, least if w is label else n) for w, n in self._soft]
+        self.fit()
+
     def set_on(self, on):
         """Podbarvení při výběru řádků."""
         if self.property("on") != bool(on):
@@ -334,6 +343,10 @@ def qss() -> str:
     QLabel {{ background: transparent; }}
     QLabel#title {{ font-size: 20px; font-weight: 700; }}
     QLabel#subtitle {{ color: {T.DIM}; font-size: 12px; }}
+    QToolButton#sublink {{ color: {T.WARNING}; font-size: 12px; border: none;
+                     background: transparent; padding: 1px 6px;
+                     border-radius: 7px; text-decoration: underline; }}
+    QToolButton#sublink:hover {{ background: {T.HOVER}; }}
     QLabel#dim {{ color: {T.DIM}; }}
     QLabel#faint {{ color: {T.DIM}; font-size: 12px; }}
     QLabel#mark {{ font-weight: 700; }}
@@ -449,6 +462,14 @@ def qss() -> str:
     QPushButton#chip:hover {{ color: {T.TEXT}; background: {T.HOVER}; }}
     QPushButton#chip:checked {{ background: {T.ACCENT_BG}; color: {T.ACCENT};
                         border-color: {T.ACCENT if hc else T.ACCENT_BG}; }}
+
+    /* panel úprav vpravo od tabulky */
+    QFrame#editpanel {{ background: {T.PANEL}; border: 1px solid {edge};
+                        border-radius: 16px; }}
+    QFrame#editpanel QScrollArea, QFrame#editpanel QWidget#panelbody {{
+                        background: transparent; border: none; }}
+    QLabel#paneltitle {{ font-size: 15px; font-weight: 700; }}
+    QLabel#panelerr {{ color: {T.ERROR}; }}
 
     /* lišta úprav: při výběru se podbarví jako lišta výběru na telefonu */
     QFrame#selbar {{ background: {T.PANEL}; border: 1px solid {edge};

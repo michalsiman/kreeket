@@ -28,7 +28,8 @@ from PySide6.QtCore import (Qt, QAbstractTableModel, QModelIndex, QObject,
                             QUrl, QEvent)
 from PySide6.QtGui import (QAction, QBrush, QColor, QFont, QIcon, QPixmap,
                            QPainter, QPalette, QPen, QKeySequence,
-                           QDesktopServices)
+                           QDesktopServices,
+                           QShortcut)
 from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
                                QHBoxLayout, QLabel, QPushButton, QToolButton,
                                QMenu, QListWidget, QListWidgetItem, QTableView,
@@ -43,7 +44,7 @@ from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
 
 from chirp.okui import (APP_NAME, APP_VERSION, backend, blocks, updater,
                         i18n, zones)
-from chirp.okui import blockformat, paths
+from chirp.okui import blockformat, history, paths
 from chirp.okui import qt_look as look
 from chirp.okui import theme as T
 from chirp.okui.qt_look import ActBar, Chip, Fold, Switch, qss
@@ -180,6 +181,7 @@ def set_cfg(name, value) -> None:
 
 CFG_CONFIRM_RW = "kreeket_confirm_rw"   # ptát se před přepsáním při čtení/zápisu
 CFG_WARN_DELSHIFT = "kreeket_warn_delshift"  # upozornit na posun čísel při mazání
+CFG_PANEL = "kreeket_edit_panel"        # panel úprav vpravo od tabulky
 CFG_DEBUG_LOG = "kreeket_debug_log"     # podrobné (DEBUG) logování komunikace
 CFG_FILE_LOG = "kreeket_file_log"       # zápis logu do souboru (rotace dle velikosti)
 CFG_RB_TOKEN = "kreeket_rb_token"       # RepeaterBook API token (per-user)
@@ -296,6 +298,8 @@ class ChannelModel(QAbstractTableModel):
         self.show_empty = True
         self._hover = -1
         self.checked: set = set()      # vybraná čísla pamětí (zatržená)
+        self.changed: set = set()      # změněné od otevření / čtení / zápisu
+        self.group = ""                # záložka nad tabulkou (zóna, scan-list)
         self.filter_text = ""          # fulltextový filtr (název/frekvence/pozn.)
         self._sort_col = COL_NUM
         self._sort_desc = False
@@ -331,6 +335,8 @@ class ChannelModel(QAbstractTableModel):
     def _filtered(self):
         rows = self.all if self.show_empty else [c for c in self.all
                                                  if not c.empty]
+        if self.group:
+            rows = [c for c in rows if history.in_group(c, self.group)]
         q = self.filter_text
         if q:
             terms = q.split()
@@ -392,6 +398,21 @@ class ChannelModel(QAbstractTableModel):
         self.filter_text = self.normalize_filter(text)
         self.visible = self._rebuild_visible()
         self.endResetModel()
+
+    def set_group(self, key):
+        self.beginResetModel()
+        self.group = key
+        self.visible = self._rebuild_visible()
+        self.endResetModel()
+
+    def set_changed(self, numbers):
+        """Čísla změněných pamětí – v tabulce mají barevný proužek."""
+        if numbers != self.changed:
+            self.changed = set(numbers)
+            if self.visible:
+                self.dataChanged.emit(
+                    self.index(0, COL_NUM),
+                    self.index(len(self.visible) - 1, COL_NUM))
 
     def set_data(self, channels):
         self.beginResetModel()
@@ -511,6 +532,9 @@ class ChannelModel(QAbstractTableModel):
             return self._display(c, col)
         if role == Qt.EditRole:
             return self._edit_value(c, col)
+        if (role == Qt.ToolTipRole and col == COL_NUM
+                and c.number in self.changed):
+            return self.app._change_tip(c)
         if role == Qt.TextAlignmentRole:
             if col >= len(CH_COLS):
                 return _QT_ALIGN["center"]
@@ -716,10 +740,13 @@ class ChannelModel(QAbstractTableModel):
             if x is c:
                 self.all[i] = fresh
                 break
-        # aktualizuj i viditelný seznam (může být filtrovaný/seřazený)
-        self.visible[row] = fresh
-        self.dataChanged.emit(self.index(row, 0),
-                              self.index(row, self._ncols() - 1))
+        app._channel_saved(fresh)
+        # aktualizuj i viditelný seznam (může být filtrovaný/seřazený);
+        # row None = kanál teď filtr nezobrazuje
+        if row is not None:
+            self.visible[row] = fresh
+            self.dataChanged.emit(self.index(row, 0),
+                                  self.index(row, self._ncols() - 1))
         app.notify(t("ed.saved", n=num))
         app._update_nav_counts()
         return True
@@ -1007,6 +1034,11 @@ class ComboDelegate(QStyledItemDelegate):
             p.drawPolyline([r.topLeft() + QPointF(3.6, 7.8),
                             r.topLeft() + QPointF(6.4, 10.6),
                             r.topLeft() + QPointF(11.4, 4.8)])
+        if c.number in getattr(m, "changed", ()):     # změněno → proužek
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(T.WARNING))
+            p.drawRoundedRect(QRectF(rect.x() + 1.5, rect.y() + 5, 3.5,
+                                     rect.height() - 11), 1.7, 1.7)
         tile = QRectF(rect.right() - 53, rect.y() + 5, 46, rect.height() - 11)
         p.setPen(Qt.NoPen)
         if c.empty:
@@ -1226,20 +1258,12 @@ class FramedDialog(QDialog):
             self._grip.raise_()
 
 
-class ChannelEditDialog(FramedDialog):
-    """Kompletní úprava jednoho kanálu ve formuláři (všechna pole)."""
+class _ChannelForm:
+    """Políčka jednoho kanálu – společná pro okno úprav a panel vpravo."""
 
-    def __init__(self, parent, app, channel):
-        super().__init__(parent, resizable=False)
-        self.app = app
-        self.setWindowTitle(t("edit.title", n=channel.number))
-        self.setMinimumWidth(420)
-        outer = QVBoxLayout(self.body)
-        outer.setContentsMargins(20, 12, 20, 18)
-        outer.setSpacing(14)
-        cols = QHBoxLayout()
-        cols.setSpacing(28)
-        outer.addLayout(cols, 1)
+    def _build_fields(self, app, channel, cols) -> bool:
+        """Naplní rozložení ``cols``; True = má i druhou část (zóny a další
+        volby ovladače)."""
         form, side = QFormLayout(), QFormLayout()   # základní | další volby
         for f in (form, side):
             f.setHorizontalSpacing(16)
@@ -1338,25 +1362,12 @@ class ChannelEditDialog(FramedDialog):
                 side.addRow(extra_label(item.get("label", item["name"])), w)
         if side.rowCount():
             cols.addLayout(side, 1)
-            self.setMinimumWidth(800)
-
-        bb = QHBoxLayout()
-        bb.addStretch(1)
-        save = QPushButton(t("edit.save"))
-        save.setObjectName("primary")
-        save.setDefault(True)
-        save.clicked.connect(self.accept)
-        cancel = QPushButton(t("edit.cancel"))
-        cancel.setObjectName("cancelbtn")   # podbarvené a poslední
-        cancel.clicked.connect(self.reject)
-        bb.addWidget(save)
-        bb.addWidget(cancel)
-        outer.addLayout(bb)
 
         self.e_dup.currentIndexChanged.connect(self._on_dup_change)
         self.e_freq.textChanged.connect(self._update_dup_ui)
         self.e_off.textChanged.connect(self._update_dup_ui)
         self._update_dup_ui()
+        return side.rowCount() > 0
 
     @staticmethod
     def _mhz_or_none(txt):
@@ -1459,7 +1470,7 @@ class ChannelEditDialog(FramedDialog):
             out.append(it)
         return out
 
-    def result_channel(self, base):
+    def result_channel(self, base, remember=True):
         """Vrátí nový Channel dle formuláře (None při chybné frekvenci)."""
         new = replace(base)
         new.name = self.e_name.text().strip()
@@ -1485,7 +1496,9 @@ class ChannelEditDialog(FramedDialog):
             if not new.offset:
                 return None
             new.duplex = dup
-        if dup == "tx":
+        if not remember:
+            pass
+        elif dup == "tx":
             set_cfg(CFG_TX_ENTRY, "tx")
         elif dup in ("+", "-"):
             set_cfg(CFG_TX_ENTRY, "ofs")
@@ -1500,6 +1513,35 @@ class ChannelEditDialog(FramedDialog):
             new.zones = [it.text() for it in items
                          if it.checkState() == Qt.Checked]
         return new
+
+
+class ChannelEditDialog(_ChannelForm, FramedDialog):
+    """Kompletní úprava jednoho kanálu ve formuláři (všechna pole)."""
+
+    def __init__(self, parent, app, channel):
+        FramedDialog.__init__(self, parent, resizable=False)
+        self.app = app
+        self.setWindowTitle(t("edit.title", n=channel.number))
+        outer = QVBoxLayout(self.body)
+        outer.setContentsMargins(20, 12, 20, 18)
+        outer.setSpacing(14)
+        cols = QHBoxLayout()
+        cols.setSpacing(28)
+        outer.addLayout(cols, 1)
+        self.setMinimumWidth(
+            800 if self._build_fields(app, channel, cols) else 420)
+        bb = QHBoxLayout()
+        bb.addStretch(1)
+        save = QPushButton(t("edit.save"))
+        save.setObjectName("primary")
+        save.setDefault(True)
+        save.clicked.connect(self.accept)
+        cancel = QPushButton(t("edit.cancel"))
+        cancel.setObjectName("cancelbtn")   # podbarvené a poslední
+        cancel.clicked.connect(self.reject)
+        bb.addWidget(save)
+        bb.addWidget(cancel)
+        outer.addLayout(bb)
 
 
 class ZonesDialog(FramedDialog):
@@ -1759,6 +1801,498 @@ class BulkEditDialog(FramedDialog):
         return out
 
 
+# ======================= přehled změn, skupiny, panel =======================
+
+class ChangesDialog(FramedDialog):
+    """Co se změnilo od otevření, čtení z rádia nebo posledního zápisu.
+
+    S ``text`` je to zároveň dotaz před zápisem do rádia."""
+    MAX_ROWS = 300
+
+    def __init__(self, parent, rows, kind, title="", text="", yes_label=""):
+        super().__init__(parent)
+        self.setWindowTitle(title or t("hist.title"))
+        self.resize(680, 520 if rows else 240)
+        lay = QVBoxLayout(self.body)
+        lay.setContentsMargins(20, 12, 20, 18)
+        lay.setSpacing(10)
+        if text:
+            q = QLabel(text)
+            q.setWordWrap(True)
+            lay.addWidget(q)
+            head = QLabel(t("hist.title"))
+            head.setObjectName("sechead")
+            lay.addWidget(head)
+        base = QLabel(t({"radio": "hist.radio", "new": "hist.base_new"}.get(
+            kind, "hist.file")))
+        base.setObjectName("dim")
+        base.setWordWrap(True)
+        lay.addWidget(base)
+        self.view = QTextBrowser()
+        self.view.setObjectName("changes")
+        self.view.setOpenLinks(False)
+        self.view.setHtml(self._html(rows))
+        lay.addWidget(self.view, 1)
+        if text:
+            whole = QLabel(t("hist.whole"))
+            whole.setObjectName("dim")
+            whole.setWordWrap(True)
+            lay.addWidget(whole)
+        bb = QHBoxLayout()
+        bb.addStretch(1)
+        if text:
+            yes = QPushButton(yes_label)
+            yes.setObjectName("primary")
+            yes.setAutoDefault(False)
+            yes.clicked.connect(self.accept)
+            bb.addWidget(yes)
+        no = QPushButton(t("edit.cancel") if text else t("zone.close"))
+        no.setObjectName("cancelbtn")
+        no.setDefault(True)
+        no.clicked.connect(self.reject)
+        bb.addWidget(no)
+        lay.addLayout(bb)
+
+    def _html(self, rows):
+        if not rows:
+            return f"<p>{t('hist.none')}</p>"
+        color = {"new": T.OK, "removed": T.ERROR}
+        esc = _html_escape
+        out = []
+        for r in rows[:self.MAX_ROWS]:
+            what = "  ".join(x for x in (
+                f"<b style='color:{color.get(r['kind'], T.ACCENT)}'>"
+                f"{esc(r['num'])}</b>" if r["num"] else "",
+                f"<b>{esc(r['name'])}</b>" if r["name"] else "") if x)
+            out.append(f"<p style='margin:0 0 9px 0'>{what}"
+                       f"{'<br>' if what else ''}{esc(r['text'])}</p>")
+        if len(rows) > self.MAX_ROWS:
+            out.append("<p>" + t("hist.more", n=len(rows) - self.MAX_ROWS)
+                       + "</p>")
+        return "".join(out)
+
+
+class GroupBar(QScrollArea):
+    """Záložky skupin nad tabulkou: „Vše 22 · RPT 4 · PMR 8“."""
+
+    def __init__(self, on_pick):
+        super().__init__()
+        self._on_pick, self._sig, self._chips = on_pick, None, []
+        self.setFrameShape(QFrame.NoFrame)
+        self.setWidgetResizable(True)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored,
+                           QSizePolicy.Policy.Fixed)
+        self.hide()
+
+    def fill(self, channels, current):
+        """Obnoví záložky; vrací platnou vybranou skupinu."""
+        items = history.groups(channels)
+        if current not in [g[0] for g in items]:
+            current = ""
+        used = len([c for c in channels if not c.empty])
+        sig = (items, current, used)
+        if sig == self._sig:
+            return current
+        self._sig = sig
+        w = QWidget()
+        row = QHBoxLayout(w)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(6)
+        self._chips = []
+        for key, name, n in [["", t("grp.all"), used], *items]:
+            b = Chip(f"{name}  {n}")
+            b.setChecked(key == current)
+            b.clicked.connect(lambda _c=False, k=key: self._pick(k))
+            row.addWidget(b)
+            self._chips.append((key, b))
+        row.addStretch(1)
+        self.setWidget(w)
+        self.setFixedHeight(w.sizeHint().height() + 2)
+        self.setVisible(bool(items))
+        return current
+
+    def _pick(self, key):
+        for k, b in self._chips:
+            b.setChecked(k == key)
+        self._sig = (self._sig[0], key, self._sig[2])
+        self._on_pick(key)
+
+    def wheelEvent(self, e):             # kolečko posouvá do stran
+        sb = self.horizontalScrollBar()
+        d = e.angleDelta()
+        sb.setValue(sb.value() - (d.y() or d.x()))
+        e.accept()
+
+
+class PanelHost(QWidget):
+    """Obrazovka Paměti: vlevo tabulka, na širokém okně vpravo panel."""
+    MIN_WIDTH = 1120
+
+    def __init__(self):
+        super().__init__()
+        self.panel = self._chip = None
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(12)
+        self.main = QVBoxLayout()
+        row.addLayout(self.main, 1)
+
+    def set_panel(self, panel, chip):
+        self.panel, self._chip = panel, chip
+        self.layout().addWidget(panel)
+        self.fit()
+
+    def fit(self):
+        if self.panel is None:
+            return
+        wide = self.width() >= self.MIN_WIDTH
+        self._chip.setVisible(wide)
+        on = wide and self._chip.isChecked()
+        if on == self.panel.isHidden():
+            self.panel.setVisible(on)
+            self.panel.refresh()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self.fit()
+
+
+class _PanelForm(_ChannelForm, QWidget):
+    """Formulář jednoho kanálu v panelu; změna se ukládá hned."""
+
+    def __init__(self, app, channel, on_edit):
+        QWidget.__init__(self)
+        self.setObjectName("panelbody")
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 8, 0)
+        lay.setSpacing(14)
+        self.app, self.base = app, channel
+        self._build_fields(app, channel, lay)
+        for i in range(lay.count()):
+            if isinstance(lay.itemAt(i).layout(), QFormLayout):
+                _narrow_form(lay.itemAt(i).layout())
+        lay.setStretch(0, 0)
+        lay.addStretch(1)
+        self.last = self.result_channel(channel, remember=False)
+        for w in [self.e_name, self.e_freq, self.e_dup, self.e_off,
+                  self.e_mode, self.e_tone, self.e_ctc, self.e_power,
+                  self.e_comment, self.e_zones,
+                  *[x[0] for x in self.e_extra.values()]]:
+            _on_edit(w, on_edit)
+
+    def incomplete(self):
+        """Posun nebo TX frekvence se teprve bude psát – to není chyba."""
+        return (self._cur_dup() in ("+", "-", "tx", "split")
+                and not self.e_off.text().strip()
+                and self._mhz_or_none(self.e_freq.text()))
+
+
+def _narrow_form(form):
+    """Přizpůsobí formulář úzkému panelu: políčka se smí zúžit, dlouhé
+    popisky zalomit."""
+    form.setHorizontalSpacing(10)
+    for i in range(form.rowCount()):
+        lab = form.itemAt(i, QFormLayout.LabelRole)
+        fld = form.itemAt(i, QFormLayout.FieldRole)
+        if lab is not None and isinstance(lab.widget(), QLabel):
+            lab.widget().setWordWrap(True)
+            lab.widget().setFixedWidth(112)
+        w = fld.widget() if fld is not None else None
+        if w is not None and not isinstance(w, QCheckBox):
+            w.setMinimumWidth(100)
+            for x in [w, *w.findChildren(QLineEdit)]:
+                x.setSizePolicy(QSizePolicy.Policy.Ignored,
+                                x.sizePolicy().verticalPolicy())
+
+
+def _on_edit(w, cb):
+    """Zavolá ``cb`` po dokončené úpravě políčka (ne po každém znaku)."""
+    if w is None:
+        return
+    if isinstance(w, QComboBox):
+        w.activated.connect(lambda *_: cb())
+    elif isinstance(w, QCheckBox):
+        w.toggled.connect(lambda *_: cb())
+    elif isinstance(w, QListWidget):
+        w.itemChanged.connect(lambda *_: cb())
+    else:                                # QLineEdit, QSpinBox
+        w.editingFinished.connect(lambda: cb())
+
+
+class _PanelBulk(QWidget):
+    """Společné hodnoty víc kanálů; změna platí hned pro všechny vybrané."""
+
+    def __init__(self, app, chans, extra_cols, on_change):
+        super().__init__()
+        self.setObjectName("panelbody")
+        self._chans, self._cb = chans, on_change
+        self.rows = {}
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 8, 0)
+        self._form = QFormLayout()
+        self._form.setHorizontalSpacing(16)
+        self._form.setVerticalSpacing(9)
+        self._form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        lay.addLayout(self._form)
+        lay.addStretch(1)
+        powers = power_options(app.features)
+        if powers:
+            self._combo("power", t("blk.col.power"), powers,
+                        self._same(lambda c: c.power))
+        self._combo("mode", t("ch.col.mode"),
+                    list(getattr(app.features, "valid_modes", None)
+                         or ["FM", "NFM", "AM"]),
+                    self._same(lambda c: c.mode))
+        self._combo("tmode", t("ch.col.tone"), COMBO_COLS[COL_TONE],
+                    self._same(lambda c: c.tmode))
+        self._combo("rtone", t("ch.col.ctcss"), [o for o in CTCSS_OPTS if o],
+                    self._same(lambda c: f"{c.rtone:g}" if c.tmode in
+                               ("Tone", "TSQL") and c.rtone else ""),
+                    lambda v: {"rtone": float(v), "ctone": float(v)})
+        names = [z[0] for z in zones.get(getattr(app, "radio", None)) or []]
+        if names:
+            self._combo("zone_add", t("zone.bulk_add"), names, None)
+            self._combo("zone_del", t("zone.bulk_del"), names, None)
+        for meta in extra_cols:
+            self._extra(meta)
+        _narrow_form(self._form)
+
+    def _same(self, get):
+        """Společná hodnota, nebo ``None``, když se kanály liší."""
+        vals = {get(c) for c in self._chans}
+        return vals.pop() if len(vals) == 1 else None
+
+    def _combo(self, key, label, opts, cur, change=None, labels=None):
+        w = QComboBox()
+        w.addItems(labels or [str(o) or "—" for o in opts])
+        w.setPlaceholderText("—" if key[:5] == "zone_" or cur is not None
+                             else t("panel.mixed"))
+        w.setCurrentIndex(opts.index(cur) if cur in opts else -1)
+        change = change or (lambda v: {key: v})
+        w.activated.connect(lambda i: self._cb(key, change(opts[i])))
+        self._form.addRow(label, w)
+        self.rows[key] = w
+
+    def _extra(self, meta):
+        name, kind = meta["name"], meta.get("kind")
+        label = extra_label(meta.get("label", name))
+        cur = self._same(lambda c: next((
+            e.get("value") for e in c.extra or () if e.get("name") == name),
+            None))
+        key = "x:" + name
+        send = (lambda v: self._cb(key, {"extra": {name: v}}))
+        if kind in ("bool", "list"):
+            opts = ([False, True] if kind == "bool"
+                    else [str(o) for o in meta.get("choices") or []])
+            self._combo(key, label, opts,
+                        bool(cur) if kind == "bool" and cur is not None
+                        else cur if cur is None else str(cur)
+                        if kind == "list" else cur,
+                        lambda v: {"extra": {name: v}},
+                        [t("common.no"), t("common.yes")]
+                        if kind == "bool" else None)
+            return
+        w = QLineEdit("" if cur is None else str(cur))
+        w.setPlaceholderText(t("panel.mixed") if cur is None else "")
+
+        def done():
+            if not w.isModified():
+                return
+            w.setModified(False)
+            txt = w.text().strip()
+            if kind == "int":
+                try:
+                    txt = min(max(int(txt), int(meta.get("min", 0))),
+                              int(meta.get("max", 0xFFFF)))
+                except ValueError:
+                    w.setText("" if cur is None else str(cur))
+                    return
+            send(txt)
+        w.editingFinished.connect(done)
+        self._form.addRow(label, w)
+        self.rows[key] = w
+
+
+class EditPanel(QFrame):
+    """Panel vpravo od tabulky: vybraný kanál (nebo víc kanálů) rovnou
+    k úpravě, bez okna. Každá změna se uloží hned; vrátí ji Zpět."""
+
+    def __init__(self, app):
+        super().__init__()
+        self.app, self.form, self._key, self._busy = app, None, None, False
+        self.setObjectName("editpanel")
+        self.setFixedWidth(340)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(16, 14, 8, 14)
+        lay.setSpacing(8)
+        self.title = QLabel("")
+        self.title.setObjectName("paneltitle")
+        self.title.setWordWrap(True)
+        lay.addWidget(self.title)
+        self.note = QLabel("")
+        self.note.setObjectName("dim")
+        self.note.setWordWrap(True)
+        lay.addWidget(self.note)
+        self.err = QLabel("")
+        self.err.setObjectName("panelerr")
+        self.err.setWordWrap(True)
+        self.err.hide()
+        lay.addWidget(self.err)
+        self.area = QScrollArea()
+        self.area.setFrameShape(QFrame.NoFrame)
+        self.area.setWidgetResizable(True)
+        self.area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        lay.addWidget(self.area, 1)
+
+    def _selected(self):
+        m = self.app.model
+        return [c for c in m.all if c.number in m.checked] if m else []
+
+    def refresh(self):
+        """Ukáže, co je právě vybrané (volá se po každé změně výběru)."""
+        if self._busy or self.isHidden():
+            return
+        sel = self._selected()
+        if len(sel) > 1:
+            sel = [c for c in sel if not c.empty] or sel[:1]
+        key = [replace(c) for c in sel]
+        if key == self._key:
+            return
+        if [c.number for c in key] != [c.number for c in self._key or []]:
+            self.flush()                  # rozepsaná hodnota patří starému
+            sel = [c for c in self._selected()
+                   if c.number in {x.number for x in sel}]
+            key = [replace(c) for c in sel]
+        self._show(sel, key)
+
+    def _show(self, sel, key):
+        focus = self._focus_name() if self._key and [
+            c.number for c in self._key] == [c.number for c in key] else None
+        pos = self.area.verticalScrollBar().value()
+        self._key = key
+        self._set_err("")
+        old = self.area.takeWidget()
+        if old is not None:
+            old.hide()
+            old.deleteLater()             # může právě vysílat signál
+        self.form = None
+        if not sel:
+            self.title.setText(t("panel.show"))
+            self.note.setText(t("panel.none"))
+            return
+        self.note.setText(t("panel.live"))
+        if len(sel) == 1:
+            self.title.setText(t("edit.title", n=sel[0].number))
+            self.form = _PanelForm(self.app, sel[0], self._commit)
+        else:
+            self.title.setText(t("bulk.title", n=len(sel)))
+            self.form = _PanelBulk(self.app, sel, self.app.model.extra_cols,
+                                   self._bulk)
+        self.area.setWidget(self.form)
+        self.form.show()
+        w = self._fields().get(focus) if focus else None
+        if w is not None:
+            w.setFocus()
+            self.area.verticalScrollBar().setValue(pos)
+
+    def _fields(self):
+        """{jméno: políčko} – podle jména se po obnovení vrátí kurzor."""
+        if isinstance(self.form, _PanelBulk):
+            return dict(self.form.rows)
+        out = {k: v for k, v in vars(self.form or self).items()
+               if k[:2] == "e_" and isinstance(v, QWidget)}
+        for k, v in getattr(self.form, "e_extra", {}).items():
+            out["x:" + k] = v[0]
+        return out
+
+    def _focus_name(self):
+        w = QApplication.focusWidget()
+        return next((k for k, v in self._fields().items() if v is w), None)
+
+    def focus_first(self):
+        for w in self._fields().values():
+            w.setFocus()
+            if isinstance(w, QLineEdit):
+                w.selectAll()
+            return
+
+    def _set_err(self, text):
+        self.err.setText(text)
+        self.err.setVisible(bool(text))
+
+    def flush(self):
+        """Uloží hodnotu, kterou uživatel píše a políčko ještě neopustil."""
+        if isinstance(self.form, _PanelForm):
+            self._commit()
+        elif isinstance(self.form, _PanelBulk):
+            w = QApplication.focusWidget()
+            if isinstance(w, QLineEdit) and w in self.form.rows.values():
+                w.editingFinished.emit()
+
+    def _commit(self):
+        f = self.form
+        if self._busy or not isinstance(f, _PanelForm):
+            return
+        new = f.result_channel(f.base)
+        if new is None or (new.freq is None and not f.base.empty):
+            self._set_err("" if f.incomplete() else t("ed.bad_freq"))
+            return
+        self._set_err("")
+        if new == f.last or new.freq is None:
+            return                        # nic se nezměnilo / zatím jen název
+        m, num = self.app.model, f.base.number
+        cur = next((c for c in m.all if c.number == num), None)
+        if cur is None:
+            return
+        row = next((i for i, c in enumerate(m.visible) if c is cur), None)
+        self._busy = True
+        try:
+            ok = m._commit_channel(row, cur, new)
+        finally:
+            self._busy = False
+        if not ok:
+            self._set_err(t("ed.bad_freq"))
+            return
+        fresh = next(c for c in m.all if c.number == num)
+        show = _PanelForm(self.app, fresh, lambda: None)
+        same = show.last == replace(new, number=show.last.number) \
+            if show.last else False
+        show.deleteLater()
+        if same and not f.base.empty:     # rádio hodnoty nezměnilo
+            f.base, f.last = fresh, show.last
+            self._key = [replace(fresh)]
+        else:                             # zkrácený název, nové volby…
+            QTimer.singleShot(0, self._again)
+
+    def _again(self):
+        try:
+            sel = self._selected()
+            self._show(sel, [replace(c) for c in sel]) if len(sel) == 1 \
+                else self.refresh()
+        except RuntimeError:              # mezitím jiná obrazovka
+            pass
+
+    def _bulk(self, _key, changes):
+        if self._busy:
+            return
+        nums = [c.number for c in self._key or []]
+        self._busy = True
+        try:
+            self.app._apply_bulk(nums, changes)
+        finally:
+            self._busy = False
+        QTimer.singleShot(0, self._refresh_later)
+
+    def _refresh_later(self):
+        try:
+            self._key = self._key and [replace(c, name="\0") for c in self._key]
+            self.refresh()
+        except RuntimeError:
+            pass
+
+
 # ======================= pracovní vlákna =======================
 
 class _Signals(QObject):
@@ -1895,6 +2429,9 @@ class KreeketWindow(QMainWindow):
         self._show_extra_cols = False
         self._is_new = False
         self._dirty_flag = False     # neuložené změny v sekci Paměti
+        self._hist = history.History()   # Zpět / Znovu a přehled změn
+        self._group = ""                 # záložka nad tabulkou
+        self.panel = None                # panel úprav vpravo
         self._nav = NAV_KANALY
         self._update = None
         self.model: ChannelModel | None = None
@@ -1972,8 +2509,23 @@ class KreeketWindow(QMainWindow):
         self.subtitle = ElidedLabel("")       # rádio · neuloženo
         self.subtitle.setObjectName("subtitle")
         self.subtitle.setTextFormat(Qt.PlainText)
-        nlay.addWidget(self.subtitle)
+        sub = QHBoxLayout()
+        sub.setSpacing(8)
+        sub.addWidget(self.subtitle)
+        self.changes_btn = QToolButton()      # přehled změn (počet)
+        self.changes_btn.setObjectName("sublink")
+        self.changes_btn.setCursor(Qt.PointingHandCursor)
+        self.changes_btn.clicked.connect(lambda: self._show_changes())
+        self.changes_btn.hide()
+        for keys, step in (("Ctrl+Z", -1), ("Ctrl+Y", 1),
+                           ("Ctrl+Shift+Z", 1)):
+            QShortcut(QKeySequence(keys), self).activated.connect(
+                lambda d=step: self._history_step(d))
+        sub.addWidget(self.changes_btn)
+        sub.addStretch(1)
+        nlay.addLayout(sub)
         titlebar.add_soft(names, 130)
+        self._names_box = names
         # obraz + komunikace s rádiem nahoře: v Pamětech i v Rádiu (do rádia
         # se zapisuje i jen změněné nastavení), v ostatních sekcích skryté
         self.top_actions = [
@@ -2328,12 +2880,123 @@ class KreeketWindow(QMainWindow):
                 save.style().polish(save)
         except RuntimeError:             # okno se právě přestavuje
             pass
+        self._hist_refresh()
 
-    def _autosave(self):
+    def _autosave(self, commit=True):
         """Uloží aktuální stav do pracovního souboru a označí, že od posledního
-        vědomého *Uložit obraz* existují změny (kvůli dotazu při zavírání)."""
+        vědomého *Uložit obraz* existují změny (kvůli dotazu při zavírání).
+        ``commit`` = přidat krok pro Zpět."""
+        if commit:
+            self._hist.commit(self.radio)
         backend.save_radio(self.radio, self.loaded_path)
         self._dirty = True
+
+    # ---- Zpět / Znovu a přehled změn ----
+    def _hist_start(self, kind):
+        self._group = ""
+        self._hist.start(self.radio, self.channels, kind)
+        self._hist_refresh()
+
+    def _hist_refresh(self):
+        """Proužky u změněných kanálů, počet změn a tlačítka Zpět / Znovu."""
+        nums, on = set(), False
+        if self.radio is not None:
+            nums = self._hist.changed_numbers(self.channels)
+            on = bool(nums) or self._hist.differs(self.radio)
+        try:
+            btn = getattr(self, "changes_btn", None)
+            if btn is not None:
+                btn.setText(t("hist.title") + (f" ({len(nums)})" if nums
+                                               else ""))
+                show = on and self._nav in (NAV_KANALY, NAV_RADIO_CFG)
+                if btn.isHidden() == show:
+                    btn.setVisible(show)
+                    # odkaz potřebuje místo → tlačítka se dřív zúží na ikony
+                    self.titlebar.set_least(self._names_box,
+                                            270 if show else 130)
+            if self._nav == NAV_KANALY and self.model is not None:
+                self.model.set_changed(nums)
+                self.undo_btn.setEnabled(self._hist.can_undo)
+                self.redo_btn.setEnabled(self._hist.can_redo)
+        except (AttributeError, RuntimeError):    # okno se právě přestavuje
+            pass
+
+    def _channel_saved(self, fresh):
+        """Jeden kanál upravený v tabulce nebo v panelu."""
+        self.channels = [fresh if c.number == fresh.number else c
+                         for c in self.channels]
+        self._update_groups()
+        self._hist_refresh()
+
+    def _change_tip(self, c):
+        """Bublina u čísla změněného kanálu."""
+        old = [b for b in self._hist.base_channels if b.number == c.number]
+        return "\n".join(r["text"] for r in history.rows(
+            history.diff(old, [c]), t))
+
+    def _history_step(self, delta):
+        """Zpět (-1) / Znovu (+1)."""
+        if (self._nav not in (NAV_KANALY, NAV_RADIO_CFG)
+                or not self._radio_loaded() or not self.body.isEnabled()):
+            return                      # běží čtení nebo zápis
+        if not self._flush_radio_settings():
+            return
+        if not self._hist.step(self.radio, delta):
+            return
+        self._rs_pending = False
+        try:
+            self._autosave(commit=False)
+        except Exception as exc:
+            self.notify(t("act.write_error", err=exc))
+        if self._nav == NAV_RADIO_CFG:
+            self.channels, self.features = backend.read_channels(self.radio)
+            self._show_radio_settings()
+            self._update_nav_counts()
+            self._hist_refresh()
+        else:
+            self._reload_channels(select=set(self.model.checked)
+                                  if self.model else None, scroll=False)
+        self.notify(t("hist.undone" if delta < 0 else "hist.redone"))
+
+    def _change_rows(self):
+        """Řádky přehledu změn (chvíli trvá jen u velkých DMR rádií)."""
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            return history.rows(self._hist.changes(
+                self.radio, self.channels,
+                lambda attr, v: dup_label(v) if attr == "duplex" and v
+                else v), t)
+        finally:
+            QApplication.restoreOverrideCursor()
+
+    def _show_changes(self):
+        if self._flush_radio_settings():
+            ChangesDialog(self, self._change_rows(), self._hist.kind).exec()
+
+    def _confirm_write(self, n_used):
+        """Dotaz před zápisem do rádia s přehledem změn."""
+        text = (t("rw.write_confirm", n=n_used) if n_used
+                else t("rw.write_confirm_empty"))
+        dlg = ChangesDialog(self, self._change_rows(), self._hist.kind,
+                            title=t("rw.write_title"), text=text,
+                            yes_label=t("rw.write_yes"))
+        return dlg.exec() == QDialog.Accepted
+
+    def _update_groups(self):
+        """Záložky skupin nad tabulkou podle zón nebo scan-listů."""
+        if self._nav != NAV_KANALY or self.model is None:
+            return
+        try:
+            self._group = self.groups.fill(self.channels, self._group)
+        except (AttributeError, RuntimeError):
+            return
+        if self.model.group != self._group:
+            self.model.set_group(self._group)
+
+    def _on_group(self, key):
+        self._group = key
+        if self.model is not None:
+            self.model.set_group(key)
 
     def closeEvent(self, e):
         self._flush_radio_settings()
@@ -2553,6 +3216,8 @@ class KreeketWindow(QMainWindow):
             return
         if self._nav == NAV_RADIO_CFG and index != NAV_RADIO_CFG:
             self._flush_radio_settings()
+        elif self._nav == NAV_KANALY:
+            self._panel_flush()
         self._save_view_state()
         self._nav = index
         self._sync_nav_rows(index)
@@ -2616,8 +3281,8 @@ class KreeketWindow(QMainWindow):
 
         self.title.setText(t("nav.channels"))
 
-        w = QWidget()
-        lay = QVBoxLayout(w)
+        w = PanelHost()
+        lay = w.main
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(8)
 
@@ -2641,8 +3306,14 @@ class KreeketWindow(QMainWindow):
         self.show_extra_cb.setChecked(getattr(self, "_show_extra_cols", False))
         self.show_extra_cb.toggled.connect(self._on_toggle_extra)
         top.addWidget(self.show_extra_cb)
+        self.panel_cb = Chip(t("panel.show"))
+        self.panel_cb.setChecked(get_flag(CFG_PANEL, True))
+        self.panel_cb.toggled.connect(self._on_toggle_panel)
+        top.addWidget(self.panel_cb)
         top.addStretch(1)
         lay.addLayout(top)
+        self.groups = GroupBar(self._on_group)
+        lay.addWidget(self.groups)
 
         bar = self._act_bar([
             (t("ed.edit"), "edit", self._edit_selected),
@@ -2653,6 +3324,16 @@ class KreeketWindow(QMainWindow):
             (t("ed.erase"), "erase", self._erase_sel),
         ] + ([(t("zone.btn"), "zones", self._edit_zones)]
              if zones.supported(self.radio) else []))
+        self.undo_btn = self._act_btn("", "undo",
+                                      lambda: self._history_step(-1))
+        self.undo_btn.setToolTip(t("hist.undo") + " (Ctrl+Z)")
+        self.redo_btn = self._act_btn("", "redo",
+                                      lambda: self._history_step(1))
+        self.redo_btn.setToolTip(t("hist.redo") + " (Ctrl+Y)")
+        for i, b in enumerate((self.undo_btn, self.redo_btn)):
+            b.setEnabled(False)
+            b.setVisible(history.supported(self.radio))
+            bar.layout().insertWidget(i, b)
         self.sel_label = QLabel(t("ed.selected", n=0))
         bar.layout().addWidget(self.sel_label)
         self.clear_sel_btn = self._act_btn(t("ed.clear_sel"), "close",
@@ -2670,10 +3351,34 @@ class KreeketWindow(QMainWindow):
         self.table.setModel(self.model)
         self._configure_table(self.table)
         lay.addWidget(self.table, 1)
+        self.panel = EditPanel(self)
+        w.set_panel(self.panel, self.panel_cb)
 
         self._set_body(w)
+        self._update_groups()
         self._restore_view_state(NAV_KANALY, self.model, self.table)
         self._update_sel_label()
+        self._hist_refresh()
+
+    def _on_toggle_panel(self, value):
+        set_flag(CFG_PANEL, bool(value))
+        self.panel.parentWidget().fit()
+        self._panel_refresh()
+
+    def _panel_refresh(self):
+        try:
+            if self.panel is not None and self._nav == NAV_KANALY:
+                self.panel.refresh()
+        except RuntimeError:
+            pass
+
+    def _panel_flush(self):
+        """Dopsanou, ale ještě neopuštěnou hodnotu z panelu uloží."""
+        try:
+            if self.panel is not None and self._nav == NAV_KANALY:
+                self.panel.flush()
+        except RuntimeError:
+            pass
 
     def _configure_table(self, view):
         view.setSelectionBehavior(QAbstractItemView.SelectRows)
@@ -2758,6 +3463,7 @@ class KreeketWindow(QMainWindow):
                 self.sel_bar.fit()
             except RuntimeError:
                 pass    # widget už byl nahrazen (jiná obrazovka)
+            self._panel_refresh()
         # počet přenášených z dočasného seznamu reaguje na označení
         self._update_scratch_insert_label()
 
@@ -2767,6 +3473,7 @@ class KreeketWindow(QMainWindow):
             self._update_sel_label()
 
     def _require_sel(self):
+        self._panel_flush()
         if not self._selected_numbers():
             self.notify(t("ed.need_sel"))
             return False
@@ -2817,13 +3524,15 @@ class KreeketWindow(QMainWindow):
         if not changes:
             self.notify(t("bulk.nothing"))
             return
-        done, warns = backend.bulk_edit(
-            self.radio, [c.number for c in chans], changes)
+        self._apply_bulk([c.number for c in chans], changes)
+
+    def _apply_bulk(self, nums, changes):
+        done, warns = backend.bulk_edit(self.radio, nums, changes)
         try:
             self._autosave()
         except Exception as exc:
             self.notify(t("act.write_error", err=exc))
-        self._reload_channels(select=set(nums))
+        self._reload_channels(select=set(self.model.checked), scroll=False)
         if warns:
             LOG.warning("hromadná úprava: %s", "; ".join(warns))
             self.notify(t("bulk.done_warn", n=done, w=len(warns),
@@ -2844,6 +3553,10 @@ class KreeketWindow(QMainWindow):
         self._reload_channels(select=set(self.model.checked))
 
     def _edit_selected(self):
+        if self.panel is not None and self.panel.isVisible():
+            if self._require_sel():
+                self.panel.focus_first()
+            return
         if self.model is not None and len(
                 [c for c in self.model.all
                  if c.number in self.model.checked and not c.empty]) > 1:
@@ -2863,11 +3576,17 @@ class KreeketWindow(QMainWindow):
         self._edit_in_dialog(self.scratch_model, self.scratch_table, row)
 
     # ---- blokové operace ----
-    def _reload_channels(self, select=None):
+    def _reload_channels(self, select=None, scroll=True):
         self.channels, self.features = backend.read_channels(self.radio)
         if self.model is not None:
+            pos = self.table.verticalScrollBar().value()
             self.model.set_data(self.channels)
-            self._select_numbers(select or set())
+            self._update_groups()
+            if scroll:
+                self._select_numbers(select or set())
+            else:                        # Zpět, hromadná úprava: neodskočit
+                self.model.set_checked(select or set())
+                self.table.verticalScrollBar().setValue(pos)
         self._update_sel_label()
         self._update_nav_counts()
         self._update_subtitle()
@@ -2964,6 +3683,7 @@ class KreeketWindow(QMainWindow):
                 self.notify(t("act.load_error", err=exc2))
                 return
         self._is_new = True
+        self._hist_start("new")
         self._dirty = False              # nový prázdný seznam = beze změn
         d = paths.docs_dir()
         os.makedirs(d, exist_ok=True)
@@ -2999,6 +3719,7 @@ class KreeketWindow(QMainWindow):
             return False
         self.radio, self.channels, self.features = radio, channels, features
         self._is_new = True
+        self._hist_start("new")
         self._dirty = False
         self._auto_blank_model = True
         d = paths.docs_dir()
@@ -3116,10 +3837,7 @@ class KreeketWindow(QMainWindow):
         # bez kanálů lze zapsat třeba jen nastavení – ale vždy s dotazem,
         # protože paměti v rádiu se tím vyprázdní
         if not used or get_flag(CFG_CONFIRM_RW, True):
-            if not self._confirm(t("rw.write_title"),
-                                 t("rw.write_confirm", n=len(used)) if used
-                                 else t("rw.write_confirm_empty"),
-                                 yes_label=t("rw.write_yes"), danger=True):
+            if not self._confirm_write(len(used)):
                 return
         # Když bylo rádio načtené přes Bluetooth, zapíšeme také bezdrátově.
         if self._conn_is_ble and self._ble_address:
@@ -3136,6 +3854,7 @@ class KreeketWindow(QMainWindow):
             return
         address = self._ble_address
         n_used = len([c for c in self.channels if not c.empty])
+        frozen = self._hist.freeze(radio, self.channels)
         self._set_status(t("conn.ble_writing"))
 
         def job(sig):
@@ -3154,6 +3873,8 @@ class KreeketWindow(QMainWindow):
         worker.signals.progress.connect(self._set_status)
 
         def done(n):
+            self._hist.mark_written(frozen)
+            self._hist_refresh()
             self.notify(t("rw.write_ok", n=n))
             self._set_status(t("rw.write_ok", n=n))
 
@@ -3170,6 +3891,7 @@ class KreeketWindow(QMainWindow):
         from chirp import directory
         channels = list(self.channels)
         n_used = len([c for c in channels if not c.empty])
+        frozen = self._hist.freeze(self.radio, channels)
         self._set_status(t("rw.writing", dev=device))
         # Když je načtený nativní obraz STEJNÉHO modelu jako připojené rádio,
         # nahraj přímo ten obraz (přesně co je vidět, včetně pozic a nastavení).
@@ -3200,6 +3922,8 @@ class KreeketWindow(QMainWindow):
         worker.signals.progress.connect(self._set_status)
 
         def done(n):
+            self._hist.mark_written(frozen)
+            self._hist_refresh()
             self.notify(t("rw.write_ok", n=n))
             self._set_status(t("rw.write_ok", n=n))
 
@@ -3843,6 +4567,7 @@ class KreeketWindow(QMainWindow):
                 self.channels, self.features = backend.read_channels(self.radio)
                 self._is_new = True
                 self.loaded_path = os.path.join(d, "Untitled.csv")
+            self._hist_start("radio")
             self._dirty = True           # nová neuložená data z rádia
         except Exception as exc:
             traceback.print_exc()
@@ -5245,9 +5970,11 @@ class KreeketWindow(QMainWindow):
         return True
 
     def _flush_radio_settings(self) -> bool:
-        """Neuložené změny v nastavení rádia propíše do obrazu (při odchodu ze
+        """Neuložené změny v nastavení rádia (a rozepsané políčko v panelu
+        kanálu) propíše do obrazu (při odchodu ze
         stránky, před zápisem do rádia, uložením obrazu a zavřením), aby se
         tiše neztratily. False = uložení selhalo (chyba už je oznámená)."""
+        self._panel_flush()
         if not getattr(self, "_rs_pending", False):
             return True
         if getattr(self, "_rs_radio", None) is not self.radio:
@@ -5698,6 +6425,7 @@ class KreeketWindow(QMainWindow):
             self.channels, self.features = backend.read_channels(self.radio)
             self.loaded_path = path
             self._is_new = False
+            self._hist_start("file")
             self._dirty = False          # čerstvě načteno = beze změn
         except Exception as exc:
             traceback.print_exc()

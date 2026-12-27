@@ -494,9 +494,10 @@ def _mem_to_channel(mem, number: int | None = None, rf=None) -> Channel:
     return Channel(
         number=mem.number,
         name=(mem.name or "").strip(),
-        freq=mem.freq,
+        # int: ovladač umí vrátit živý prvek mapy, ten by se měnil s obrazem
+        freq=None if mem.freq is None else int(mem.freq),
         duplex=mem.duplex or "",
-        offset=mem.offset,
+        offset=None if mem.offset is None else int(mem.offset),
         tmode=_tmode_to_str(mem),
         rtone=mem.rtone,
         ctone=mem.ctone,

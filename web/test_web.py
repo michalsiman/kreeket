@@ -835,6 +835,11 @@ try:
     ev("delete navigator.serial; delete navigator.bluetooth; renderCompat()")
     check(cm[0] and "neumí připojit rádio" in cm[1] and closed == "radio" and ev("document.querySelector('#compat').hidden"),
           f"nekompatibilní prohlížeč: upozornění a zavření ({cm[1][:50]}…)")
+    # texty zalomené uprostřed slov: víc řádků než slov, nebo prvek mimo displej
+    ev("""window.squeezed = () => $$('body *').filter(e => e.offsetWidth && !e.closest('svg,select,textarea,pre,#log-view') && [...e.childNodes].some(n => n.nodeType===3 && n.data.trim().length>3)).filter(e => {
+        const r=document.createRange(); r.selectNodeContents(e); const tops=new Set([...r.getClientRects()].map(q=>Math.round(q.top/6)));
+        const words=e.textContent.trim().split(/[\\s\\-\\/–·]+/).length, b=e.getBoundingClientRect(); return tops.size > words+1 || b.right > innerWidth+1 && !e.closest('.table-wrap,.chips,.toolbar,.recent-row'); })
+        .map(e => (e.id||e.className||e.tagName)+' „'+e.textContent.trim().slice(0,24)+'“ '+Math.round(e.getBoundingClientRect().width)+' px')""")
     # mobil (úzký displej): menu dole, nic nepřetéká do šířky
     send("Emulation.setDeviceMetricsOverride", width=390, height=844, deviceScaleFactor=2, mobile=True)
     ev("document.documentElement.dataset.theme='light'; setLang('cs'); grids.mem.sel.clear(); showPage('mem')")
@@ -942,6 +947,20 @@ try:
     check(dw <= 390, f"mobil: dialog úpravy se vejde ({dw:.0f} px)")
     shot("23-mobile-edit.png")
     ev("document.querySelector('#edit-dlg').close()")
+    # dlouhý název modelu a verze v Nastavení, i s větším písmem telefonu (= užší displej)
+    for wd in (412, 300):
+        send("Emulation.setDeviceMetricsOverride", width=wd, height=844, deviceScaleFactor=2, mobile=True)
+        for lg in ("cs", "de", "ru"):
+            bad = ev("""(()=>{setLang('%s'); const out=[];
+                for (const pg of ['settings','about','radio','scr','models','blocks','mem']) { showPage(pg);
+                  if (pg==='settings') { $('#set-upd').hidden=false; $('#set-upd-new').hidden=false; $('#set-model').textContent='Baofeng UV-5R Mini (Open-UV5R-Mini)';
+                    $('#set-model-forget').disabled=false; $('#set-ports-forget').disabled=false; $('#set-upd-ver').textContent='0.2.0-beta.99 (6868)'; $('#set-upd-new-txt').textContent=T('upd.about_new',{v:'0.2.0-beta.99 (6868)'}); }
+                  out.push(...squeezed().map(x=>pg+': '+x)); const p=$('#page-'+pg); if (p && p.scrollWidth>p.clientWidth+1) out.push(pg+' přetéká '+(p.scrollWidth-p.clientWidth)); }
+                return out;})()""" % lg)
+            check(not bad, f"mobil {wd} px, {lg}: žádný text smáčknutý do sloupce {bad[:6]}")
+        ev("setLang('cs'); showPage('settings'); $('#set-model').textContent='Baofeng UV-5R Mini (Open-UV5R-Mini)'; $('#set-model-forget').disabled=false")
+        shot(f"23b-mobile-settings-{wd}.png")
+    ev("$('#set-upd').hidden=true; $('#set-upd-new').hidden=true; showPage('mem')")
     send("Emulation.setDeviceMetricsOverride", width=1320, height=840, deviceScaleFactor=1, mobile=False)
     time.sleep(0.3)
     dk = ev("""(()=>{showPage('mem'); return [$$('.m-only').every(m=>m.offsetWidth===0), $$('.actions span[data-t]').every(m=>m.offsetWidth>0),

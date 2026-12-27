@@ -1,4 +1,9 @@
-**KREEKET pro Android – zkušební verze 23**
+**KREEKET pro Android – zkušební verze 24**
+
+- **Oprava Nastavení:** název modelu a číslo verze se na telefonu smačkaly do sloupce po jednom písmenu. Teď jsou pod popiskem na celou šířku.
+- **Větší písmo v telefonu:** všechny stránky jsou zkontrolované i se zvětšeným písmem a na úzkém displeji.
+
+Z verze 23:
 
 - **Nový vzhled.** Každý kanál má dva řádky, nic se neposouvá do stran. Klepnutím kanál upravíte, podržením (nebo klepnutím na číslo) vyberete a dole se ukáže lišta s úpravami. Nový kanál přidáte tlačítkem **+**, méně časté věci jsou v nabídce ⋮.
 - **Nastavení rádia** je v rozbalovacích skupinách, knihovna bloků ukazuje nejdřív seznam a po klepnutí detail.

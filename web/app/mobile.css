@@ -178,7 +178,7 @@ tr.sel .mr-z { background: var(--panel); }
 .empty .row button .i { color: var(--accent); }
 
 /* ---- Dočasný seznam ---- */
-#page-scr .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
+#page-scr .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 0; }
 #page-scr .tiles button { min-height: 52px; border: none; background: var(--elev); font-weight: 600; white-space: normal; line-height: 1.2; display: flex; align-items: center; justify-content: center; gap: 8px; }
 #page-scr .tiles #scr-filter, #page-scr .tiles #scr-count { grid-column: 1 / -1; }
 #page-scr .tiles .i { color: var(--accent); }
@@ -270,7 +270,7 @@ button.primary { border-color: transparent; font-weight: 600; }
 .settings input[type=checkbox]:checked::before, .rcfg-vals input[type=checkbox]:checked::before, #ask-chk:checked::before, .about input[type=checkbox]:checked::before { transform: translateX(20px) scale(1.25); background: var(--bg); }
 
 /* ---- Nastavení ---- */
-.set-tabs { gap: 0; margin: 0; padding: 4px; border: none; border-radius: 24px; background: var(--panel); position: sticky; top: 0; z-index: 3; }
+.set-tabs { gap: 0; margin: 0; padding: 4px; border: none; border-radius: 24px; background: var(--panel); }
 .set-tab { flex: 1; min-height: 40px; border: none; border-radius: 20px; }
 .set-tab.active { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
 .settings { max-width: none; display: flex; flex-direction: column; gap: 18px; }
@@ -279,10 +279,14 @@ button.primary { border-color: transparent; font-weight: 600; }
 .set-card > * { margin: 0 !important; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
 .set-card > :last-child { border-bottom: none; }
 .set-card .chk { flex-direction: row-reverse; justify-content: space-between; gap: 14px; min-height: 54px; color: var(--text); }
-.set-row { min-height: 54px; flex-wrap: nowrap; }
-.set-row > b { flex: 1; min-width: 0; text-align: right; font-weight: 600; overflow-wrap: anywhere; }
+.set-row { min-height: 54px; flex-wrap: wrap; }
+label.set-row { flex-wrap: nowrap; }
+/* popisek a pod ním hodnota; tlačítko vpravo, a když se nevejde, na vlastním řádku */
+.set-row > .kv { flex: 1 1 170px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.kv > span { color: var(--dim); font-size: 13.5px; }
+.kv > b { font-weight: 600; overflow-wrap: break-word; }
 .set-row select { min-width: 0; flex: 1; border-color: transparent; background-color: var(--elev); }
-.set-row > button { flex: none; border: none; background: var(--tile); }
+.set-row > button { flex: none; max-width: 100%; margin-left: auto; border: none; background: var(--tile); }
 .set-row > button:disabled { display: none; }
 .about { margin: 0 auto; font-size: 15px; }
 .about .chk { justify-content: center; gap: 12px; }

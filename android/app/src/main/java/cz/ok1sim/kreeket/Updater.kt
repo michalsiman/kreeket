@@ -9,14 +9,13 @@
 package cz.ok1sim.kreeket
 
 import android.app.Activity
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
-import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.SystemClock
+import androidx.core.content.FileProvider
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -33,7 +32,6 @@ object Updater {
     private const val DOWNLOADS = "https://github.com/michalsiman/kreeket/releases/download/"
     private const val TAG_PREFIX = "android-v"
     private const val MAX_APK = 300L * 1024 * 1024
-    const val ACTION_STATUS = "cz.ok1sim.kreeket.UPDATE_STATUS"
 
     class UpdError(val code: String, detail: String = "") : Exception(detail)
 
@@ -112,13 +110,26 @@ object Updater {
         return JSONObject().put("current", cur).put("found", best != null).apply { best?.let { put("info", it) } }
     }
 
+    private fun apkFile(ctx: Context) = File(File(ctx.cacheDir, "update"), "kreeket-update.apk")
+
+    private fun sha256(f: File): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        f.inputStream().use { inp ->
+            val buf = ByteArray(64 * 1024)
+            while (true) { val n = inp.read(buf); if (n < 0) break; md.update(buf, 0, n) }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+
     /** Stáhne APK do cache, ověří ho a vrátí soubor připravený k instalaci. */
     fun download(ctx: Context, info: JSONObject, progress: (Long, Long) -> Unit, cancel: AtomicBoolean): File {
         val shaText = String(open(info.getString("sha")).inputStream.use { readLimited(it, 4096) }, Charsets.UTF_8)
         val want = Regex("^[0-9a-fA-F]{64}").find(shaText.trim())?.value?.lowercase()
             ?: throw UpdError("bad_hash", "sha256")
-        val dir = File(ctx.cacheDir, "update").apply { deleteRecursively(); mkdirs() }
-        val f = File(dir, "kreeket-update.apk")
+        val f = apkFile(ctx)
+        // už stažený stejný balíček (instalace se jen nepotvrdila) – nestahovat znovu
+        if (f.exists() && sha256(f) == want) { verifyApk(ctx, f); return f }
+        f.parentFile!!.apply { deleteRecursively(); mkdirs() }
         val c = open(info.getString("apk"))
         val total = c.contentLengthLong.takeIf { it > 0 } ?: info.optLong("size")
         if (total > MAX_APK) throw UpdError("bad_archive", "too large")
@@ -180,34 +191,26 @@ object Updater {
     fun canInstall(ctx: Context): Boolean = ctx.packageManager.canRequestPackageInstalls()
 
     /**
-     * Předá APK systémovému instalátoru (relace PackageInstaller). Výsledek
-     * přijde jako broadcast ACTION_STATUS (NativeBridge); po úspěchu Android
-     * běžící aplikaci ukončí a nahradí novou verzí.
+     * Otevře stažené APK v systémovém instalátoru („Aktualizovat tuto aplikaci?“).
+     * Po potvrzení Android běžící aplikaci ukončí a nahradí novou verzí.
+     *
+     * Záměrně ne relace PackageInstaller s instalací bez potvrzení: na některých
+     * telefonech ji systém napoprvé odmítl (STATUS_FAILURE_ABORTED) a aktualizace
+     * se povedla až na druhý pokus.
      */
     fun install(act: Activity, f: File) {
-        val inst = act.packageManager.packageInstaller
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-            setAppPackageName(act.packageName)
-            setSize(f.length())
-            // Android 12+: aktualizace vlastní aplikace bez dalšího potvrzení,
-            // pokud ji naposledy instalovala tahle aplikace (jinak se systém zeptá)
-            if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
-        }
-        val sid = inst.createSession(params)
-        try {
-            inst.openSession(sid).use { s ->
-                s.openWrite("kreeket.apk", 0, f.length()).use { out ->
-                    f.inputStream().use { it.copyTo(out, 64 * 1024) }
-                    s.fsync(out)
-                }
-                val intent = Intent(ACTION_STATUS).setPackage(act.packageName)
-                val pi = PendingIntent.getBroadcast(act, sid, intent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
-                s.commit(pi.intentSender)
-            }
-        } catch (e: Exception) {
-            runCatching { inst.abandonSession(sid) }
-            throw UpdError("install", e.message ?: e.toString())
-        }
+        val uri = FileProvider.getUriForFile(act, act.packageName + ".update", f)
+        act.startActivity(Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** Po aktualizaci uklidí stažený balíček, který už není novější než aplikace. */
+    fun clean(ctx: Context) {
+        val f = apkFile(ctx)
+        if (!f.exists()) return
+        // nečitelný = nejspíš se právě stahuje, nechat být
+        val code = ctx.packageManager.getPackageArchiveInfo(f.path, 0)?.longVersionCode ?: return
+        if (code <= installed(ctx).longVersionCode) f.delete()
     }
 }

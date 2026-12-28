@@ -306,12 +306,15 @@ def _fake_github(files, releases):
     import http.server
     import threading
 
+    hits = []
+
     class H(http.server.BaseHTTPRequestHandler):
         def log_message(self, *a):
             pass
 
         def do_GET(self):
             path = self.path.split("?")[0]
+            hits.append(path)
             body = json.dumps(releases).encode() if path.endswith("/releases") else files.get(path)
             if body is None:
                 self.send_response(404)
@@ -323,6 +326,7 @@ def _fake_github(files, releases):
             self.wfile.write(body)
 
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    srv.hits = hits
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv
 
@@ -381,7 +385,7 @@ def test_updates(ev, check, shot):
         shot("a08-upd-dlg.png")
 
         def run_install(wait=60):
-            ev("state.dirty=false; document.querySelector('#upd-err').textContent=''; document.querySelector('#upd-go').click()")
+            ev("state.dirty=false; document.querySelector('#upd-err').textContent=''; document.querySelector('#upd-status').textContent=''; document.querySelector('#upd-go').click()")
             for _ in range(wait * 10):
                 e = ev("document.querySelector('#upd-err').textContent", False)
                 s = ev("document.querySelector('#upd-status').textContent", False)
@@ -413,6 +417,23 @@ def test_updates(ev, check, shot):
         e, s = run_install(120)
         check(not e, f"stažení a ověření bez chyby, stav {s!r} {e!r}")
         shot("a09-upd-install.png")
+        # instalátor se otevřel hned napoprvé; po jeho zavření jde instalace zopakovat bez stahování
+        def installer_up():
+            top = adb("shell", "dumpsys activity activities | grep -m1 -i topResumedActivity", check=False)
+            return "packageinstaller" in top.lower(), top.strip()
+        for _ in range(50):
+            up = installer_up()
+            if up[0]:
+                break
+            time.sleep(0.2)
+        check(up[0], f"systémový instalátor otevřen napoprvé {up[1]}")
+        adb("shell", "input", "keyevent", "4")
+        time.sleep(2)
+        again = ev("[document.querySelector('#upd-dlg').open, document.querySelector('#upd-go').disabled, document.querySelector('#upd-err').textContent]")
+        check(again == [True, False, ""], f"po zavření instalátoru jde aktualizace zopakovat {again}")
+        n = srv.hits.count("/dl/new.apk")
+        e, s = run_install(60)
+        check(not e and srv.hits.count("/dl/new.apk") == n, f"druhý pokus bez nového stahování {s!r} {e!r}")
         # systémové potvrzení instalace (pokud ho Android chce) – tlačítko Aktualizovat/Update
         import re
         for _ in range(60):

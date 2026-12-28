@@ -281,18 +281,16 @@
     const mb = (n) => (n / 1e6).toFixed(1);
     updProgress(T("upd.progress", { done: mb(got), total: total ? mb(total) : "?" }), total ? got / total : 0);
   };
-  // stav instalace od Androidu (potvrzovací dialog, chyba, zrušení)
-  window.__kreeketUpdStatus = (json) => {
-    const r = JSON.parse(json);
-    if (r.stage === "confirm") { updProgress(T("web.upd_confirm"), null); return; }
-    if (r.stage === "done") { updProgress(T("web.upd_installing"), null); return; }
+  // konec pokusu: chyba, nebo předáno instalátoru Androidu. Tlačítka zůstanou
+  // k dispozici – po zavření systémového dialogu jde instalaci hned zopakovat
+  function updEnd(r) {
     upd.dl = false;
-    localStorage.removeItem(UPD_FROM);
-    $("#upd-err").textContent = updErrText(r);
-    updProgress("", null);
+    if (!r.ok) localStorage.removeItem(UPD_FROM);
+    $("#upd-err").textContent = r.ok ? "" : updErrText(r);
+    updProgress(r.ok ? T("web.upd_confirm") : "", null);
     $("#upd-go").disabled = false;
     $("#upd-later").disabled = false;
-  };
+  }
 
   async function updInstall() {
     const f = upd.found;
@@ -310,7 +308,7 @@
       localStorage.setItem(UPD_FROM, JSON.stringify(appVer()));
       r = JSON.parse(await nativeAsync("updInstall"));
     }
-    if (!r.ok) window.__kreeketUpdStatus(JSON.stringify(r));
+    updEnd(r);
   }
 
   window.androidUpdInit = () => {

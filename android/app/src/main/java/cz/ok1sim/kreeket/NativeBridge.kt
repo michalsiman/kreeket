@@ -303,7 +303,7 @@ class NativeBridge(private val act: MainActivity) {
         allowCont?.invoke(); allowCont = null
     }
 
-    /** Instalace staženého APK; výsledek přes window.__kreeketUpdStatus({…}). */
+    /** Otevře stažené APK v systémovém instalátoru; potvrzení je na uživateli. */
     @JavascriptInterface
     fun updInstall(id: Int) = main.post {
         if (!BuildConfig.SELF_UPDATE) { resolve(id, "{\"error\":\"failed\"}"); return@post }
@@ -313,6 +313,7 @@ class NativeBridge(private val act: MainActivity) {
             thread(name = "kreeket-upd-install") {
                 val res = try {
                     Updater.install(act, f)
+                    NativeLog.i("aktualizace: předáno instalátoru Androidu")
                     "{\"ok\":true}"
                 } catch (e: Throwable) {
                     NativeLog.i("aktualizace: instalace selhala: $e")
@@ -332,35 +333,11 @@ class NativeBridge(private val act: MainActivity) {
         }
     }
 
-    private val updReceiver = object : BroadcastReceiver() {
-        override fun onReceive(c: Context, i: Intent) {
-            val st = i.getIntExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, -999)
-            val msg = i.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""
-            NativeLog.i("aktualizace: stav instalace $st $msg")
-            val out = JSONObject().put("status", st)
-            when (st) {
-                android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                    @Suppress("DEPRECATION")
-                    val confirm = if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
-                        else i.getParcelableExtra(Intent.EXTRA_INTENT)
-                    if (confirm != null) runCatching { act.startActivity(confirm) }
-                        .onFailure { out.put("error", "failed").put("detail", it.toString()) }
-                    out.put("stage", "confirm")
-                }
-                android.content.pm.PackageInstaller.STATUS_SUCCESS -> out.put("stage", "done")
-                android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED -> out.put("error", "cancelled")
-                else -> out.put("error", "install").put("detail", msg.ifBlank { "status $st" })
-            }
-            js("window.__kreeketUpdStatus && window.__kreeketUpdStatus(${JSONObject.quote(out.toString())})")
-        }
-    }
-
     init {
-        ContextCompat.registerReceiver(act, updReceiver, IntentFilter(Updater.ACTION_STATUS), ContextCompat.RECEIVER_NOT_EXPORTED)
+        thread(name = "kreeket-upd-clean") { runCatching { Updater.clean(act) } }
     }
 
     fun shutdown() {
-        runCatching { act.unregisterReceiver(updReceiver) }
         BleSession.dropAll()
     }
 

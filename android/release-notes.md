@@ -1,10 +1,15 @@
-**KREEKET pro Android – zkušební verze 28**
+**KREEKET pro Android – zkušební verze 29**
+
+- **Aktualizace aplikace napoprvé:** na některých telefonech skončil první pokus hláškou „Stahování zrušeno“ a povedl se až druhý. Stažená verze se teď otevře v běžném instalátoru Androidu, kde klepnete na *Aktualizovat*. Když instalaci nepotvrdíte, jde hned zopakovat bez nového stahování.
+- Na tuhle verzi ještě aktualizuje ta stará, takže se první pokus může naposledy nepovést. Pak to zkuste znovu, nebo stáhněte APK odtud.
+
+Vyzkoušeno v emulátoru, na telefonu s rádiem ne – mějte prosím zálohu rádia.
+
+Z verze 28:
 
 - **Důležitá oprava, tóny CTCSS:** u některých rádií (Wouxun řady KG, Rocky Talkie) se při otevření obrazu nebo čtení z rádia mohly potichu poškodit tóny, a to i u kanálů, které jste neměnili. Pokud jste do takového rádia zapisovali starší verzí, zkontrolujte prosím tóny kanálů, nebo zapište starší zálohu.
 - **Wouxun KG-935G, KG-UV980P a příbuzné:** uložení nastavení už neposune frekvenci VFO o 10 Hz.
 - **Jádro** je sloučené s CHIRPem z 26. 12. 2026.
-
-Vyzkoušeno v emulátoru, na telefonu s rádiem ne – mějte prosím zálohu rádia.
 
 Z verze 27:
 

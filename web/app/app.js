@@ -1468,7 +1468,7 @@ function renderWhatsNew() {
     box.innerHTML = head + `<ul>${w.bullets.map((b) => `<li>${esc(b)}</li>`).join("")}</ul>`;
   } else {
     box.className = "";
-    box.innerHTML = `<p><a href="https://github.com/michalsiman/kreeket/releases/tag/v${encodeURIComponent(w.version)}" target="_blank" rel="noopener">${esc(T("about.whatsnew", { v: w.version }))}</a></p>`;
+    box.innerHTML = `<p><a href="https://github.com/michalsiman/kreeket/releases" target="_blank" rel="noopener">${esc(T("about.whatsnew", { v: w.version }))}</a></p>`;
   }
 }
 

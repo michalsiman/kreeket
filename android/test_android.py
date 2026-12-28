@@ -225,11 +225,11 @@ def main() -> None:
     ev("showPage('blocks')")
     shot("a05c-blocks.png")
 
-    # O programu: štítek aplikace pro Android, verze s buildem, novinky jen odkazem na vydání pro Android
+    # O programu: štítek aplikace pro Android, jen číslo verze, novinky jen odkazem na vydání pro Android
     ev("showPage('about')")
     ab = ev("""[document.querySelector('#page-about .badge').textContent, document.querySelector('#ver').textContent,
       (document.querySelector('#whatsnew a')||{}).href || '', document.querySelectorAll('#whatsnew li').length]""")
-    check(ab[0] == "Aplikace pro Android" and "(" in ab[1] and "/releases/tag/android-v" in ab[2] and ab[3] == 0,
+    check(ab[0] == "Aplikace pro Android" and ab[1] == json.loads(ev("KreeketNative.appVersion()"))["name"] and "/releases/tag/android-v" in ab[2] and ab[3] == 0,
           f"O programu: Android štítek, verze a novinky {ab}")
     shot("a05b-about.png")
 
@@ -345,7 +345,7 @@ def test_updates(ev, check, shot):
     time.sleep(0.3)
     st = ev("""[!document.querySelector('#set-upd').hidden, document.querySelector('#set-upd-ver').textContent,
         document.querySelector('#set-upd-auto').checked, document.querySelector('#set-upd-beta').checked]""")
-    check(st[0] and str(ver["code"]) in st[1] and st[2] and st[3] == ("-" in ver["name"]),
+    check(st[0] and st[1] == ver["name"] and st[2] and st[3] == ("-" in ver["name"]),
           f"Nastavení → Aktualizace aplikace: verze, auto zapnuto, beta podle verze {st}")
     shot("a07-upd-settings.png")
 
@@ -381,7 +381,7 @@ def test_updates(ev, check, shot):
                 break
             time.sleep(0.1)
         d = ev("[document.querySelector('#upd-dlg').open, document.querySelector('#upd-versions').textContent, document.querySelector('#upd-notes').textContent]")
-        check(d[0] and str(new_code) in d[1] and d[2] == "Test aktualizace", f"nalezena nová verze, dialog {d[1]!r}")
+        check(d[0] and "0.2.0-beta.1" in d[1].split("→")[-1] and ver["name"] in d[1] and str(new_code) not in d[1] and d[2] == "Test aktualizace", f"nalezena nová verze, dialog {d[1]!r}")
         shot("a08-upd-dlg.png")
 
         def run_install(wait=60):

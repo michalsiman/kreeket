@@ -191,7 +191,10 @@
   const UPD_AUTO = "kreeket.upd_auto", UPD_BETA = "kreeket.upd_beta", UPD_LAST = "kreeket.upd_last";
   const UPD_FROM = "kreeket.upd_from", DAY = 24 * 3600 * 1000;
   const appVer = () => { try { return JSON.parse(N.appVersion()); } catch (e) { return { name: "?", code: 0 }; } };
-  const verText = (name, code) => `${name} (${code})`;
+  // jen číslo verze, stejné jako u vydání na GitHubu; build (versionCode) se
+  // neukazuje – výjimka: starší vydání se stejným číslem verze (do beta.11)
+  const verText = (name) => String(name);
+  const verPair = (a, ac, b, bc) => a === b ? [`${a} (${ac})`, `${b} (${bc})`] : [a, b];
   const updAuto = () => localStorage.getItem(UPD_AUTO) !== "0";
   // výchozí stav: beta verze ano, pokud je nainstalovaná verze sama beta
   const updBeta = () => {
@@ -214,13 +217,13 @@
     // verze z Google Play se aktualizuje přes obchod – sekce se neukazuje
     box.hidden = !v.updates;
     if (!v.updates) return;
-    $("#set-upd-ver").textContent = verText(v.name, v.code);
+    $("#set-upd-ver").textContent = verText(v.name);
     $("#set-upd-auto").checked = updAuto();
     $("#set-upd-beta").checked = updBeta();
     $("#set-upd-check").disabled = upd.busy;
     $("#set-upd-new").hidden = !upd.found;
     if (upd.found) {
-      $("#set-upd-new-txt").textContent = T("upd.about_new", { v: verText(upd.found.version, upd.found.code) })
+      $("#set-upd-new-txt").textContent = T("upd.about_new", { v: verText(upd.found.version) })
         + (upd.found.beta ? "  (beta)" : "");
     }
     const last = +localStorage.getItem(UPD_LAST) || 0;
@@ -229,7 +232,7 @@
   }
   window.androidUpdRender = updRender;
   // verze aplikace pro stránku O programu (název + build, tag vydání na GitHubu)
-  window.androidAppVer = () => { const v = appVer(); return { text: verText(v.name, v.code), tag: `android-v${v.name}.${v.code}` }; };
+  window.androidAppVer = () => { const v = appVer(); return { text: verText(v.name), tag: `android-v${v.name}.${v.code}` }; };
 
   async function updCheck(manual) {
     if (upd.busy || upd.dl) return;
@@ -265,7 +268,8 @@
     if (!f) return;
     const dlg = $("#upd-dlg");
     const v = appVer();
-    $("#upd-versions").textContent = T("upd.versions", { cur: verText(v.name, v.code), new: verText(f.version, f.code) });
+    const [cur, neu] = verPair(v.name, v.code, f.version, f.code);
+    $("#upd-versions").textContent = T("upd.versions", { cur, new: neu });
     $("#upd-beta").hidden = !f.beta;
     // poznámky k vydání: jen text (Markdown bez hvězdiček)
     const notes = String(f.notes || "").replace(/\r/g, "").replace(/\*\*(.+?)\*\*/g, "$1").trim();
@@ -316,9 +320,14 @@
     try {
       const from = JSON.parse(localStorage.getItem(UPD_FROM) || "null");
       const v = appVer();
-      if (from && from.code !== v.code) toast(T("upd.done_from", { old: verText(from.name, from.code), new: verText(v.name, v.code) }));
+      if (from && from.code !== v.code) {
+        const [old, neu] = verPair(from.name, from.code, v.name, v.code);
+        toast(T("upd.done_from", { old, new: neu }));
+      }
     } catch (e) { /* nic */ }
     localStorage.removeItem(UPD_FROM);
+    // text o převaděčích platí jen pro prohlížeč; v aplikaci jsou online v knihovně bloků
+    $("#set-rpt").hidden = true;
     if (!appVer().updates) return;           // verze z Google Play
     $("#set-upd-check").addEventListener("click", () => updCheck(true));
     $("#set-upd-open").addEventListener("click", openUpdDialog);

@@ -15,6 +15,15 @@ from chirp.okui import APP_VERSION
 
 # (verze, [body změn])
 ENTRIES: list[tuple[str, list[str]]] = [
+    ("0.2.0-beta.12", [
+        "Číslo verze je všude stejné: v aplikaci, na webu i ve vydáních na "
+        "GitHubu. Každé vydání má vlastní číslo, takže některá čísla můžou "
+        "vyjít jen pro počítač nebo jen pro Android.",
+        "Android a web: dlouhý název rádia je v seznamu modelů i v „Naposledy "
+        "použité“ vidět celý.",
+        "Android: aktualizace se otevře v instalátoru Androidu hned "
+        "napoprvé.",
+    ]),
     ("0.2.0-beta.11", [
         "Důležitá oprava: u některých rádií (Wouxun řady KG, Rocky Talkie) "
         "se při otevření obrazu nebo čtení z rádia mohly potichu poškodit "

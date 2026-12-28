@@ -104,12 +104,25 @@ function renderGroups() {
 // ---------- panel úprav ----------
 const panelPref = () => localStorage.getItem("kreeket.panel") !== "0";
 function panelOn() { return panelMq.matches && !isMob() && panelPref() && !!state.info && state.page === "mem"; }
-// název a frekvence se v panelu nesmí uříznout → dlouhý text pod popisek
+// vejde se zvolený text do rozbalovacího seznamu? (scrollWidth to u něj neukáže)
+let fitCtx = null;
+function selFits(s) {
+  const cs = getComputedStyle(s), o = s.selectedOptions[0];
+  fitCtx = fitCtx || document.createElement("canvas").getContext("2d");
+  fitCtx.font = cs.font;
+  return !o || fitCtx.measureText(o.textContent).width <= s.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+}
+// název, frekvence a zvolené hodnoty se v panelu nesmí uříznout → dlouhý text pod popisek
 function fitNames() {
   for (const el of [$("#f-name"), $("#f-freq")]) {
     const l = el.closest("label");
     l.classList.remove("long");
     if (inPanel() && el.scrollWidth > el.clientWidth) l.classList.add("long");
+  }
+  for (const el of $$("#edit-form .form label > select, #panel-bulk label > select")) {
+    const l = el.closest("label");
+    l.classList.remove("long");
+    if (el.offsetParent && el.closest("#panel") && !selFits(el)) l.classList.add("long");
   }
 }
 // vedle panelu se další sloupce nevejdou → jsou hned za frekvencí, ne mimo obraz
@@ -145,6 +158,7 @@ function refreshPanel(force) {
   } else if (chans.length) {
     $("#panel-title").textContent = T("bulk.title", { n: chans.length });
     bulkFields(chans, $("#panel-bulk"), true);
+    fitNames();
   } else $("#panel-title").textContent = T("panel.show");
   if (key && same) { const el = $(key); if (el && el !== document.activeElement) el.focus(); }
   if (!same) $("#panel").scrollTop = 0;
@@ -201,5 +215,5 @@ function histWire() {
     mq.addEventListener("change", () => { if (state.info) renderTable(); });
   }
   for (const i of ["#f-name", "#f-freq"]) $(i).addEventListener("input", fitNames);
-  $("#edit-form").addEventListener("change", () => { if (inPanel()) panelCommit(); });
+  $("#edit-form").addEventListener("change", () => { if (inPanel()) { fitNames(); panelCommit(); } });
 }

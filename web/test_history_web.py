@@ -238,6 +238,17 @@ try:
         setLang(was); showPage('mem'); return bad;})()""")
     check(not cut, f"nadpisy na telefonu nejsou uříznuté {cut}")
 
+    # --- rozbalovací seznamy: šipka dál od okraje, zvolený text celý ve všech jazycích ---
+    for w, h, mob in ((1464, 875, False), (360, 800, True)):
+        size(w, h, mob)
+        bad = ev("""(()=>{const was=state.lang, bad=[]; for (const l of ['cs','sk','en','de','pl','fr','hr','sr','me','uk','it','es','pt','ru','nl','sv','nb','hi']) { setLang(l);
+            for (const p of ['blocks','settings']) { showPage(p); $('#page-blocks').classList.remove('detail');
+              for (const s of $$('#page-'+p+' select')) { if (!s.offsetParent) continue; const cs=getComputedStyle(s);
+                if (cs.appearance!=='none' || parseFloat(cs.paddingRight)<30 || !/100% - 1[24]px/.test(cs.backgroundPosition)) bad.push(s.id+' šipka '+cs.backgroundPosition);
+                if (!selFits(s)) bad.push(l+' '+s.selectedOptions[0].textContent); } } }
+            setLang(was); showPage('mem'); return [...new Set(bad)];})()""")
+        check(not bad, f"rozbalovací seznamy při šířce {w}: šipka i text {bad}")
+
     # --- telefon ---
     size(412, 840, True)
     ev("renderTable()")

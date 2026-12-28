@@ -46,7 +46,6 @@ def main() -> None:
 
 def run() -> None:
     adb("shell", "am", "force-stop", PKG)
-    adb("shell", "pm", "clear", PKG)
     adb("shell", "am", "start", "-n", f"{PKG}/.MainActivity")
     time.sleep(3)
     pid = adb("shell", "pidof", PKG).strip()
@@ -69,6 +68,8 @@ def run() -> None:
 
     while not ev("!document.querySelector('#app').hidden"):
         time.sleep(0.2)
+    # data aplikace se nemažou, jen naposledy použité modely ať jsou ukázkové
+    ev("""['kreeket.recent','kreeket.model','kreeket.via'].forEach(k=>localStorage.removeItem(k))""")
     for loc, lang in (("cs-CZ", "cs"), ("en-US", "en")):
         out = os.path.join(META, loc, "images", "phoneScreenshots")
         os.makedirs(out, exist_ok=True)
@@ -91,6 +92,11 @@ def run() -> None:
         ev("""(()=>{const r=call('insert_items','block:pmr446',1,'overwrite',state.lang); if (r.channels) state.info.channels=r.channels;
             for (const [n,z] of [['PMR',[1,2,3,4,5]],[state.lang==='cs'?'Hory':'Hiking',[2,3]]]) { zoneOp('add',n); zoneOp('assign',n,[z,true],(state.zones||[]).length-1); }
             closeZones(); state.dirty=false; document.querySelector('#hide-empty').checked=true; renderTable(); showPage('mem');})()""")
+        # hotový seznam znovu otevřít jako soubor → pak dvě úpravy = proužky a Přehled změn
+        ev("""(async()=>{const x=state.kw.save_image(); const b=x.toJs ? x.toJs() : x;
+            await openFile(new File([b],'uv5r-mini.img')); document.querySelector('#hide-empty').checked=true; renderTable();
+            for (const [n,name] of (state.lang==='cs'?[[2,'Chata'],[3,'Tabor']]:[[2,'Cabin'],[3,'Camp']])) {
+              openEditor(n); document.querySelector('#f-name').value=name; document.querySelector('#f-save').click(); } })()""")
         shot(1)
         ev("mobHold(grids.mem,2); mobHold(grids.mem,3); mobHold(grids.mem,4)")
         shot(2)

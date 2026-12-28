@@ -7,7 +7,7 @@
 **A modern tool for programming handheld radios — on the desktop, in the
 browser and on Android.**
 
-A native Qt (PySide6) GUI fork of [CHIRP](https://chirpmyradio.com) — 580+
+A native Qt (PySide6) GUI fork of [CHIRP](https://chirpmyradio.com) — 600+
 radios, Bluetooth&nbsp;LE for the Quansheng UV-K10 Pro and Baofeng UV-5R Mini, community channel
 blocks from GitHub and an interface in **18 languages**.
 
@@ -30,7 +30,7 @@ blocks from GitHub and an interface in **18 languages**.
 <img alt="Windows" src="https://img.shields.io/badge/Windows-0078D6?logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDBoMTEuNHYxMS40SDB6TTEyLjYgMEgyNHYxMS40SDEyLjZ6TTAgMTIuNmgxMS40VjI0SDB6TTEyLjYgMTIuNkgyNFYyNEgxMi42eiIvPjwvc3ZnPg%3D%3D">
 <img alt="macOS" src="https://img.shields.io/badge/macOS-6E6E73?logo=apple&logoColor=white">
 <a href="https://github.com/michalsiman/kreeket/releases?q=android&amp;expanded=true"><img alt="Android" src="https://img.shields.io/badge/Android-APK-3DDC84?logo=android&logoColor=white"></a>
-<img alt="Radios" src="https://img.shields.io/badge/radios-580%2B-orange">
+<img alt="Radios" src="https://img.shields.io/badge/radios-600%2B-orange">
 <img alt="Languages" src="https://img.shields.io/badge/languages-18-brightgreen">
 </p>
 
@@ -42,12 +42,13 @@ blocks from GitHub and an interface in **18 languages**.
 |---|---|---|
 | 🖥️ **Desktop app** | The full program for Windows, Linux, Raspberry Pi and macOS. USB cable and Bluetooth&nbsp;LE, online repeater blocks, signed automatic updates. | [Download](#download-ready-to-run) |
 | 🌐 **Web app** | Runs in the browser, nothing to install. Cable (Web Serial) and Bluetooth&nbsp;LE in Chrome and Edge; adapts to a phone screen. | [Open in browser](https://michalsiman.github.io/kreeket/) · [more](#try-it-in-your-browser-experimental) |
-| 📱 **Android app** | The web interface as a phone app, with its own USB (OTG cable) and Bluetooth&nbsp;LE connection to the radio. | [Download APK](https://github.com/michalsiman/kreeket/releases?q=android&expanded=true) · [more](#android-app-experimental) |
+| 📱 **Android app** | The same interface as a phone app, with its own USB (OTG cable) and Bluetooth&nbsp;LE connection to the radio, Czech repeaters online and built-in updates. | [Download APK](https://github.com/michalsiman/kreeket/releases?q=android&expanded=true) · [more](#android-app-experimental) |
 
 All three use the same CHIRP drivers, open and save the same `.img` and
 `.csv` files, share the channel blocks from
 [kreeket-blocks](https://github.com/michalsiman/kreeket-blocks) and speak the
-same 18 languages.
+same 18 languages. They also look the same and share one version number; a
+release may come out for the desktop only or for Android only.
 
 > ⚠️ **Very early development version.** KREEKET is a work in progress and
 > changes fast. Expect rough edges and keep a backup of your radio. Writing to
@@ -55,7 +56,12 @@ same 18 languages.
 
 <div align="center">
 <img src="docs/screenshots/en/memories.png" alt="Memory list" width="860">
-<br><sub>The memory list — edit right in the table, sort, select with checkboxes, move and insert rows</sub>
+<br><sub>The memory list — groups by zone above the table, the edit panel on the right, and an orange bar at every changed channel</sub>
+</div>
+
+<div align="center">
+<img src="docs/screenshots/en/phone.png" alt="KREEKET on Android" width="860">
+<br><sub>The same on a phone: memory list, channel editing, block library and reading over Bluetooth</sub>
 </div>
 
 ---
@@ -70,9 +76,17 @@ same 18 languages.
   marine VHF, airports, shared channels, repeaters… one JSON file per block in
   the public [kreeket-blocks](https://github.com/michalsiman/kreeket-blocks)
   repository. Download on demand, search, filter by country.
+- ↩️ **Undo and redo** — channel edits, zones and radio settings can be taken
+  back step by step (Ctrl+Z / Ctrl+Y). The scratch list has no undo yet.
+- 🔍 **List of changes** — changed channels are marked, and you see exactly what
+  changed before anything is written to the radio.
+- 📝 **Edit panel** — click a channel and edit it next to the table; with several
+  channels selected, a change applies to all of them.
+- 🗂️ **Groups and zones** — tabs with channel counts by zone or scan list. Zones
+  can be edited for the UV-5R Mini with the Open-UV5R-Mini firmware.
 - 📋 **Scratch list** — a workbench for channels: combine several blocks and
   files, filter, reorder, then drop them into the memories at any position.
-- 📻 **580+ radios over a USB cable** — every model CHIRP supports, the whole
+- 📻 **600+ radios over a USB cable** — every model CHIRP supports, the whole
   Quansheng line included.
 - 📶 **Bluetooth LE** — read and write the **Quansheng UV-K10 Pro** and the
   **Baofeng UV-5R Mini** without a cable, both **tested on real radios**.
@@ -113,8 +127,9 @@ flowchart LR
    frequencies.
 4. **Insert them** — choose a memory position and click *Insert* (or
    right-click a row in *Memories*). Check the result, fine-tune it in the
-   table, adjust the radio's *Settings*.
-5. **Write to the radio** — and save the image as a `.img` backup.
+   table or in the edit panel, and adjust the radio's own settings on the
+   *Radio* page.
+5. **Write to the radio** — the list of changes is shown first — and save the image as a `.img` backup.
 
 ## What is the Scratch list?
 
@@ -236,7 +251,7 @@ bright sunlight.
 </tr>
 <tr>
 <td><img src="docs/screenshots/en/channel-edit.png" alt="Edit channel"><br><sub><b>Edit channel</b> — every field, including radio-specific extras</sub></td>
-<td><img src="docs/screenshots/cs/memories.png" alt="Czech interface"><br><sub>The same memory list in Czech</sub></td>
+<td><img src="docs/screenshots/en/changes.png" alt="List of changes"><br><sub><b>List of changes</b> — what is different from the opened file or from the radio</sub></td>
 </tr>
 </table>
 
@@ -245,14 +260,15 @@ bright sunlight.
 **[michalsiman.github.io/kreeket](https://michalsiman.github.io/kreeket/)** —
 the same CHIRP core running in your browser (Python compiled to WebAssembly),
 nothing to install. Open an `.img` or `.csv`, edit memories (multi-select,
-right-click menu: move, insert, delete, clear), use the **temporary list** and
-the **block library**, change **radio settings** and per-channel extra options,
+right-click menu: move, insert, delete, clear) with **undo** and a **list of
+changes**, use the **scratch list** and the **block library**, change **radio settings** and per-channel extra options,
 create a blank image for your model and save it back — with the same colour
 themes as the desktop app. Everything stays on your computer. In Chrome or Edge
 it also **reads and writes the radio by cable** (Web Serial) — the same CHIRP
 drivers as the desktop app — and, as an experimental feature, **over
 Bluetooth LE** (Web Bluetooth) for the UV-K10 Pro and UV-5R Mini. Online
-repeater blocks stay in the desktop app for now.
+repeater blocks do not work in the browser, because their servers do not allow
+it; use the desktop or the Android app.
 
 ## Android app (experimental)
 
@@ -269,12 +285,16 @@ adds:
   that lists radios first.
 - The last radio models you used are offered first, together with the way you
   connected (cable or Bluetooth).
+- **Czech repeaters online** (prevadece.smoce.net) in the block library;
+  RepeaterBook stays in the desktop app.
+- **Updates in the app** — *Settings → App updates* finds a new version,
+  downloads it, checks its fingerprint and signature and opens the Android
+  installer.
 
 The APK does not come from Google Play: Android asks you to allow installing
 from this source, and Google Play Protect may warn about an unknown app
 (*More details → Install anyway*). A new version installs over the old one and
-keeps your data. The app does not update itself yet — check
-[Releases](https://github.com/michalsiman/kreeket/releases?q=android&expanded=true) for new builds.
+keeps your data.
 
 ## Download (ready-to-run)
 

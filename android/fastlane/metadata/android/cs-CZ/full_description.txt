@@ -4,6 +4,8 @@ KREEKET je program pro programování ručních radiostanic – stejné jádro j
 • USB kabel přes OTG redukci – běžné čipy programovacích kabelů (CH340, CP210x, FTDI, PL2303) fungují bez ovladačů.
 • Bluetooth LE – Quansheng UV-K10 Pro a Baofeng UV-5R Mini bez kabelu.
 • Přehledný seznam kanálů: klepnutím kanál upravíte, podržením jich vyberete víc – přesun, vkládání, mazání i hromadná úprava. TX frekvenci zadáte přímo.
+• Zpět a Znovu, označené změněné kanály a přehled změn před zápisem do rádia.
+• Skupiny kanálů podle zón nebo scan-listů.
 • Zóny kanálů pro Baofeng UV-5R Mini s firmwarem Open-UV5R-Mini.
 • Nastavení rádia a rozšířené volby kanálů podle modelu.
 • Bloky kanálů od komunity: PMR446, CB, radioamatérské simplexy, námořní VHF, sdílené kanály, převaděče – stačí vybrat a vložit.

@@ -8,7 +8,7 @@
 prohlížeči i na Androidu.**
 
 Fork [CHIRPu](https://chirpmyradio.com) s nativním rozhraním Qt (PySide6) —
-přes 580 radiostanic, Bluetooth&nbsp;LE pro Quansheng UV-K10 Pro a Baofeng UV-5R Mini, komunitní
+přes 600 radiostanic, Bluetooth&nbsp;LE pro Quansheng UV-K10 Pro a Baofeng UV-5R Mini, komunitní
 bloky kanálů z GitHubu a rozhraní v **18 jazycích**.
 
 [English](README.md) · **Čeština**
@@ -30,7 +30,7 @@ bloky kanálů z GitHubu a rozhraní v **18 jazycích**.
 <img alt="Windows" src="https://img.shields.io/badge/Windows-0078D6?logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDBoMTEuNHYxMS40SDB6TTEyLjYgMEgyNHYxMS40SDEyLjZ6TTAgMTIuNmgxMS40VjI0SDB6TTEyLjYgMTIuNkgyNFYyNEgxMi42eiIvPjwvc3ZnPg%3D%3D">
 <img alt="macOS" src="https://img.shields.io/badge/macOS-6E6E73?logo=apple&logoColor=white">
 <a href="https://github.com/michalsiman/kreeket/releases?q=android&amp;expanded=true"><img alt="Android" src="https://img.shields.io/badge/Android-APK-3DDC84?logo=android&logoColor=white"></a>
-<img alt="Radios" src="https://img.shields.io/badge/radiostanice-580%2B-orange">
+<img alt="Radios" src="https://img.shields.io/badge/radiostanice-600%2B-orange">
 <img alt="Languages" src="https://img.shields.io/badge/jazyky-18-brightgreen">
 </p>
 
@@ -42,12 +42,13 @@ bloky kanálů z GitHubu a rozhraní v **18 jazycích**.
 |---|---|---|
 | 🖥️ **Desktopová aplikace** | Plný program pro Windows, Linux, Raspberry Pi a macOS. USB kabel i Bluetooth&nbsp;LE, online bloky převaděčů, podepsané automatické aktualizace. | [Ke stažení](#ke-stažení-hned-ke-spuštění) |
 | 🌐 **Webová aplikace** | Běží v prohlížeči, nic se neinstaluje. Kabel (Web Serial) i Bluetooth&nbsp;LE v Chrome a Edge; přizpůsobí se i displeji telefonu. | [Otevřít v prohlížeči](https://michalsiman.github.io/kreeket/) · [více](#vyzkoušejte-v-prohlížeči-pokusná-verze) |
-| 📱 **Aplikace pro Android** | Webové rozhraní jako aplikace v telefonu, s vlastním připojením k rádiu přes USB (OTG kabel) i Bluetooth&nbsp;LE. | [Stáhnout APK](https://github.com/michalsiman/kreeket/releases?q=android&expanded=true) · [více](#aplikace-pro-android-pokusná-verze) |
+| 📱 **Aplikace pro Android** | Stejné rozhraní jako aplikace v telefonu, s vlastním připojením k rádiu přes USB (OTG kabel) i Bluetooth&nbsp;LE, převaděči ČR online a aktualizacemi přímo v aplikaci. | [Stáhnout APK](https://github.com/michalsiman/kreeket/releases?q=android&expanded=true) · [více](#aplikace-pro-android-pokusná-verze) |
 
 Všechny tři používají stejné ovladače CHIRPu, otevírají a ukládají stejné
 soubory `.img` a `.csv`, sdílejí bloky kanálů z
 [kreeket-blocks](https://github.com/michalsiman/kreeket-blocks) a mluví stejnými
-18 jazyky.
+18 jazyky. Vypadají také stejně a mají společné číslo verze; některé vydání
+může vyjít jen pro počítač nebo jen pro Android.
 
 > ⚠️ **Velmi raná vývojová verze.** KREEKET se rychle vyvíjí a ještě nemusí
 > být všechno doladěné. Mějte zálohu svého rádia — zápis do rádia může
@@ -55,7 +56,12 @@ soubory `.img` a `.csv`, sdílejí bloky kanálů z
 
 <div align="center">
 <img src="docs/screenshots/cs/memories.png" alt="Seznam pamětí" width="860">
-<br><sub>Seznam pamětí — úpravy přímo v tabulce, řazení, výběr zatržítky, přesun a vkládání řádků</sub>
+<br><sub>Seznam pamětí — nad tabulkou skupiny podle zón, vpravo panel úprav a u každého změněného kanálu oranžový proužek</sub>
+</div>
+
+<div align="center">
+<img src="docs/screenshots/cs/phone.png" alt="KREEKET na Androidu" width="860">
+<br><sub>Totéž v telefonu: seznam pamětí, úprava kanálu, knihovna bloků a čtení přes Bluetooth</sub>
 </div>
 
 ---
@@ -72,9 +78,17 @@ soubory `.img` a `.csv`, sdílejí bloky kanálů z
   jeden JSON soubor ve veřejném repozitáři
   [kreeket-blocks](https://github.com/michalsiman/kreeket-blocks). Stahují se
   na vyžádání, dají se prohledávat a filtrovat podle země.
+- ↩️ **Zpět a Znovu** — úpravy kanálů, zóny i nastavení rádia jde krok po kroku
+  vrátit (Ctrl+Z / Ctrl+Y). Dočasný seznam to zatím neumí.
+- 🔍 **Přehled změn** — změněné kanály jsou označené a před zápisem do rádia
+  vidíte přesně, co se změnilo.
+- 📝 **Panel úprav** — klepnete na kanál a upravíte ho vedle tabulky; při výběru
+  více kanálů platí změna pro všechny.
+- 🗂️ **Skupiny a zóny** — záložky s počty kanálů podle zón nebo scan-listů. Zóny
+  jde upravovat u UV-5R Mini s firmwarem Open-UV5R-Mini.
 - 📋 **Dočasný seznam** — pracovní plocha pro kanály: spojíte několik bloků
   a souborů, vyfiltrujete, seřadíte a vložíte do pamětí od libovolné pozice.
-- 📻 **Přes 580 radiostanic po USB kabelu** — všechny modely, které umí CHIRP,
+- 📻 **Přes 600 radiostanic po USB kabelu** — všechny modely, které umí CHIRP,
   včetně celé řady Quansheng.
 - 📶 **Bluetooth LE** — čtení i zápis **Quansheng UV-K10 Pro** a **Baofeng
   UV-5R Mini** bez kabelu, obojí **vyzkoušeno na skutečných rádiích**.
@@ -114,8 +128,9 @@ flowchart LR
    souboru, import obrazu/CSV z CHIRPu nebo obyčejného seznamu kmitočtů.
 4. **Vložte je** — vyberte pozici v pamětech a klikněte na *Vložit* (nebo
    pravým tlačítkem na řádek v *Pamětech*). Výsledek zkontrolujte, dolaďte
-   v tabulce a případně upravte *Nastavení rádia*.
-5. **Zapište do rádia** — a obraz si uložte jako zálohu `.img`.
+   v tabulce nebo v panelu úprav a případně změňte nastavení samotného rádia
+   na stránce *Rádio*.
+5. **Zapište do rádia** — nejdřív se ukáže přehled změn — a obraz si uložte jako zálohu `.img`.
 
 ## Co je Dočasný seznam?
 
@@ -236,7 +251,7 @@ přímém slunci.
 </tr>
 <tr>
 <td><img src="docs/screenshots/cs/channel-edit.png" alt="Úprava kanálu"><br><sub><b>Úprava kanálu</b> — všechna pole včetně voleb specifických pro rádio</sub></td>
-<td><img src="docs/screenshots/en/memories.png" alt="Anglické rozhraní"><br><sub>Tentýž seznam pamětí anglicky</sub></td>
+<td><img src="docs/screenshots/cs/changes.png" alt="Přehled změn"><br><sub><b>Přehled změn</b> — čím se liší od otevřeného souboru nebo od rádia</sub></td>
 </tr>
 </table>
 
@@ -245,14 +260,15 @@ přímém slunci.
 **[michalsiman.github.io/kreeket](https://michalsiman.github.io/kreeket/)** —
 stejné jádro CHIRP přímo v prohlížeči (Python zkompilovaný do WebAssembly),
 nic se neinstaluje. Otevřete `.img` nebo `.csv`, upravte paměti (výběr více
-řádků, menu na pravém tlačítku: posun, vložení, smazání, vyprázdnění),
-použijte **dočasný seznam** a **knihovnu bloků**, změňte **nastavení rádia**
+řádků, menu na pravém tlačítku: posun, vložení, smazání, vyprázdnění)
+s funkcí **Zpět** a **přehledem změn**, použijte **dočasný seznam** a **knihovnu bloků**, změňte **nastavení rádia**
 i rozšířené volby kanálů, založte prázdný obraz pro svůj model a uložte ho —
 se stejnými barevnými tématy jako desktop. Vše zůstává ve vašem počítači.
 V Chrome nebo Edge umí i **číst a zapisovat rádio kabelem** (Web Serial) —
 stejnými ovladači CHIRPu jako desktopová aplikace – a pokusně i **přes
 Bluetooth LE** (Web Bluetooth) u UV-K10 Pro a UV-5R Mini. Online bloky
-převaděčů zatím zůstávají v desktopové aplikaci.
+převaděčů v prohlížeči nefungují, jejich servery to nepovolují; použijte
+aplikaci pro počítač nebo pro Android.
 
 ## Aplikace pro Android (pokusná verze)
 
@@ -268,12 +284,15 @@ Je to stejné rozhraní jako webová verze, uspořádané pro telefon, a navíc 
   rádia nahoře.
 - Naposledy použité modely rádií nabízí přednostně, i se způsobem připojení
   (kabel nebo Bluetooth).
+- **Převaděče ČR online** (prevadece.smoce.net) v knihovně bloků;
+  RepeaterBook zůstává v aplikaci pro počítač.
+- **Aktualizace přímo v aplikaci** — *Nastavení → Aktualizace aplikace* najde
+  novou verzi, stáhne ji, ověří otisk i podpis a otevře instalátor Androidu.
 
 APK není z Google Play: Android se zeptá, jestli povolit instalaci z tohoto
 zdroje, a Google Play Protect může varovat před neznámou aplikací (*Další
 podrobnosti → Přesto nainstalovat*). Nová verze se nainstaluje přes starou a
-data zůstanou. Sama se zatím neaktualizuje — nové verze hledejte ve
-[vydáních](https://github.com/michalsiman/kreeket/releases?q=android&expanded=true).
+data zůstanou.
 
 ## Ke stažení (hned ke spuštění)
 

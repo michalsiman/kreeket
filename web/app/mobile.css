@@ -345,6 +345,9 @@ input[type=checkbox], input[type=radio] { min-height: 0; accent-color: var(--acc
 .zone-members { height: auto; max-height: 34dvh; border: none; border-radius: 14px; background: var(--elev); padding: 4px 14px; }
 .zone-members label { min-height: 44px; gap: 12px; }
 .zone-cols .toolbar button { flex: 1; }
+/* bílé okno: políčka a karty odlišit od pozadí (tmavý motiv je odlišuje sám) */
+[data-theme="light"] #rw-dlg { --elev: #F3F6F5; }
+#rw-recent { margin-bottom: 14px; }
 #rw-model { height: 30dvh; }
 #zone-list option:checked, #rw-model option:checked { background: linear-gradient(var(--accent-bg), var(--accent-bg)); border-radius: 8px; -webkit-text-fill-color: var(--accent); font-weight: 600; }
 #rw-dlg .dlg-btns, #upd-dlg .dlg-btns { flex-wrap: wrap; }

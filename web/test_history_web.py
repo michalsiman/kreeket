@@ -6,6 +6,7 @@ import base64
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -16,7 +17,13 @@ import websocket
 
 SITE, OUT = sys.argv[1], (sys.argv[2] if len(sys.argv) > 2 else "")
 THEME = sys.argv[3] if len(sys.argv) > 3 else "dark"
-P1, P2 = (8767, 9334) if THEME == "dark" else (8768, 9335)
+def _free_port():
+    with socket.socket() as k:
+        k.bind(("127.0.0.1", 0))
+        return k.getsockname()[1]
+
+
+P1, P2 = _free_port(), _free_port()      # vlastní porty: světlý a tmavý běh současně
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 if OUT:
     os.makedirs(OUT, exist_ok=True)
@@ -248,6 +255,21 @@ try:
                 if (!selFits(s)) bad.push(l+' '+s.selectedOptions[0].textContent); } } }
             setLang(was); showPage('mem'); return [...new Set(bad)];})()""")
         check(not bad, f"rozbalovací seznamy při šířce {w}: šipka i text {bad}")
+
+    # dlouhé názvy modelů: celé v seznamu i v „Naposledy použité“
+    for w, h, mob in ((1464, 875, False), (360, 800, True)):
+        size(w, h, mob)
+        r = ev("""(async()=>{openRw('read'); showModelPicker(true); await new Promise(r=>setTimeout(r,300)); const s=$('#rw-model');
+            const ids=[...s.options].sort((a,b)=>b.textContent.length-a.textContent.length).slice(0,2).map(o=>o.value);
+            const o=[...s.options].find(o=>/Open-UV5R-Mini/.test(o.textContent)); ids.unshift(o.value);
+            const keep=localStorage.getItem('kreeket.recent'); ids.slice().reverse().forEach(id=>rememberModel(id,'ble')); renderRecent();
+            s.value=ids[0]; o.scrollIntoView({block:'nearest'});
+            const cut=$$('#rw-recent .rc-name').filter(e=>e.scrollWidth>e.clientWidth || getComputedStyle(e).textOverflow==='ellipsis').map(e=>e.textContent);
+            const res=[s.scrollWidth-s.clientWidth, cut, $$('#rw-recent .rc-name').length, $('#rw-dlg').scrollWidth-$('#rw-dlg').clientWidth];
+            if (keep===null) localStorage.removeItem('kreeket.recent'); else localStorage.setItem('kreeket.recent',keep); return res;})()""")
+        shot(f"06-models-{w}")
+        check(r[:2] == [0, []] and r[2] >= 2 and r[3] == 0, f"názvy modelů celé při šířce {w}: {r}")
+        ev("$('#rw-dlg').close(); renderRecent()")
 
     # --- telefon ---
     size(412, 840, True)

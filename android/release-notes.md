@@ -1,9 +1,14 @@
-**KREEKET pro Android – zkušební verze 29**
+**KREEKET pro Android – zkušební verze 30**
+
+- **Celé názvy rádií:** dlouhý název se v seznamu modelů i v „Naposledy použité“ zalomí na další řádek. Dřív utíkal za okraj nebo končil třemi tečkami.
+- **Načíst z rádia:** ve světlém motivu jsou políčka a naposledy použitá rádia zase odlišená od bílého pozadí.
+
+Vyzkoušeno v emulátoru, na telefonu s rádiem ne – mějte prosím zálohu rádia.
+
+Z verze 29:
 
 - **Aktualizace aplikace napoprvé:** na některých telefonech skončil první pokus hláškou „Stahování zrušeno“ a povedl se až druhý. Stažená verze se teď otevře v běžném instalátoru Androidu, kde klepnete na *Aktualizovat*. Když instalaci nepotvrdíte, jde hned zopakovat bez nového stahování.
 - Na tuhle verzi ještě aktualizuje ta stará, takže se první pokus může naposledy nepovést. Pak to zkuste znovu, nebo stáhněte APK odtud.
-
-Vyzkoušeno v emulátoru, na telefonu s rádiem ne – mějte prosím zálohu rádia.
 
 Z verze 28:
 

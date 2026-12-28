@@ -215,6 +215,15 @@ def main() -> None:
     # nadpis stránky se neuřízne
     hd = ev("(()=>{const h=document.querySelector('#title'); return [h.textContent, h.scrollWidth <= h.clientWidth];})()")
     check(hd[0] and hd[1], f"nadpis Dočasného seznamu celý {hd}")
+    # rozbalovací seznamy: šipka dál od okraje, zvolený text celý
+    sl = ev("""(()=>{const bad=[]; let n=0; for (const p of ['blocks','settings']) { showPage(p); $('#page-blocks').classList.remove('detail');
+      for (const s of $$('#page-'+p+' select')) { if (!s.offsetParent) continue; n++;
+        if (!/100% - 1[24]px/.test(getComputedStyle(s).backgroundPosition) || !selFits(s)) bad.push(s.id); } }
+      return [n, bad];})()""")
+    check(sl[0] >= 4 and not sl[1], f"rozbalovací seznamy: šipka i text {sl}")
+    shot("a05b-set.png")
+    ev("showPage('blocks')")
+    shot("a05c-blocks.png")
 
     # O programu: štítek aplikace pro Android, verze s buildem, novinky jen odkazem na vydání pro Android
     ev("showPage('about')")

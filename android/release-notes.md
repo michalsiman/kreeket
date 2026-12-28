@@ -1,9 +1,15 @@
-**KREEKET pro Android – zkušební verze 26**
+**KREEKET pro Android – zkušební verze 27**
+
+- **Rozbalovací seznamy:** šipka je dál od pravého okraje políčka.
+- **Zvolený text je vidět celý:** země a kategorie v knihovně bloků, vzhled a jazyk v Nastavení, Dup/TX v úpravě kanálu. Když se nevejde vedle, je na dalším řádku.
+- **Vyhledávání:** příliš dlouhá nápověda končí třemi tečkami místo useknutého písmene.
+
+Vyzkoušeno v emulátoru, na telefonu s rádiem ne – mějte prosím zálohu rádia.
+
+Z verze 26:
 
 - **Poznámka u kanálu** má na telefonu vlastní řádek. Dřív se na úzkém displeji zalomila doprostřed řádku s údaji.
 - **Nadpis Dočasného seznamu** se na telefonu neuřízne.
-
-Vyzkoušeno v emulátoru, na telefonu s rádiem ne – mějte prosím zálohu rádia.
 
 Z verze 25:
 

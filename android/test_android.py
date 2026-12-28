@@ -161,6 +161,13 @@ def main() -> None:
     ev("androidBack()")
     size = ev("state.kw.save_image().toJs().length")
     check(size and size > 4000, f"uložení obrazu vrací bajty ({size} B)")
+    # poznámka kanálu má na telefonu vlastní řádek
+    ev("showPage('mem')")
+    nt = ev("""(()=>{const c=state.info.channels.find(c=>!c.empty), was=c.comment; c.comment='70 cm FM simplex (IARU R1)'; renderTable();
+      const e=document.querySelector(`#mem-table tr[data-n="${c.number}"] .nt`);
+      const r=e ? [e.textContent, e.scrollWidth <= e.clientWidth, e.offsetHeight < 24] : null;
+      c.comment=was; renderTable(); return r;})()""")
+    check(nt == ["70 cm FM simplex (IARU R1)", True, True], f"poznámka kanálu na jednom vlastním řádku {nt}")
 
     # prázdný obraz UV-K10 Pro a jeho nastavení (paleta barev)
     ev("state.dirty=false; showPage('models')")
@@ -205,6 +212,9 @@ def main() -> None:
       const r=document.createRange(); r.selectNodeContents(s); const lines=r.getClientRects().length;
       return [s.scrollHeight <= s.clientHeight + 1 && s.scrollWidth <= s.clientWidth + 1, lines];})()""")
     check(nav[0] and nav[1] <= 2, f"spodní lišta: popisek Dočasný seznam celý {nav}")
+    # nadpis stránky se neuřízne
+    hd = ev("(()=>{const h=document.querySelector('#title'); return [h.textContent, h.scrollWidth <= h.clientWidth];})()")
+    check(hd[0] and hd[1], f"nadpis Dočasného seznamu celý {hd}")
 
     # O programu: štítek aplikace pro Android, verze s buildem, novinky jen odkazem na vydání pro Android
     ev("showPage('about')")

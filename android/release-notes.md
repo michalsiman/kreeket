@@ -1,4 +1,11 @@
-**KREEKET pro Android – zkušební verze 25**
+**KREEKET pro Android – zkušební verze 26**
+
+- **Poznámka u kanálu** má na telefonu vlastní řádek. Dřív se na úzkém displeji zalomila doprostřed řádku s údaji.
+- **Nadpis Dočasného seznamu** se na telefonu neuřízne.
+
+Vyzkoušeno v emulátoru, na telefonu s rádiem ne – mějte prosím zálohu rádia.
+
+Z verze 25:
 
 - **Zpět a Znovu:** v nabídce ⋮, po úpravě nebo smazání kanálu je tlačítko Zpět i přímo v hlášce. Vrací úpravy kanálů, zóny i nastavení rádia. Dočasný seznam je zatím nemá.
 - **Přehled změn:** změněné kanály mají barevný proužek a seznam změn se ukáže i před zápisem do rádia. Zapisuje se dál celý obsah, nejen změny.

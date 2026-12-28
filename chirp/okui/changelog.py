@@ -15,6 +15,16 @@ from chirp.okui import APP_VERSION
 
 # (verze, [body změn])
 ENTRIES: list[tuple[str, list[str]]] = [
+    ("0.2.0-beta.11", [
+        "Důležitá oprava: u některých rádií (Wouxun řady KG, Rocky Talkie) "
+        "se při otevření obrazu nebo čtení z rádia mohly potichu poškodit "
+        "tóny CTCSS, a to i u kanálů, které jste neměnili. Chyba byla ve "
+        "verzích od beta.2. Pokud jste s nimi do takového rádia zapisovali, "
+        "zkontrolujte tóny kanálů.",
+        "Wouxun KG-935G, KG-UV980P a příbuzné: uložení nastavení už "
+        "neposune frekvenci VFO o 10 Hz.",
+        "Jádro je sloučené s CHIRPem z 26. 12. 2026.",
+    ]),
     ("0.2.0-beta.10", [
         "Zpět a Znovu: tlačítka nad tabulkou nebo Ctrl+Z a Ctrl+Y. Vrací "
         "úpravy kanálů, zóny i nastavení rádia. Dočasný seznam je zatím "

@@ -195,3 +195,14 @@ def test_rows():
     assert got[1]["text"].startswith("hist.removed: 145.07500")
     for key in ("hist.moved", "hist.new", "hist.removed", "hist.other"):
         assert key in i18n.STRINGS
+
+
+@pytest.mark.parametrize("name", [
+    "Rocky_Talkie_RT5WV1.img", "Wouxun_KG-UV8E.img",
+    "Wouxun_KG-UV96G.img", "Wouxun_KG-WV50.img"])
+def test_read_keeps_image(name):
+    """Pouhé otevření a načtení kanálů nesmí obraz změnit (příznaky CTCSS)."""
+    radio = backend.open_image(os.path.join(IMAGES, name))
+    raw = radio.get_mmap().get_packed()
+    backend.read_channels(radio)
+    assert radio.get_mmap().get_packed() == raw

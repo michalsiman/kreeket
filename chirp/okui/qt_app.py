@@ -44,7 +44,7 @@ from PySide6.QtWidgets import (QApplication, QBoxLayout, QMainWindow, QWidget, Q
 
 from chirp.okui import (APP_NAME, APP_VERSION, backend, blocks, updater,
                         i18n, zones)
-from chirp.okui import blockformat, history, paths
+from chirp.okui import blockformat, history, parts, paths
 from chirp.okui import qt_look as look
 from chirp.okui import theme as T
 from chirp.okui.qt_look import ActBar, Chip, Fold, Switch, qss
@@ -371,7 +371,7 @@ class ChannelModel(QAbstractTableModel):
         if col == COL_OFF:
             return c.offset or 0
         if col == COL_CTC:
-            return c.rtone if c.tmode in ("Tone", "TSQL") else -1.0
+            return c.tone if c.tmode in ("Tone", "TSQL") else -1.0
         if col == COL_NUM:
             return c.number
         return self._display(c, col).lower()
@@ -477,7 +477,7 @@ class ChannelModel(QAbstractTableModel):
         if col == COL_TONE:
             return c.tmode or ""
         if col == COL_CTC:
-            return f"{c.rtone:g}" if c.tmode in ("Tone", "TSQL") else ""
+            return f"{c.tone:g}" if c.tmode in ("Tone", "TSQL") else ""
         if col == COL_POWER:
             return c.power or ""
         if col == COL_ZONES:
@@ -516,7 +516,7 @@ class ChannelModel(QAbstractTableModel):
         if col == COL_TONE:
             return c.tmode or ""
         if col == COL_CTC:
-            return f"{c.rtone:g}" if c.tmode in ("Tone", "TSQL") else ""
+            return f"{c.tone:g}" if c.tmode in ("Tone", "TSQL") else ""
         if col == COL_POWER:
             return c.power or ""
         if col == COL_COMMENT:
@@ -666,7 +666,10 @@ class ChannelModel(QAbstractTableModel):
                 new.mode = text or "FM"
             elif col == COL_TONE:
                 new.tmode = text
-                if text and new.rtone <= 0:
+                if text in ("Tone", "TSQL") and text != c.tmode:
+                    # tón, který byl vidět, zůstane i v novém režimu
+                    new.rtone = new.ctone = c.tone if c.tone > 0 else 88.5
+                elif text and new.rtone <= 0:
                     new.rtone = new.ctone = 88.5
             elif col == COL_CTC:
                 tone = float((text or "88.5").replace(",", "."))
@@ -1362,6 +1365,8 @@ class _ChannelForm:
 
         modes = list(getattr(app.features, "valid_modes", None)
                      or ["FM", "NFM", "AM"])
+        if channel.mode and channel.mode not in modes:
+            modes.append(channel.mode)      # LSB apod.: ukaž, co v rádiu je
 
         self.e_name = QLineEdit(channel.name or "")
         self.e_freq = QLineEdit(channel.freq_mhz)   # už hotový řetězec / ""
@@ -1393,12 +1398,19 @@ class _ChannelForm:
         self.e_mode.addItems(modes)
         self._set_combo(self.e_mode, modes, channel.mode or "FM")
         self.e_tone = QComboBox()
-        self.e_tone.addItems([o or "—" for o in COMBO_COLS[COL_TONE]])
-        self._set_combo(self.e_tone, COMBO_COLS[COL_TONE], channel.tmode or "")
+        self._tones = list(COMBO_COLS[COL_TONE])
+        self.e_tone.addItems([o or "—" for o in self._tones])
+        if channel.tmode and channel.tmode not in self._tones:
+            # DTCS a Cross se tu nenastavují, ale musí být vidět a zůstat
+            self._tones.append(channel.tmode)
+            self.e_tone.addItem(channel.tmode + (
+                f" {channel.dtcs:03d}" if channel.tmode.startswith("DTCS")
+                and channel.dtcs else ""))
+        self._set_combo(self.e_tone, self._tones, channel.tmode or "")
         self.e_ctc = QComboBox()
         self.e_ctc.addItems([o or "—" for o in CTCSS_OPTS])
-        cur_ctc = (f"{channel.rtone:g}"
-                   if channel.tmode in ("Tone", "TSQL") and channel.rtone
+        cur_ctc = (f"{channel.tone:g}"
+                   if channel.tmode in ("Tone", "TSQL") and channel.tone
                    else "")
         self._set_combo(self.e_ctc, CTCSS_OPTS, cur_ctc)
         self.e_comment = QLineEdit(channel.comment or "")
@@ -1456,7 +1468,35 @@ class _ChannelForm:
         self.e_freq.textChanged.connect(self._update_dup_ui)
         self.e_off.textChanged.connect(self._update_dup_ui)
         self._update_dup_ui()
+        self.untouched()
         return side.rowCount() > 0
+
+    def _state(self) -> dict:
+        """Co je právě v políčkách; ``dup`` a ``tone`` patří k sobě."""
+        def val(w):
+            if isinstance(w, QLineEdit):
+                return w.text()
+            if isinstance(w, QComboBox):
+                return w.currentIndex()
+            return w.value() if isinstance(w, QSpinBox) else w.isChecked()
+
+        out = {"name": val(self.e_name), "freq": val(self.e_freq),
+               "mode": val(self.e_mode), "comment": val(self.e_comment),
+               "dup": (val(self.e_dup), val(self.e_off), val(self.e_freq)),
+               "tone": (val(self.e_tone), val(self.e_ctc)),
+               "power": val(self.e_power) if self.e_power else None}
+        out.update({"x:" + k: val(w) for k, (w, _i) in self.e_extra.items()})
+        return out
+
+    def untouched(self) -> None:
+        """Políčka teď odpovídají kanálu. Co uživatel od té chvíle nezmění,
+        to :meth:`result_channel` nechá v kanálu tak, jak bylo – formulář
+        všechno zobrazit neumí (DTCS, split, neznámé hodnoty ovladače)."""
+        self._initial = self._state()
+
+    def _touched(self) -> set:
+        now = self._state()
+        return {k for k, v in now.items() if v != self._initial.get(k)}
 
     @staticmethod
     def _mhz_or_none(txt):
@@ -1521,6 +1561,8 @@ class _ChannelForm:
             return w
         if kind == "list":
             opts = list(item.get("choices") or [])
+            if val is not None and str(val) not in opts:
+                opts.append(str(val))
             w = QComboBox()
             w.addItems(opts)
             w._opts = opts
@@ -1538,11 +1580,11 @@ class _ChannelForm:
 
     def _read_extra(self, base):
         """Vrátí nový seznam extra dictů s hodnotami z editorů (nemutuje base)."""
-        out = []
+        out, touched = [], self._touched()
         for item in (getattr(base, "extra", None) or []):
             it = dict(item)
             pair = self.e_extra.get(item["name"])
-            if pair is not None:
+            if pair is not None and "x:" + item["name"] in touched:
                 w = pair[0]
                 kind = item.get("kind")
                 try:
@@ -1559,42 +1601,51 @@ class _ChannelForm:
             out.append(it)
         return out
 
-    def result_channel(self, base, remember=True):
-        """Vrátí nový Channel dle formuláře (None při chybné frekvenci)."""
-        new = replace(base)
-        new.name = self.e_name.text().strip()
-        freq_txt = self.e_freq.text().strip()
-        try:
-            new.freq = _parse_mhz(freq_txt) if freq_txt else None
-            off_txt = self.e_off.text().strip()
-            new.offset = _parse_mhz(off_txt) or 0 if off_txt else 0
-            ctc_txt = CTCSS_OPTS[self.e_ctc.currentIndex()]
-            if ctc_txt:
-                new.rtone = new.ctone = float(ctc_txt)
-        except ValueError:
-            return None
+    def _read_dup(self, new, remember) -> bool:
+        """Posun nebo TX frekvence z formuláře; False = není úplná."""
+        txt = self.e_off.text().strip()
+        new.offset = _parse_mhz(txt) or 0 if txt else 0
         dup = self._cur_dup()
         if dup in ("", "off"):
             new.duplex, new.offset = dup, 0
+        elif not new.offset or (dup == "tx" and not new.freq):
+            return False
         elif dup == "tx":
-            if not new.offset or not new.freq:
-                return None
             new.duplex, new.offset = backend.tx_to_duplex(
                 new.freq, new.offset, self._valid_dup)
         else:
-            if not new.offset:
-                return None
             new.duplex = dup
-        if not remember:
-            pass
-        elif dup == "tx":
+        if remember and dup == "tx":
             set_cfg(CFG_TX_ENTRY, "tx")
-        elif dup in ("+", "-"):
+        elif remember and dup in ("+", "-"):
             set_cfg(CFG_TX_ENTRY, "ofs")
-        new.mode = self.e_mode.currentText() or "FM"
-        new.tmode = COMBO_COLS[COL_TONE][self.e_tone.currentIndex()]
-        new.comment = self.e_comment.text().strip()
-        if self.e_power is not None:
+        return True
+
+    def result_channel(self, base, remember=True):
+        """Vrátí nový Channel dle formuláře (None při chybné frekvenci)."""
+        new, touched = replace(base), self._touched()
+        if "name" in touched:
+            new.name = self.e_name.text().strip()
+        if "comment" in touched:
+            new.comment = self.e_comment.text().strip()
+        try:
+            if "freq" in touched:
+                txt = self.e_freq.text().strip()
+                new.freq = _parse_mhz(txt) if txt else None
+            if "dup" in touched and not self._read_dup(new, remember):
+                return None
+            if "tone" in touched:
+                new.tmode = self._tones[self.e_tone.currentIndex()]
+                txt = CTCSS_OPTS[self.e_ctc.currentIndex()]
+                if txt:
+                    new.rtone = new.ctone = float(txt)
+        except ValueError:
+            return None
+        if "mode" in touched:
+            new.mode = self.e_mode.currentText() or "FM"
+        elif base.empty:
+            new.mode = new.mode or self.e_mode.currentText() or "FM"
+        if self.e_power is not None and ("power" in touched or base.empty):
             new.power = self._powers[self.e_power.currentIndex()]
         new.extra = self._read_extra(base)
         if self.e_zones is not None:
@@ -1822,7 +1873,7 @@ class BulkEditDialog(FramedDialog):
             combo(COMBO_COLS[COL_TONE], cur=first.tmode if first else None))
         row(t("ch.col.ctcss"), "rtone", combo(
             [o for o in CTCSS_OPTS if o],
-            cur=(f"{first.rtone:g}" if first and first.tmode else "88.5")))
+            cur=(f"{first.tone:g}" if first and first.tmode else "88.5")))
         names = [z[0] for z in zones.get(getattr(app, "radio", None)) or []]
         if names:
             row(t("zone.bulk_add"), "zone_add", combo(names))
@@ -1975,13 +2026,16 @@ class GroupBar(QScrollArea):
                            QSizePolicy.Policy.Fixed)
         self.hide()
 
-    def fill(self, channels, current):
-        """Obnoví záložky; vrací platnou vybranou skupinu."""
+    def fill(self, channels, current, radio=None):
+        """Obnoví záložky; vrací platnou vybranou skupinu. Rádio s pamětí
+        rozdělenou na části má vpředu jejich přepínač."""
         items = history.groups(channels)
+        tabs = parts.tabs(radio, channels)
+        part = "p:%d" % parts.current(radio) if tabs else ""
         if current not in [g[0] for g in items]:
             current = ""
         used = len([c for c in channels if not c.empty])
-        sig = (items, current, used)
+        sig = (items, current, used, tabs, part)
         if sig == self._sig:
             return current
         self._sig = sig
@@ -1990,22 +2044,26 @@ class GroupBar(QScrollArea):
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(6)
         self._chips = []
-        for key, name, n in [["", t("grp.all"), used], *items]:
-            b = Chip(f"{name}  {n}")
-            b.setChecked(key == current)
+        rest = [["", t("grp.all"), used], *items] if items or not tabs else []
+        for key, name, n in [*tabs, *rest]:
+            b = Chip(f"{name}  {n}".replace("&", "&&"))
+            b.setChecked(key in (current, part) if key else not current)
             b.clicked.connect(lambda _c=False, k=key: self._pick(k))
             row.addWidget(b)
             self._chips.append((key, b))
         row.addStretch(1)
         self.setWidget(w)
         self.setFixedHeight(w.sizeHint().height() + 2)
-        self.setVisible(bool(items))
+        self.setVisible(bool(items or tabs))
         return current
 
     def _pick(self, key):
+        part = key.startswith("p:")
         for k, b in self._chips:
-            b.setChecked(k == key)
-        self._sig = (self._sig[0], key, self._sig[2])
+            if k.startswith("p:") == part:
+                b.setChecked(k == key)
+        if not part:
+            self._sig = (self._sig[0], key, *self._sig[2:])
         self._on_pick(key)
 
     def wheelEvent(self, e):             # kolečko posouvá do stran
@@ -2156,8 +2214,8 @@ class _PanelBulk(QWidget):
         self._combo("tmode", t("ch.col.tone"), COMBO_COLS[COL_TONE],
                     self._same(lambda c: c.tmode))
         self._combo("rtone", t("ch.col.ctcss"), [o for o in CTCSS_OPTS if o],
-                    self._same(lambda c: f"{c.rtone:g}" if c.tmode in
-                               ("Tone", "TSQL") and c.rtone else ""),
+                    self._same(lambda c: f"{c.tone:g}" if c.tmode in
+                               ("Tone", "TSQL") and c.tone else ""),
                     lambda v: {"rtone": float(v), "ctone": float(v)})
         names = [z[0] for z in zones.get(getattr(app, "radio", None)) or []]
         if names:
@@ -2370,6 +2428,7 @@ class EditPanel(QFrame):
         show.deleteLater()
         if same and not f.base.empty:     # rádio hodnoty nezměnilo
             f.base, f.last = fresh, show.last
+            f.untouched()
             self._key = [replace(fresh)]
         else:                             # zkrácený název, nové volby…
             QTimer.singleShot(0, self._again)
@@ -2829,13 +2888,17 @@ class KreeketWindow(QMainWindow):
                 lst.clearSelection()
             lst.blockSignals(False)
 
+    def _used_count(self):
+        """Obsazené paměti celého obrazu (i v částech, které nejsou vidět)."""
+        return (sum(1 for c in self.channels or () if not c.empty)
+                + parts.others_used(self.radio))
+
     def _nav_text(self, i):
         """Popisek položky menu; u Pamětí a Dočasného seznamu s počtem
         obsazených řádků v závorce."""
         label = self._nav_labels[i]
         if i == NAV_KANALY:
-            n = sum(1 for c in self.channels if not c.empty)
-            return f"{label} ({n})"
+            return f"{label} ({self._used_count()})"
         if i == NAV_TEMP:
             n = sum(1 for c in self.scratch if not c.empty)
             return f"{label} ({n})"
@@ -3095,13 +3158,25 @@ class KreeketWindow(QMainWindow):
         if self._nav != NAV_KANALY or self.model is None:
             return
         try:
-            self._group = self.groups.fill(self.channels, self._group)
+            self._group = self.groups.fill(self.channels, self._group,
+                                           self.radio)
         except (AttributeError, RuntimeError):
             return
         if self.model.group != self._group:
             self.model.set_group(self._group)
 
     def _on_group(self, key):
+        if key.startswith("p:"):
+            # rozepsané políčko v panelu patří ještě staré části
+            w = QApplication.focusWidget()
+            if w is not None:
+                w.clearFocus()
+            self.panel.flush()
+            self._group = ""
+            self._hist.show_part(self.radio, int(key[2:]))
+            self.model.set_group("")
+            QTimer.singleShot(0, self._reload_channels)   # záložka se právě kliká
+            return
         self._group = key
         if self.model is not None:
             self.model.set_group(key)
@@ -3942,11 +4017,10 @@ class KreeketWindow(QMainWindow):
         self._start(worker, comm=True, direction=t("comm.dir_detect"))
 
     def _radio_read_flow(self):
-        used = [c for c in self.channels if not c.empty] if self.channels \
-            else []
+        used = self._used_count()
         if used and get_flag(CFG_CONFIRM_RW, True):
             if not self._confirm(t("rw.read_title"),
-                                 t("rw.read_confirm", n=len(used))):
+                                 t("rw.read_confirm", n=used)):
                 return
         # Když bylo poslední spojení přes Bluetooth, čti zase bezdrátově.
         if self._conn_is_ble and self._ble_address:
@@ -3989,12 +4063,11 @@ class KreeketWindow(QMainWindow):
         if not self._radio_loaded():
             self.notify(t("save.nothing"))
             return
-        used = [c for c in self.channels if not c.empty] if self.channels \
-            else []
+        used = self._used_count()
         # bez kanálů lze zapsat třeba jen nastavení – ale vždy s dotazem,
         # protože paměti v rádiu se tím vyprázdní
         if not used or get_flag(CFG_CONFIRM_RW, True):
-            if not self._confirm_write(len(used)):
+            if not self._confirm_write(used):
                 return
         # Když bylo rádio načtené přes Bluetooth, zapíšeme také bezdrátově.
         if self._conn_is_ble and self._ble_address:
@@ -4010,7 +4083,7 @@ class KreeketWindow(QMainWindow):
             self.notify(t("rw.write_err", err="BLE: není nativní obraz rádia"))
             return
         address = self._ble_address
-        n_used = len([c for c in self.channels if not c.empty])
+        n_used = self._used_count()
         frozen = self._hist.freeze(radio, self.channels)
         self._set_status(t("conn.ble_writing"))
 
@@ -4047,7 +4120,7 @@ class KreeketWindow(QMainWindow):
         from chirp.okui import comm
         from chirp import directory
         channels = list(self.channels)
-        n_used = len([c for c in channels if not c.empty])
+        n_used = self._used_count()
         frozen = self._hist.freeze(self.radio, channels)
         self._set_status(t("rw.writing", dev=device))
         # Když je načtený nativní obraz STEJNÉHO modelu jako připojené rádio,
@@ -4703,7 +4776,8 @@ class KreeketWindow(QMainWindow):
         nastavení rádia. Jinak (záloha) vznikne generický CSV seznam.
         """
         used = [c for c in channels if not c.empty]
-        if not used:
+        n_used = len(used) + parts.others_used(radio)
+        if not n_used:
             self._conn_say(t("conn.read_empty", label=label))
             return
         try:
@@ -4730,7 +4804,7 @@ class KreeketWindow(QMainWindow):
             traceback.print_exc()
             self._conn_say(t("conn.read_err", err=exc))
             return
-        self._conn_say(t("conn.read_ok", n=len(used), label=label))
+        self._conn_say(t("conn.read_ok", n=n_used, label=label))
         self._select_nav(NAV_KANALY)
 
     # ======= sekce připojení k rádiu (vestavěná do Nastavení) =======
@@ -6589,7 +6663,7 @@ class KreeketWindow(QMainWindow):
             traceback.print_exc()
             self.notify(t("act.load_error", err=exc))
             return
-        used = len([c for c in self.channels if not c.empty])
+        used = self._used_count()
         self._set_status(t("act.loaded",
                           radio=f"{self.radio.VENDOR} {self.radio.MODEL}",
                           n=used, file=os.path.basename(path)))

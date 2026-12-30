@@ -293,6 +293,17 @@ def main() -> None:
         catch(e){return e.message;}})()""")
     check("port" in err.lower() or "nenalezen" in err.lower(), f"bez kabelu: {err}")
 
+    # rádio s pamětí na dvě části: záložky Left / Right
+    with open(os.path.join(ROOT, "tests", "images", "Yaesu_FT-8800.img"), "rb") as f:
+        b64 = base64.b64encode(f.read()).decode()
+    pt = ev(f"""(async()=>{{const s=atob('{b64}'); const u=new Uint8Array(s.length);
+        for (let i=0;i<s.length;i++) u[i]=s.charCodeAt(i);
+        state.dirty=false; await openFile(new File([u],'ft.img')); showPage('mem');
+        const tabs=()=>$$('#groups .grp').map(b=>b.textContent.trim()+(b.classList.contains('on')?'*':'')).join('|');
+        const a=tabs(); $('#groups .grp:nth-child(2)').click(); return [a, tabs(), usedCount()];}})()""")
+    check(pt == ["Left 34*|Right 36", "Left 34|Right 36*", 70], f"části paměti {pt}")
+    shot("a30-parts.png")
+
     test_updates(ev, check, shot)
 
     errs = [x for x in logs if x.startswith(("[error]", "[exception]")) and "kontrola aktualizací" not in x]

@@ -37,6 +37,7 @@ meta = {"rclass": "UV5RMiniOpen", "vendor": "Baofeng", "model": "UV-5R Mini",
         "variant": "Open-UV5R-Mini", "chirp_version": "daily-20260101"}
 with open(os.path.join(site, "o.img"), "wb") as f:
     f.write(raw + MAGIC + base64.b64encode(json.dumps(meta).encode()))
+shutil.copy(os.path.join(ROOT, "tests/images/Yaesu_FT-8800.img"), os.path.join(site, "p.img"))
 srv = subprocess.Popen([sys.executable, "-m", "http.server", str(P1), "--bind", "127.0.0.1"],
                        cwd=site, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 chrome = subprocess.Popen(
@@ -287,6 +288,25 @@ try:
     shot("10-phone-write")
     ev("$('#rw-dlg').close()")
     check(not ev("document.documentElement.scrollWidth>innerWidth"), "telefon: nic nepřetéká")
+    # --- rádio s pamětí na dvě části (Left / Right) ---
+    for w, h, mob in ((360, 800, True), (1464, 875, False)):
+        size(w, h, mob)
+        ev("(async()=>{state.dirty=false; const b=await (await fetch('p.img')).arrayBuffer(); await openFile(new File([b],'p.img'));})()")
+        tabs = "$$('#groups .grp').map(b=>b.innerText.replace(/\\s+/g,' ').trim()+(b.classList.contains('on')?'*':'')).join('|')"
+        check(ev(tabs) == "Left 34*|Right 36", f"části paměti jako záložky ({w}) {ev(tabs)}")
+        left = ev("JSON.stringify(state.info.channels)")
+        click("#groups .grp:nth-child(2)")
+        check(ev(tabs) == "Left 34|Right 36*" and ev("visibleNums(grids.mem).length") == 36 and ev("usedCount()") == 70, "přepnutí na Right")
+        shot(f"11-parts-{w}")
+        num = ev("state.info.channels.find(c=>!c.empty).number")
+        ev(f"grids.mem.sel=new Set([{num}]); memOp('erase')")
+        check(ev("state.hist.changed.join()") == str(num), "změna v části Right")
+        click("#groups .grp:nth-child(1)")
+        check(ev("JSON.stringify(state.info.channels)") == left and not ev("state.hist.changed.length") and ev("!$('#chg-btn').hidden || isMob()"), "část Left je beze změny, přehled změn zůstal")
+        check(f"Right {num}" in ev("changesHtml()"), "přehled změn říká, ve které části")
+        ev("historyStep(-1)")
+        check(ev(tabs) == "Left 34|Right 36*" and not ev("state.hist.undo"), "Zpět ukáže část, kde se měnilo")
+        check(not ev("document.documentElement.scrollWidth>innerWidth"), "nic nepřetéká")
     check(not errors, "žádná chyba JavaScriptu " + " ".join(errors[:3]))
 finally:
     chrome.kill(); srv.kill(); time.sleep(0.3)

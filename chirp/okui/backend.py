@@ -22,7 +22,7 @@ import unicodedata
 from chirp import directory, chirp_common
 from chirp.settings import (RadioSettingValueList, RadioSettingValueBoolean,
                             RadioSettingValueInteger, RadioSettingValueFloat)
-from chirp.okui import compat, zones
+from chirp.okui import compat, parts, zones
 
 
 @dataclass
@@ -71,6 +71,12 @@ class Channel:
     location: str = ""
     # názvy zón, ve kterých kanál je (None = rádio zóny nemá / neměnit)
     zones: Optional[list] = None
+
+    @property
+    def tone(self) -> float:
+        """Tón, který kanál opravdu používá: u TSQL je to ``ctone``
+        (``rtone`` tam může mít jakoukoli hodnotu, často 88.5)."""
+        return self.ctone if self.tmode == "TSQL" else self.rtone
 
     @property
     def freq_mhz(self) -> str:
@@ -481,6 +487,16 @@ def _apply_skip(mem, spec, rf=None) -> None:
             return
 
 
+def _one_tone(rf) -> bool:
+    return rf is not None and not getattr(rf, "has_ctone", True)
+
+
+def _fit_tsql(mem, rf) -> None:
+    """Rádio s jediným tónem bere tón pro TSQL z ``rtone``."""
+    if mem.tmode == "TSQL" and _one_tone(rf):
+        mem.rtone = mem.ctone
+
+
 def _mem_to_channel(mem, number: int | None = None, rf=None) -> Channel:
     """Převede ``chirp_common.Memory`` na zploštělý :class:`Channel`."""
     num = mem.number if number is None else number
@@ -500,7 +516,8 @@ def _mem_to_channel(mem, number: int | None = None, rf=None) -> Channel:
         offset=None if mem.offset is None else int(mem.offset),
         tmode=_tmode_to_str(mem),
         rtone=mem.rtone,
-        ctone=mem.ctone,
+        # rádia s jediným tónem (Yaesu…) ho mají i pro TSQL v rtone
+        ctone=mem.rtone if _one_tone(rf) else mem.ctone,
         dtcs=mem.dtcs,
         mode=mem.mode or "",
         power=str(mem.power) if mem.power else "",
@@ -514,6 +531,7 @@ def read_channels(radio) -> tuple[list[Channel], object]:
 
     Vrací (seznam kanálů, features), kde features je ``RadioFeatures``.
     """
+    radio = parts.mem(radio, fresh=True)
     rf = radio.get_features()
     lo, hi = rf.memory_bounds
     channels: list[Channel] = []
@@ -532,6 +550,7 @@ def read_channels(radio) -> tuple[list[Channel], object]:
 
 def read_one(radio, number: int) -> Channel:
     """Načte jeden kanál (paměť) – levné obnovení po úpravě buňky."""
+    radio = parts.mem(radio)
     try:
         mem = radio.get_memory(number)
     except Exception:
@@ -549,6 +568,7 @@ def read_one(radio, number: int) -> Channel:
 # ---- zápis kanálů do radia a uložení ---------------------------------
 
 def _find_empty_slots(radio, count: int) -> list[int]:
+    radio = parts.mem(radio)
     rf = radio.get_features()
     lo, hi = rf.memory_bounds
     slots: list[int] = []
@@ -570,6 +590,7 @@ def apply_channels_to_radio(radio, specs) -> tuple[int, list[str]]:
     Vrací (počet zapsaných, seznam varování). Nevalidní kanály přeskočí.
     ``duplex == "off"`` znamená příjem bez vysílání (RX only).
     """
+    radio = parts.mem(radio)
     rf = radio.get_features()
     warnings: list[str] = []
     slots = _find_empty_slots(radio, len(specs))
@@ -623,6 +644,7 @@ def _write_spec(radio, rf, slot: int, spec) -> tuple[bool, str | None]:
         mem.duplex = _coerce_duplex(rf, getattr(spec, "duplex", "") or "")
         mem.offset = int(getattr(spec, "offset", 0) or 0)
         _apply_tones(mem, spec)
+        _fit_tsql(mem, rf)
         lvl = pick_power(rf, getattr(spec, "power", ""))
         if lvl is not None:
             mem.power = lvl
@@ -750,6 +772,7 @@ def _apply_tones(mem, spec) -> None:
 
 def place_channels_at(radio, specs, start: int) -> tuple[int, list[str]]:
     """Vloží (přepíše) kanály do pamětí počínaje pozicí `start`."""
+    radio = parts.mem(radio)
     rf = radio.get_features()
     lo, hi = rf.memory_bounds
     warnings: list[str] = []
@@ -797,6 +820,13 @@ def _apply_extra_to_mem(mem, spec) -> None:
             pass
 
 
+def _put(mem, field: str, value) -> None:
+    """Nastaví jen to, co se liší: pevně dané položky kanálu (GMRS…) jinak
+    ovladač odmítne, i když se nemění."""
+    if getattr(mem, field, None) != value:
+        setattr(mem, field, value)
+
+
 def set_channel(radio, number: int, spec) -> tuple[bool, str | None]:
     """Upraví jeden konkrétní kanál (číslo paměti).
 
@@ -804,6 +834,7 @@ def set_channel(radio, number: int, spec) -> tuple[bool, str | None]:
     volby i bajty, které UI nemodeluje; upravené extra hodnoty z UI se zapíší
     zpět.
     """
+    radio = parts.mem(radio)
     rf = radio.get_features()
     name_len = getattr(rf, "valid_name_length", 8) or 8
     valid_modes = set(getattr(rf, "valid_modes", []) or [])
@@ -815,29 +846,37 @@ def set_channel(radio, number: int, spec) -> tuple[bool, str | None]:
         if mem is None or getattr(mem, "empty", False):
             mem = chirp_common.Memory()
             mem.number = number
-        mem.empty = False
-        mem.freq = int(spec.freq)
-        mem.name = ascii_name(getattr(spec, "name", ""), rf)[:name_len]
+        _put(mem, "empty", False)
+        _put(mem, "freq", int(spec.freq))
+        name = getattr(spec, "name", "") or ""
+        if name.strip() != (mem.name or "").strip():
+            # nezměněný název nech být, i když není v ASCII
+            _put(mem, "name", ascii_name(name, rf)[:name_len])
         try:
-            mem.comment = getattr(spec, "comment", "") or ""
+            _put(mem, "comment", getattr(spec, "comment", "") or "")
         except Exception:
             pass
         mode = getattr(spec, "mode", "") or "FM"
-        if valid_modes and mode not in valid_modes:
+        if valid_modes and mode not in valid_modes and mode != mem.mode:
             mode = "FM" if "FM" in valid_modes else next(iter(valid_modes))
-        mem.mode = mode
-        mem.duplex = _coerce_duplex(rf, getattr(spec, "duplex", "") or "")
-        mem.offset = int(getattr(spec, "offset", 0) or 0)
+        _put(mem, "mode", mode)
+        duplex = getattr(spec, "duplex", "") or ""
+        if duplex != mem.duplex:
+            mem.duplex = _coerce_duplex(rf, duplex)
+        _put(mem, "offset", int(getattr(spec, "offset", 0) or 0))
         tmode = getattr(spec, "tmode", "") or ""
-        mem.tmode = tmode
+        _put(mem, "tmode", tmode)
         if tmode:
-            mem.rtone = getattr(spec, "rtone", 88.5) or 88.5
-            mem.ctone = getattr(spec, "ctone", 88.5) or 88.5
+            ctone = getattr(spec, "ctone", 88.5) or 88.5
+            one = tmode == "TSQL" and _one_tone(rf)
+            _put(mem, "rtone",
+                 ctone if one else getattr(spec, "rtone", 88.5) or 88.5)
+            _put(mem, "ctone", ctone)
         if tmode == "DTCS" and getattr(spec, "dtcs", 0):
-            mem.dtcs = int(spec.dtcs)
+            _put(mem, "dtcs", int(spec.dtcs))
         lvl = pick_power(rf, getattr(spec, "power", ""))
         if lvl is not None:
-            mem.power = lvl
+            _put(mem, "power", lvl)
         _apply_skip(mem, spec, rf)
         _apply_extra_to_mem(mem, spec)
         msgs = radio.validate_memory(mem)
@@ -864,6 +903,7 @@ def bulk_edit(radio, numbers, changes: dict) -> tuple[int, list[str]]:
     ``changes`` obsahuje jen měněná pole: power, mode, tmode, rtone, ctone,
     dtcs, zone_add / zone_del (název zóny) a ``extra`` = {název volby: hodnota} (i „Scan skip" = SKIP_NAME).
     Ostatní hodnoty kanálů zůstanou. Vrací (počet změněných, varování)."""
+    radio = parts.mem(radio)
     fields = {k: v for k, v in changes.items() if k in BULK_FIELDS}
     extra = dict(changes.get("extra") or {})
     if fields.get("tmode") and "rtone" in fields and "ctone" not in fields:
@@ -901,6 +941,7 @@ def bulk_edit(radio, numbers, changes: dict) -> tuple[int, list[str]]:
 
 def delete_channel(radio, number: int) -> None:
     """Smaže (vyprázdní) paměť `number`."""
+    radio = parts.mem(radio)
     zones.set_for(radio, number, ())
     try:
         radio.erase_memory(number)
@@ -919,6 +960,7 @@ def _blank_mem(number: int = 0):
 
 
 def _read_all_raw(radio) -> list:
+    radio = parts.mem(radio)
     rf = radio.get_features()
     lo, hi = rf.memory_bounds
     return [radio.get_memory(i) for i in range(lo, hi + 1)]
@@ -926,6 +968,7 @@ def _read_all_raw(radio) -> list:
 
 def _rewrite(radio, mems) -> None:
     """Zapíše `mems` do pamětí od spodní hranice; zbytek vyprázdní."""
+    radio = parts.mem(radio)
     rf = radio.get_features()
     lo, hi = rf.memory_bounds
     cap = hi - lo + 1
@@ -941,6 +984,7 @@ def _rewrite(radio, mems) -> None:
 
 
 def _swap_raw(radio, a: int, b: int) -> None:
+    radio = parts.mem(radio)
     ma = radio.get_memory(a)
     mb = radio.get_memory(b)
     ma.number, mb.number = b, a
@@ -955,6 +999,7 @@ def move_block(radio, numbers, delta: int) -> tuple[set, bool]:
     Vrací (nová množina čísel vybraných pamětí, zda se něco posunulo).
     Vybraný blok drží tvar – nepřesune se přes jinou vybranou paměť.
     """
+    radio = parts.mem(radio)
     rf = radio.get_features()
     lo, hi = rf.memory_bounds
     numbers = set(numbers)
@@ -972,6 +1017,7 @@ def move_block(radio, numbers, delta: int) -> tuple[set, bool]:
 
 def insert_blanks(radio, at: int, count: int = 1) -> None:
     """Vloží `count` prázdných řádků od pozice `at`; konec přeteče pryč."""
+    radio = parts.mem(radio)
     mems = _read_all_raw(radio)
     rf = radio.get_features()
     lo, _ = rf.memory_bounds
@@ -983,6 +1029,7 @@ def insert_blanks(radio, at: int, count: int = 1) -> None:
 
 def delete_shift_up(radio, numbers) -> None:
     """Smaže vybrané paměti a posune zbytek nahoru (uzavře mezery)."""
+    radio = parts.mem(radio)
     numbers = set(numbers)
     mems = _read_all_raw(radio)
     keep = [m for m in mems if m.number not in numbers]
@@ -991,6 +1038,7 @@ def delete_shift_up(radio, numbers) -> None:
 
 def erase_in_place(radio, numbers) -> None:
     """Vyprázdní vybrané paměti bez posunu zbytku."""
+    radio = parts.mem(radio)
     for n in numbers:
         delete_channel(radio, n)
 

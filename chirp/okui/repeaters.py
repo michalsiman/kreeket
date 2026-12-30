@@ -186,6 +186,29 @@ def _rb_user_agent(contact: str) -> str:
     return f"{base}; {contact})" if contact else f"{base})"
 
 
+def _rb_open(req):
+    """Dotaz s tokenem: přesměrování se nesleduje, aby hlavička s tokenem
+    nikdy neodešla na jiný server (požadavek RepeaterBooku)."""
+    import urllib.request
+
+    class _NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *a, **k):
+            return None                 # → HTTPError s kódem 3xx
+
+    return urllib.request.build_opener(_NoRedirect).open(req, timeout=_TIMEOUT)
+
+
+def _rb_http_error(exc) -> str:
+    code = getattr(exc, "code", 0)
+    if code == 429:
+        wait = str((exc.headers or {}).get("Retry-After") or "").strip()
+        return ("RepeaterBook: příliš mnoho dotazů, zkuste to znovu "
+                + (f"za {wait} s." if wait.isdigit() else "později."))
+    if 300 <= code < 400:
+        return f"RepeaterBook: nečekané přesměrování ({code}), dotaz zastaven."
+    return f"RepeaterBook: stažení selhalo ({exc})."
+
+
 def _rb_num(v) -> int:
     try:
         return int(round(float(str(v).strip()) * 1_000_000))
@@ -255,10 +278,10 @@ def fetch_repeaterbook(
     if progress:
         progress("Stahuji z RepeaterBooku…", 10)
     try:
-        with urllib.request.urlopen(req, timeout=_TIMEOUT) as resp:
+        with _rb_open(req) as resp:
             raw = resp.read()
     except Exception as exc:
-        return FetchResult([], f"RepeaterBook: stažení selhalo ({exc}).")
+        return FetchResult([], _rb_http_error(exc))
 
     try:
         obj = json.loads(raw.decode("utf-8", "replace"))

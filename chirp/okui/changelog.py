@@ -15,6 +15,22 @@ from chirp.okui import APP_VERSION
 
 # (verze, [body změn])
 ENTRIES: list[tuple[str, list[str]]] = [
+    ("0.2.0-beta.13", [
+        "Důležitá oprava v programu pro počítač: když jste upravili kanál "
+        "(třeba jen název), mohl se potichu změnit jeho tón. U TSQL se "
+        "nastavil na 88.5, DCS a Cross se vypnuly. Zkontrolujte prosím tóny "
+        "kanálů, které jste v programu upravovali. Webu a Androidu se to "
+        "netýkalo.",
+        "Tabulka ukazuje u TSQL tón, který rádio opravdu používá.",
+        "Rádia s pamětí rozdělenou na části (Yaesu FT-8800, FT-8100, "
+        "FTM-350, BTECH UV-50X3, Kenwood TK, Icom IC-W32 a další) ukazovala "
+        "prázdný seznam nebo jen první část. Teď se části přepínají "
+        "záložkami nad tabulkou.",
+        "Nové rádio Alinco DR-635T a další volby kanálů pro AnyTone AT-5189.",
+        "Rádia s pevně danými kanály (GMRS, MURS): kanál jde přejmenovat "
+        "a měnit to, co rádio dovolí.",
+        "Jádro je sloučené s CHIRPem z 29. 12. 2026.",
+    ]),
     ("0.2.0-beta.12", [
         "Číslo verze je všude stejné: v aplikaci, na webu i ve vydáních na "
         "GitHubu. Každé vydání má vlastní číslo, takže některá čísla můžou "

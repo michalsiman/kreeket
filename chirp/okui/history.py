@@ -16,6 +16,7 @@ import logging
 import zlib
 
 from chirp import memmap
+from chirp.okui import parts
 
 LOG = logging.getLogger(__name__)
 MAX_STEPS = 100
@@ -39,12 +40,13 @@ def supported(radio) -> bool:
 
 
 def _take(radio):
-    """Stav obrazu: (druh, data, metadata)."""
+    """Stav obrazu: (druh, data, metadata, část paměti)."""
     if isinstance(getattr(radio, "memories", None), list):
-        return ("csv", copy.deepcopy(radio.memories), None)
+        return ("csv", copy.deepcopy(radio.memories), None, 0)
     meta = copy.deepcopy(dict(getattr(radio, "metadata", None) or {}))
     # přímo _mmap: get_mmap() některých Icomů bity obrazu překlápí
-    return ("map", zlib.compress(radio._mmap.get_packed(), 1), meta)
+    return ("map", zlib.compress(radio._mmap.get_packed(), 1), meta,
+            parts.current(radio))
 
 
 def _same(a, b) -> bool:
@@ -56,7 +58,7 @@ def _same(a, b) -> bool:
 
 
 def _put(radio, state) -> None:
-    kind, data, meta = state
+    kind, data, meta, _part = state
     if kind == "csv":
         radio.memories[:] = copy.deepcopy(data)
         return
@@ -78,8 +80,25 @@ class History:
         self._states, self._pos, self._ok = [], -1, False
         self._base = None
         self._token = object()           # patří k jednomu otevřenému obrazu
-        self.base_channels = []
+        self._bases, self._part = [[]], 0       # kanály všech částí paměti
         self.kind = "file"
+
+    @property
+    def base_channels(self) -> list:
+        """Výchozí kanály zobrazené části paměti."""
+        return self._bases[self._part] if self._part < len(self._bases) else []
+
+    @staticmethod
+    def _all_channels(radio, channels) -> list:
+        """Kanály všech částí; zobrazená část je přímo ``channels``."""
+        out = parts.read_all(radio) if parts.devices(radio) else [[]]
+        out[parts.current(radio)] = list(channels or [])
+        return copy.deepcopy(out)
+
+    def show_part(self, radio, index: int) -> None:
+        """Přepne zobrazenou část paměti (viz ``parts``)."""
+        parts.select(radio, index)
+        self._part = parts.current(radio)
 
     # ---- výchozí stav ----
     def start(self, radio, channels, kind="file") -> None:
@@ -88,14 +107,15 @@ class History:
         self.clear()
         self.kind = kind
         self._ok = supported(radio)
-        self.base_channels = copy.deepcopy(list(channels or []))
+        self._bases = self._all_channels(radio, channels)
+        self._part = parts.current(radio)
         if self._ok:
             self._base = _take(radio)
             self._states, self._pos = [self._base], 0
 
     def freeze(self, radio, channels):
         """Stav na začátku zápisu do rádia, viz :meth:`mark_written`."""
-        return (self._token, copy.deepcopy(list(channels or [])),
+        return (self._token, self._all_channels(radio, channels),
                 _take(radio) if self._ok else None)
 
     def mark_written(self, frozen) -> None:
@@ -103,7 +123,7 @@ class History:
         od něj. Když se mezitím otevřel jiný obraz, nedělá nic."""
         token, chans, state = frozen
         if token is self._token:
-            self.base_channels, self._base = chans, state
+            self._bases, self._base = chans, state
             self.kind = "radio"
 
     # ---- kroky ----
@@ -136,8 +156,11 @@ class History:
         """Zpět (-1) / Znovu (+1) přímo v obraze ``radio``."""
         if not (self.can_undo if delta < 0 else self.can_redo):
             return False
+        # ukaž část, ve které se vracená (opakovaná) úprava udělala
+        part = self._states[max(self._pos, self._pos + delta)][3]
         _put(radio, self._states[self._pos + delta])
         self._pos += delta
+        self.show_part(radio, part)
         return True
 
     # ---- přehled změn ----
@@ -154,7 +177,17 @@ class History:
     def changes(self, radio, channels, texts=None) -> list:
         """Rozdíly proti výchozímu stavu, viz :func:`diff`; na konci
         i změněné volby nastavení rádia."""
-        out = diff(self.base_channels, channels, texts)
+        labels = parts.names(radio)
+        if labels:
+            out = []
+            now = parts.read_all(radio)
+            now[parts.current(radio)] = channels
+            for i, label in enumerate(labels):
+                base = self._bases[i] if i < len(self._bases) else []
+                out += [dict(c, part=label)
+                        for c in diff(base, now[i], texts)]
+        else:
+            out = diff(self.base_channels, channels, texts)
         if self._ok and self._base[0] == "map":
             out += self._setting_changes(radio, bool(out))
         return out
@@ -368,6 +401,8 @@ def rows(changes, tr) -> list:
     out = []
     for c in changes:
         kind, num = c["kind"], nums_text(c.get("nums") or ())
+        if c.get("part"):
+            num = f"{c['part']} {num}"
         name = c.get("name") or ""
         if kind == "changed":
             text = " · ".join(

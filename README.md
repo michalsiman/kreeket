@@ -84,6 +84,8 @@ release may come out for the desktop only or for Android only.
   channels selected, a change applies to all of them.
 - 🗂️ **Groups and zones** — tabs with channel counts by zone or scan list. Zones
   can be edited for the UV-5R Mini with the Open-UV5R-Mini firmware.
+- 🎚️ **Radios with split memory** — left and right side, VHF and UHF or zones
+  (Yaesu FT-8800, BTECH UV-50X3, Kenwood TK…) are tabs above the table.
 - 📋 **Scratch list** — a workbench for channels: combine several blocks and
   files, filter, reorder, then drop them into the memories at any position.
 - 📻 **600+ radios over a USB cable** — every model CHIRP supports, the whole

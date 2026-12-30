@@ -696,7 +696,7 @@ def write_memories(ident: str, device: str, channels, baud=None,
     Vrací počet zapsaných kanálů. U stanic s nepodporovaným firmwarem
     (jen pro čtení) vyhodí ReadOnlyRadio.
     """
-    from chirp.okui import backend
+    from chirp.okui import backend, parts
     cls = _get_radio(ident)
     if getattr(cls, "VARIANT", "") == "unsupported":
         raise ReadOnlyRadio(
@@ -707,8 +707,7 @@ def write_memories(ident: str, device: str, channels, baud=None,
         radio.status_fn = progress
     try:
         radio.sync_in()                       # načti aktuální obraz
-        rf = radio.get_features()
-        lo, _hi = rf.memory_bounds
+        lo, _hi = parts.mem(radio).get_features().memory_bounds
         used = [c for c in channels if not getattr(c, "empty", False)]
         try:
             written, _warn = backend.place_channels_at(radio, used, lo)

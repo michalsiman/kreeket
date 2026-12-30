@@ -59,7 +59,7 @@ _serial_stub()
 os.environ.setdefault("CHIRP_TESTENV", "1")
 
 from chirp import chirp_common, directory  # noqa: E402
-from chirp.okui import backend, blocks, history, i18n, zones  # noqa: E402
+from chirp.okui import backend, blocks, history, i18n, parts, zones  # noqa: E402
 from chirp.okui.rcfg_names import rcfg_tr  # noqa: E402
 from chirp.okui import rgbcolor  # noqa: E402
 from chirp.okui import blockformat as bf  # noqa: E402
@@ -159,7 +159,7 @@ def models() -> str:
 
 # --- obraz rádia ------------------------------------------------------------
 def _features(radio) -> dict:
-    rf = radio.get_features()
+    rf = parts.mem(radio).get_features()
     lo, hi = rf.memory_bounds
     return {
         "vendor": radio.VENDOR, "model": radio.MODEL,
@@ -232,6 +232,8 @@ def _hist(chans=None, one=None, commit=True) -> dict:
     changed = sorted(HIST.changed_numbers(chans))
     return {"undo": HIST.can_undo, "redo": HIST.can_redo, "changed": changed,
             "on": bool(changed) or HIST.differs(radio),
+            "parts": parts.tabs(radio, chans), "part": parts.current(radio),
+            "others": parts.others_used(radio),
             "groups": history.groups(chans)}
 
 
@@ -240,7 +242,15 @@ def history_step(delta: int) -> str:
     if STATE["radio"] is None or not HIST.step(STATE["radio"], int(delta)):
         return _j({"ok": False})
     STATE["rs_radio"] = STATE["rs_tree"] = None      # strom patřil starému stavu
-    return _after_op([], commit=False)
+    return _info()
+
+
+def select_part(index: int) -> str:
+    """Přepne část paměti (Left / Right, VHF / UHF…)."""
+    if STATE["radio"] is None:
+        return _j({"ok": False})
+    HIST.show_part(STATE["radio"], int(index))
+    return _info()
 
 
 def changes(limit: int = 300) -> str:
@@ -900,7 +910,8 @@ def write_radio(link, progress, ble=False) -> str:
                    + (" [%s]" % tr if tr else "")})
     finally:
         pipe.close()
-    used = sum(1 for c in backend.read_channels(radio)[0] if not c.empty)
+    used = parts.others_used(radio) + sum(
+        1 for c in backend.read_channels(radio)[0] if not c.empty)
     HIST.mark_written(frozen)
     return _j({"ok": True, "used": used, "hist": _hist(commit=False)})
 
@@ -1036,7 +1047,7 @@ def insert_check(source: str, start: int, lang: str) -> str:
     items = _items(source, lang)
     if not items:
         return _j({"ok": False, "code": "empty"})
-    lo, hi = radio.get_features().memory_bounds
+    lo, hi = parts.mem(radio).get_features().memory_bounds
     start = int(start)
     if start < lo or start > hi:
         return _j({"ok": False, "code": "pos_invalid"})
@@ -1245,8 +1256,8 @@ def free_slot() -> int:
     radio = STATE["radio"]
     if radio is None:
         return 0
-    rf = radio.get_features()
-    lo, hi = rf.memory_bounds
+    radio = parts.mem(radio)
+    lo, hi = radio.get_features().memory_bounds
     for i in range(lo, hi + 1):
         try:
             if radio.get_memory(i).empty:

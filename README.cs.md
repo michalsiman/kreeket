@@ -86,6 +86,8 @@ může vyjít jen pro počítač nebo jen pro Android.
   více kanálů platí změna pro všechny.
 - 🗂️ **Skupiny a zóny** — záložky s počty kanálů podle zón nebo scan-listů. Zóny
   jde upravovat u UV-5R Mini s firmwarem Open-UV5R-Mini.
+- 🎚️ **Rádia s pamětí rozdělenou na části** — levá a pravá strana, VHF a UHF
+  nebo zóny (Yaesu FT-8800, BTECH UV-50X3, Kenwood TK…) jsou záložky nad tabulkou.
 - 📋 **Dočasný seznam** — pracovní plocha pro kanály: spojíte několik bloků
   a souborů, vyfiltrujete, seřadíte a vložíte do pamětí od libovolné pozice.
 - 📻 **Přes 600 radiostanic po USB kabelu** — všechny modely, které umí CHIRP,

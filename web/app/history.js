@@ -32,9 +32,11 @@ function numsText(nums) {
 function historyStep(delta) {
   if (!state.info || (state.page !== "mem" && state.page !== "radio")) return;
   if (!flushSettings()) return;                // rozdělané nastavení je taky krok
+  const before = state.hist.part;
   const res = call("history_step", delta);
   if (!res.ok) return;
-  state.info.channels = res.channels;
+  if (res.hist.part !== before) grids.mem.sel = new Set();   // úprava byla v jiné části
+  state.info = res;
   state.dirty = true;
   if (state.page === "radio") renderSettings();
   renderTable();
@@ -81,22 +83,42 @@ function inGroup(c) {
   const e = (c.extra || []).find((x) => SCAN.includes(x.name) && x.kind === "list");
   return !!e && String(e.value) === g.slice(2);
 }
+// část paměti (Left / Right, VHF / UHF…): každá má vlastní číslování i pásma
+function selectPart(i) {
+  if (i === state.hist.part) return;
+  const a = document.activeElement;            // rozepsané políčko patří staré části
+  if (a && a.closest("#panel")) a.blur();
+  const res = call("select_part", i);
+  if (!res.ok) return;
+  state.info = res;
+  state.group = "";
+  grids.mem.sel = new Set();
+  grids.mem.anchor = null;
+  state.scrFeatures = null;
+  renderTable();
+}
 function renderGroups() {
-  const items = state.hist.groups, box = $("#groups");
+  const items = state.hist.groups, box = $("#groups"), parts = state.hist.parts;
   if (state.group && !items.some((g) => g[0] === state.group)) state.group = "";
   const used = state.info.channels.filter((c) => !c.empty).length;
-  const all = [["", T("grp.all"), used], ...items];
-  const sig = JSON.stringify([all, state.group]);
-  box.hidden = !items.length;
-  $("#mem-main").classList.toggle("has-groups", items.length > 0);
+  const all = [...parts, ...(items.length || !parts.length ? [["", T("grp.all"), used], ...items] : [])];
+  const isOn = (key) => (key.startsWith("p:") ? key === `p:${state.hist.part}` : key === state.group);
+  const sig = JSON.stringify([all, state.group, state.hist.part]);
+  const show = items.length > 0 || parts.length > 0;
+  box.hidden = !show;
+  $("#mem-main").classList.toggle("has-groups", show);
   if (sig === state.groupSig) return;          // jinak by se ztratil právě probíhající klik
   state.groupSig = sig;
   box.replaceChildren(...all.map(([key, name, n]) => {
     const b = document.createElement("button");
     b.type = "button";
-    b.className = "grp" + (key === state.group ? " on" : "");
+    b.className = "grp" + (isOn(key) ? " on" : "");
     b.innerHTML = `${esc(name)} <span>${n}</span>`;
-    b.addEventListener("click", () => { state.group = key; renderTable(); });
+    b.addEventListener("click", () => {
+      if (key.startsWith("p:")) { selectPart(+key.slice(2)); return; }
+      state.group = key;
+      renderTable();
+    });
     return b;
   }));
 }

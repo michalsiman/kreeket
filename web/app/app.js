@@ -14,7 +14,7 @@ const state = {
   py: null, kw: null, lang: "en", S: {}, info: null, dirty: false,
   page: "mem", models: null, blocksLoaded: false, blockSel: null, editing: null,
   editTarget: "mem", scr: [], scrFeatures: null, rcfgOpen: new Set(),
-  hist: { undo: false, redo: false, on: false, changed: [], set: new Set(), groups: [] }, group: "",
+  hist: { undo: false, redo: false, on: false, changed: [], set: new Set(), groups: [], parts: [], part: 0, others: 0 }, group: "",
 };
 // dvě tabulky se stejným ovládáním: paměti a dočasný seznam
 const grids = {
@@ -503,7 +503,7 @@ async function openFile(file) {
   try { res = call("open_image", file.name, data); } catch (e) { res = { ok: false, error: String(e) }; }
   $("#hide-empty").checked = true;
   if (setInfo(res)) {
-    const used = res.channels.filter((c) => !c.empty).length;
+    const used = usedCount();
     toast(T("act.loaded", { radio: `${res.features.vendor} ${res.features.model}`, n: used, file: file.name }));
   }
 }
@@ -539,6 +539,7 @@ function saveImage() {
 }
 
 // ---------- tabulka pamětí ----------
+const toneOf = (c) => (c.tmode === "TSQL" ? c.ctone : c.rtone);   // tón, který kanál opravdu používá
 function toneText(c) {
   if (!c.tmode) return "";
   if (c.tmode === "Tone") return `Tone ${c.rtone}`;
@@ -584,7 +585,7 @@ function syncExtraCols() {
   $("#extra-why").textContent = why;
 }
 function renderMemCount() {
-  const n = state.info ? state.info.channels.filter((c) => !c.empty).length : 0;
+  const n = usedCount();
   $("#mem-nav-n").textContent = state.info ? String(n) : "";
 }
 function renderTable() {
@@ -1171,7 +1172,7 @@ function bulkFields(chans, box, live) {
   row(T("ch.col.mode"), "mode", sel(f.modes, null, c0.mode), null, (c) => c.mode);
   const tms = f.tmodes.includes("") ? f.tmodes : [""].concat(f.tmodes);
   row(T("web.tone_mode"), "tmode", sel(tms, null, c0.tmode || ""), null, (c) => c.tmode || "");
-  row(T("ch.col.ctcss"), "rtone", sel(f.tones, null, c0.rtone || 88.5), null, (c) => c.rtone || 88.5);
+  row(T("ch.col.ctcss"), "rtone", sel(f.tones, null, toneOf(c0) || 88.5), null, (c) => toneOf(c) || 88.5);
   if (f.tmodes.includes("DTCS")) {
     row(T("web.dtcs"), "dtcs", sel(f.dtcs_codes, f.dtcs_codes.map((d) => String(d).padStart(3, "0")), c0.dtcs || 23), null, (c) => c.dtcs || 23);
   }
@@ -1726,7 +1727,7 @@ async function forgetPorts() {
 // Model se nevybírá znovu, když je známý (otevřený obraz, „Nový obraz“,
 // poslední čtení), a port se pamatuje – prohlížeč se ptá jen poprvé.
 const rw = { mode: null, busy: false, ident: null, forcePick: false };
-function usedCount() { return state.info ? state.info.channels.filter((c) => !c.empty).length : 0; }
+function usedCount() { return state.info ? state.info.channels.filter((c) => !c.empty).length + state.hist.others : 0; }
 function modelLabel(ident) {
   const m = (state.models || []).find((x) => x.ident === ident);
   return m ? m.label : ident;

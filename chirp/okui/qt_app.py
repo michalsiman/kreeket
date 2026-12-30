@@ -47,7 +47,7 @@ from chirp.okui import (APP_NAME, APP_VERSION, backend, blocks, updater,
 from chirp.okui import blockformat, history, parts, paths
 from chirp.okui import qt_look as look
 from chirp.okui import theme as T
-from chirp.okui.qt_look import ActBar, Chip, Fold, Switch, qss
+from chirp.okui.qt_look import ActBar, Chip, Fold, HeadBar, Switch, qss
 from chirp.okui.i18n import t
 from chirp.okui.rcfg_names import RCFG_TR, rcfg_tr  # noqa: F401
 from chirp import chirp_common
@@ -2653,11 +2653,6 @@ class KreeketWindow(QMainWindow):
         rlay.setContentsMargins(0, 0, 0, 0)
         rlay.setSpacing(0)
 
-        titlebar = ActBar("titlebar")
-        self.titlebar = titlebar
-        tlay = QHBoxLayout(titlebar)
-        tlay.setContentsMargins(12, 6, 18, 6)
-        tlay.setSpacing(8)
         self.nav_toggle_btn = QToolButton()
         self.nav_toggle_btn.setObjectName("navtoggle")
         self.nav_toggle_btn.setIconSize(QSize(20, 20))
@@ -2665,13 +2660,12 @@ class KreeketWindow(QMainWindow):
             look.icon("side", T.DIM, 20))
         self.nav_toggle_btn.setToolTip(t("app.toggle_menu"))
         self.nav_toggle_btn.clicked.connect(self._toggle_nav)
-        tlay.addWidget(self.nav_toggle_btn)
         names = QWidget()
         nlay = QVBoxLayout(names)
         nlay.setContentsMargins(0, 0, 0, 0)
         nlay.setSpacing(0)
-        self.title = ElidedLabel("")          # dlouhý název se zkrátí,
-        self.title.setObjectName("title")     # tlačítka vpravo ne
+        self.title = ElidedLabel("")          # název stránky a rádio jsou
+        self.title.setObjectName("title")     # vidět vždy celé (HeadBar)
         nlay.addWidget(self.title)
         self.subtitle = ElidedLabel("")       # rádio · neuloženo
         self.subtitle.setObjectName("subtitle")
@@ -2691,8 +2685,7 @@ class KreeketWindow(QMainWindow):
         sub.addWidget(self.changes_btn)
         sub.addStretch(1)
         nlay.addLayout(sub)
-        titlebar.add_soft(names, 130)
-        self._names_box = names
+        self.titlebar = titlebar = HeadBar(self.nav_toggle_btn, names)
         # obraz + komunikace s rádiem nahoře: v Pamětech i v Rádiu (do rádia
         # se zapisuje i jen změněné nastavení), v ostatních sekcích skryté
         self.top_actions = [
@@ -2706,7 +2699,7 @@ class KreeketWindow(QMainWindow):
                 (t("rw.write"), self._radio_write_flow, "up", T.ERROR, "write")):
             b = self._toolbtn(text, cb, ic, name="topaction", color=col)
             b.setProperty("tint", tint)
-            tlay.addWidget(b)            # čtení a zápis vždy celým popiskem
+            titlebar.add_btn(b, shrink=False)   # vždy celým popiskem
             self.top_actions.append(b)
         rlay.addWidget(titlebar)
 
@@ -3080,11 +3073,8 @@ class KreeketWindow(QMainWindow):
                 btn.setText(t("hist.title") + (f" ({len(nums)})" if nums
                                                else ""))
                 show = on and self._nav in (NAV_KANALY, NAV_RADIO_CFG)
-                if btn.isHidden() == show:
-                    btn.setVisible(show)
-                    # odkaz potřebuje místo → tlačítka se dřív zúží na ikony
-                    self.titlebar.set_least(self._names_box,
-                                            270 if show else 130)
+                btn.setVisible(show)
+                self.titlebar.fit()      # texty vlevo se nesmí zkrátit
             if self._nav == NAV_KANALY and self.model is not None:
                 self.model.set_changed(nums)
                 self.undo_btn.setEnabled(self._hist.can_undo)
@@ -3402,6 +3392,7 @@ class KreeketWindow(QMainWindow):
         elif self._nav == NAV_KANALY:
             self._panel_flush()
         self._save_view_state()
+        self.panel = None         # patřil k opouštěné stránce
         self._nav = index
         self._sync_nav_rows(index)
         for b in self.top_actions:
@@ -3423,6 +3414,7 @@ class KreeketWindow(QMainWindow):
 
     # ================= obrazovka: Kanály =================
     def _show_channels(self):
+        self.panel = None         # starý panel mizí i s předchozí stránkou
         if not self._radio_loaded():
             self.title.setText(t("nav.channels"))
             w = QWidget()

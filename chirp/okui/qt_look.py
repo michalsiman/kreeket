@@ -15,8 +15,8 @@ import tempfile
 from PySide6.QtCore import QByteArray, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import (QCheckBox, QFrame, QPushButton, QToolButton,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QFrame, QHBoxLayout, QPushButton,
+                               QToolButton, QVBoxLayout, QWidget)
 
 from chirp.okui import theme as T
 
@@ -235,11 +235,6 @@ class ActBar(QFrame):
         self._soft.append((label, least))
         self.layout().addWidget(label, stretch)
 
-    def set_least(self, label, least):
-        """Změní nejmenší šířku zkracovaného popisku."""
-        self._soft = [(w, least if w is label else n) for w, n in self._soft]
-        self.fit()
-
     def set_on(self, on):
         """Podbarvení při výběru řádků."""
         if self.property("on") != bool(on):
@@ -278,6 +273,73 @@ class ActBar(QFrame):
 
     def minimumSizeHint(self):
         return QSize(120, super().minimumSizeHint().height())
+
+
+class HeadBar(ActBar):
+    """Hlavička stránky: vlevo název a rádio, vpravo tlačítka. Texty vlevo se
+    nikdy nekrátí – když není místo, tlačítka se nejdřív smrsknou na ikony
+    a pak přejdou na druhý řádek."""
+
+    def __init__(self, left, names):
+        super().__init__("titlebar")
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(12, 6, 18, 6)
+        lay.setSpacing(6)
+        self._names = names
+        self._box = QWidget()
+        box = QHBoxLayout(self._box)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.setSpacing(8)
+        self._row, self._row2 = QHBoxLayout(), QHBoxLayout()
+        self._row.setSpacing(8)
+        self._row.addWidget(left)
+        self._row.addWidget(names, 1)
+        self._row.addWidget(self._box)
+        self._row2.addStretch(1)
+        lay.addLayout(self._row)
+        lay.addLayout(self._row2)
+        self._left, self._wrapped = left, False
+
+    def add_btn(self, btn, shrink=True):
+        """``shrink`` = při nedostatku místa smí zůstat jen ikona."""
+        if shrink:
+            self._btns.append((btn, btn.text()))
+            if not btn.toolTip():
+                btn.setToolTip(btn.text())
+        self._box.layout().addWidget(btn)
+        return btn
+
+    def _wrap(self, on):
+        if on != self._wrapped:
+            self._wrapped = on
+            (self._row if on else self._row2).removeWidget(self._box)
+            (self._row2 if on else self._row).addWidget(self._box)
+
+    def fit(self):
+        if not self.isVisible():
+            return
+        m = self.layout().contentsMargins()
+        width = self.width() - m.left() - m.right()
+        beside = (width - self._left.sizeHint().width()
+                  - self._names.sizeHint().width() - 2 * self._row.spacing())
+
+        def need():
+            self._box.layout().invalidate()
+            return self._box.layout().sizeHint().width()
+
+        self._apply(False)
+        full = need()
+        if full > beside:
+            self._apply(True)
+            if need() > beside:
+                self._apply(full > width)
+                self._wrap(True)
+                short = need() - width
+                if short > 0:            # nejdelší překlady: okno o kousek víc
+                    win = self.window()
+                    win.setMinimumWidth(win.minimumWidth() + short)
+                return
+        self._wrap(False)
 
 
 class Fold(QFrame):

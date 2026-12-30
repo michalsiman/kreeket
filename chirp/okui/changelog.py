@@ -15,6 +15,13 @@ from chirp.okui import APP_VERSION
 
 # (verze, [body změn])
 ENTRIES: list[tuple[str, list[str]]] = [
+    ("0.2.0-beta.14", [
+        "Oprava: po odchodu z Pamětí (třeba do Rádia nebo Dočasného seznamu) "
+        "a návratu zůstala na obrazovce předchozí stránka nebo prázdná "
+        "tabulka. Kanály se přitom neztratily, jen nebyly vidět.",
+        "Název stránky a vybrané rádio jsou nahoře vidět celé i v malém "
+        "okně. Když není místo, tlačítka přejdou na druhý řádek.",
+    ]),
     ("0.2.0-beta.13", [
         "Důležitá oprava v programu pro počítač: když jste upravili kanál "
         "(třeba jen název), mohl se potichu změnit jeho tón. U TSQL se "

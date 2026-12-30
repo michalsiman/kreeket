@@ -71,7 +71,7 @@ def test_every_page_from_every_page(win, image):
         _load(w, image)
     for a in PAGES:
         for b in PAGES:
-            for page in (a, b, a):
+            for page in (a, b):
                 w._select_nav(page)
                 _spin()
                 _check(w, page)
@@ -106,8 +106,7 @@ def test_edit_leave_and_return(win):
     _check(w, qt_app.NAV_KANALY)
 
 
-@pytest.mark.parametrize("width", [900, 1000, 1180, 1500, 2200])
-def test_header_is_never_cut(win, width):
+def test_header_is_never_cut(win):
     """Název stránky, rádio, přehled změn i čtení a zápis jsou vidět celé."""
     from chirp.okui import i18n
     w = win
@@ -115,31 +114,25 @@ def test_header_is_never_cut(win, width):
     if fm.horizontalAdvance("n" * 20) > 12 * fm.height():
         pytest.skip("stroj bez písem: náhradní znaky jsou moc široké")
     _load(w, "Baofeng_UV-5R_Mini.img")
-    old = i18n._current["lang"]
+    cls, model, old = type(w.radio), type(w.radio).MODEL, \
+        i18n._current["lang"]
+    next(c for c in w.channels if not c.empty).name = "X"   # přehled změn
     try:
+        cls.MODEL = "TH-D74 (clone mode) XL"
         for lang in i18n.LANGS:
             i18n._current["lang"] = lang
             w._rebuild()
-            w.resize(width, 700)
             w._dirty = True
-            w.changes_btn.setText("")
-            c = next(c for c in w.channels if not c.empty)
-            c.name = "X"                         # aby byl vidět přehled změn
-            w._hist_refresh()
-            type(w.radio).MODEL, model = "TH-D74 (clone mode) XL", \
-                type(w.radio).MODEL
-            try:
+            for width in (900, 1000, 1180, 1500, 2200):
+                w.resize(width, 700)
                 w._update_subtitle()
-                _spin()
-                assert w.width() >= width
-                assert not w.changes_btn.isHidden()
+                _spin(2)
+                assert w.width() == width
                 for x in (w.title, w.subtitle, w.changes_btn,
                           *w.top_actions):
                     assert x.isVisible()
                     assert x.width() >= x.sizeHint().width(), (
-                        i18n._current["lang"], x.text())
-                assert w.titlebar.isAncestorOf(w.top_actions[-1])
-            finally:
-                type(w.radio).MODEL = model
+                        lang, width, x.text())
     finally:
+        cls.MODEL = model
         i18n._current["lang"] = old

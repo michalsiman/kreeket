@@ -278,27 +278,32 @@ class ActBar(QFrame):
 class HeadBar(ActBar):
     """Hlavička stránky: vlevo název a rádio, vpravo tlačítka. Texty vlevo se
     nikdy nekrátí – když není místo, tlačítka se nejdřív smrsknou na ikony
-    a pak přejdou na druhý řádek."""
+    a pak přejdou na druhý (u dlouhých překladů i třetí) řádek."""
+
+    SLACK = 4       # zaokrouhlení šířek písma
 
     def __init__(self, left, names):
         super().__init__("titlebar")
         lay = QVBoxLayout(self)
         lay.setContentsMargins(12, 6, 18, 6)
         lay.setSpacing(6)
-        self._names = names
-        self._box = QWidget()
-        box = QHBoxLayout(self._box)
-        box.setContentsMargins(0, 0, 0, 0)
-        box.setSpacing(8)
-        self._row, self._row2 = QHBoxLayout(), QHBoxLayout()
-        self._row.setSpacing(8)
-        self._row.addWidget(left)
-        self._row.addWidget(names, 1)
-        self._row.addWidget(self._box)
-        self._row2.addStretch(1)
-        lay.addLayout(self._row)
-        lay.addLayout(self._row2)
-        self._left, self._wrapped = left, False
+        self._left, self._names = left, names
+        self._boxes = [QWidget(), QWidget()]    # soubory | čtení a zápis
+        self._rows = [QHBoxLayout(), QHBoxLayout(), QHBoxLayout()]
+        for box in self._boxes:
+            b = QHBoxLayout(box)
+            b.setContentsMargins(0, 0, 0, 0)
+            b.setSpacing(8)
+        for row in self._rows:
+            row.setSpacing(8)
+            lay.addLayout(row)
+        self._rows[0].addWidget(left)
+        self._rows[0].addWidget(names, 1)
+        self._rows[1].addStretch(1)
+        self._rows[2].addStretch(1)
+        self._at = (0, 0)                       # řádek obou skupin
+        for box in self._boxes:
+            self._rows[0].addWidget(box)
 
     def add_btn(self, btn, shrink=True):
         """``shrink`` = při nedostatku místa smí zůstat jen ikona."""
@@ -306,14 +311,24 @@ class HeadBar(ActBar):
             self._btns.append((btn, btn.text()))
             if not btn.toolTip():
                 btn.setToolTip(btn.text())
-        self._box.layout().addWidget(btn)
+        self._boxes[0 if shrink else 1].layout().addWidget(btn)
         return btn
 
-    def _wrap(self, on):
-        if on != self._wrapped:
-            self._wrapped = on
-            (self._row if on else self._row2).removeWidget(self._box)
-            (self._row2 if on else self._row).addWidget(self._box)
+    def _place(self, *at):
+        if at == self._at:
+            return
+        for box, old in zip(self._boxes, self._at):
+            self._rows[old].removeWidget(box)
+        for box, new in zip(self._boxes, at):
+            self._rows[new].addWidget(box)
+        self._at = at
+
+    def _need(self):
+        """Šířka obou skupin vedle sebe."""
+        for box in self._boxes:
+            box.layout().invalidate()
+        return (sum(b.layout().sizeHint().width() for b in self._boxes)
+                + self._rows[0].spacing() + self.SLACK)
 
     def fit(self):
         if not self.isVisible():
@@ -321,25 +336,21 @@ class HeadBar(ActBar):
         m = self.layout().contentsMargins()
         width = self.width() - m.left() - m.right()
         beside = (width - self._left.sizeHint().width()
-                  - self._names.sizeHint().width() - 2 * self._row.spacing())
-
-        def need():
-            self._box.layout().invalidate()
-            return self._box.layout().sizeHint().width()
-
+                  - self._names.sizeHint().width() - 2 * self._rows[0].spacing())
         self._apply(False)
-        full = need()
-        if full > beside:
-            self._apply(True)
-            if need() > beside:
-                self._apply(full > width)
-                self._wrap(True)
-                short = need() - width
-                if short > 0:            # nejdelší překlady: okno o kousek víc
-                    win = self.window()
-                    win.setMinimumWidth(win.minimumWidth() + short)
-                return
-        self._wrap(False)
+        full = self._need()
+        if full <= beside:
+            self._place(0, 0)
+            return
+        self._apply(True)
+        small = self._need()
+        if small <= beside:
+            self._place(0, 0)
+        elif full <= width:
+            self._apply(False)
+            self._place(1, 1)
+        else:
+            self._place(1, 1 if small <= width else 2)
 
 
 class Fold(QFrame):
